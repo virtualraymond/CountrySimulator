@@ -31,6 +31,10 @@
    49,
    98
   ],
+  "queueIcon": [
+   48,
+   96
+  ],
   "queueProgress": [
    1015,
    2030
@@ -111,10 +115,10 @@
   ]
  },
  "totals": {
-  "images": 997,
-  "files": 2682,
-  "bytes": 41921796,
-  "firstScreenBytes": 6290818
+  "images": 1014,
+  "files": 2718,
+  "bytes": 41660962,
+  "firstScreenBytes": 6287200
  },
  "images": [
   {
@@ -1279,14 +1283,14 @@
   {
    "id": "bi-armory",
    "category": "bicons",
-   "alpha": false,
-   "source": "bicons/bi-armory.png",
+   "alpha": true,
+   "source": "building-art/queue-style-01/bi-armory.png",
    "sourceSize": [
-    1254,
-    1254
+    344,
+    344
    ],
-   "sourceHash": "4c37f9b9fb19ac4def2387346b55f74f109d2c4efbdbadce875c6494277b5765",
-   "settings": "f09b4b3f77883458",
+   "sourceHash": "85035f6658d1adbb4f434f945038d1ac0962d1493fb8a24bf79566e44c7f99ae",
+   "settings": "f09b4b3f77883458-building-frame64-pad2-i40-c54-a50-native4-sourcebox",
    "files": [
     {
      "use": "icon",
@@ -1294,8 +1298,8 @@
      "width": 48,
      "height": 48,
      "file": "bicons/bi-armory-48.webp",
-     "bytes": 672,
-     "hash": "3ed6ad118abce19f862e3016bedc2d475576cc87ac9eec8fa6ac3a5a2f2e66a6"
+     "bytes": 794,
+     "hash": "f180ebb171e774a0c92e2803cc43f953c3727a528c735480d17a542e812e12f8"
     },
     {
      "use": "icon",
@@ -1303,8 +1307,8 @@
      "width": 96,
      "height": 96,
      "file": "bicons/bi-armory-96.webp",
-     "bytes": 1966,
-     "hash": "fce4d491eed00f7dd212a16f751a7547d9830587ffb15f140a0c00dba36861ae"
+     "bytes": 2170,
+     "hash": "e0c24009198b057c72ed2ce860ce1b3388f3218f270b9fac7f601de055ff1cb0"
     },
     {
      "use": "card",
@@ -1312,17 +1316,18 @@
      "width": 320,
      "height": 320,
      "file": "bicons/bi-armory-320.webp",
-     "bytes": 16892,
-     "hash": "f3a51fc8963c1faee59d203b68f467fa254017b08a56d72f2e31f404c30ec6f5"
+     "bytes": 16960,
+     "hash": "2d302d86f928bbe73c3978b59fdbeaf422051b8747fb8ad33ce803b867cdbaf8"
     },
     {
      "use": "card",
      "scale": 2,
-     "width": 640,
-     "height": 640,
-     "file": "bicons/bi-armory-640.webp",
-     "bytes": 69464,
-     "hash": "45fdc7c1dcf5c959893542a58023cf562d60a726b5d1a637fa88495325b45ef6"
+     "width": 344,
+     "height": 344,
+     "file": "bicons/bi-armory-344.webp",
+     "bytes": 18876,
+     "hash": "efc729ac103799cb4c14b60d4c71ddde30ff24ba4271824fdc063d68bcc7f48a",
+     "capped": 640
     },
     {
      "use": "nativeBuilding",
@@ -1330,8 +1335,8 @@
      "width": 176,
      "height": 176,
      "file": "bicons/bi-armory-176.webp",
-     "bytes": 41898,
-     "hash": "05ed1e594252abebc207769f832f73f73120a1c8096abee8fb2c3e18dadbd4e1"
+     "bytes": 55914,
+     "hash": "ad349f8f52da80e6ddf362433bf68b68beca6c31c1f84e3d76be43e480a1a16f"
     },
     {
      "use": "nativeBuilding",
@@ -1339,22 +1344,32 @@
      "width": 236,
      "height": 236,
      "file": "bicons/bi-armory-236.webp",
-     "bytes": 72622,
-     "hash": "3752f3374dd76fdac1240ff23f982f6af7d0fe7528dfb654304610bf1b435b30"
+     "bytes": 98994,
+     "hash": "c540fb9c17064c5896f181ac3b94a0fcb18218c80b331fa333712849f38e6515"
     }
+   ],
+   "masterSize": [
+    366,
+    366
+   ],
+   "sourceBox": [
+    11,
+    11,
+    355,
+    355
    ]
   },
   {
    "id": "bi-arts_academy",
    "category": "bicons",
-   "alpha": false,
-   "source": "bicons/bi-arts_academy.png",
+   "alpha": true,
+   "source": "building-art/queue-style-01/bi-arts_academy.png",
    "sourceSize": [
-    1254,
-    1254
+    344,
+    344
    ],
-   "sourceHash": "187b7b1df99f1032315ef303b9bd64c1e26e61b6340fbf1cf5ec32f3648ffccc",
-   "settings": "f09b4b3f77883458",
+   "sourceHash": "906c3bb0fdc3dffb0d2df1083bdafde23a6aaee1011bc5418c3df35ef1d8cfeb",
+   "settings": "f09b4b3f77883458-building-frame64-pad2-i40-c54-a50-native4-sourcebox",
    "files": [
     {
      "use": "icon",
@@ -1362,8 +1377,8 @@
      "width": 48,
      "height": 48,
      "file": "bicons/bi-arts_academy-48.webp",
-     "bytes": 780,
-     "hash": "619e281d9e413a0b7181c72a8cb701ce2b1bcdb844a32e94c9f152cd14295178"
+     "bytes": 802,
+     "hash": "8c3df2a668082ddd0db496c9fc57538284c60de682b5afe4471f4ef10003a126"
     },
     {
      "use": "icon",
@@ -1371,8 +1386,8 @@
      "width": 96,
      "height": 96,
      "file": "bicons/bi-arts_academy-96.webp",
-     "bytes": 2152,
-     "hash": "97ce8c43602c2cd51f7826f7dbe21786d824ca45442b81f983c9acdcd1800402"
+     "bytes": 2248,
+     "hash": "7dd068f3022d4b2c34404bda9bf4887a99019ce006468f1055bfcd73e743bdea"
     },
     {
      "use": "card",
@@ -1380,17 +1395,18 @@
      "width": 320,
      "height": 320,
      "file": "bicons/bi-arts_academy-320.webp",
-     "bytes": 15946,
-     "hash": "ab7d36dfc67def216650256d9442951fa3e6954705835c5214903ecd3f3d0d09"
+     "bytes": 16406,
+     "hash": "6b293cf9303b9e8faae5aeabb9ece97c4a7f0b408ec2c8736b6c0aafecf324f0"
     },
     {
      "use": "card",
      "scale": 2,
-     "width": 640,
-     "height": 640,
-     "file": "bicons/bi-arts_academy-640.webp",
-     "bytes": 72718,
-     "hash": "af37e7aeaacd64c34188eda5f5ce812189c72c11862a61a622a08bcac442ee93"
+     "width": 344,
+     "height": 344,
+     "file": "bicons/bi-arts_academy-344.webp",
+     "bytes": 18410,
+     "hash": "dd7107d6c70f43747d61111161d5972993c2de101b3821f8be14d7c6bf8abb25",
+     "capped": 640
     },
     {
      "use": "nativeBuilding",
@@ -1398,8 +1414,8 @@
      "width": 176,
      "height": 176,
      "file": "bicons/bi-arts_academy-176.webp",
-     "bytes": 42880,
-     "hash": "2e95fe04f09cc5076737ab79d9fd2186133a5e99d62d15e3e22b88d78bc94f4d"
+     "bytes": 55830,
+     "hash": "fa01a43983ff4b7d0d0925c76f98b0b6b1b64d9fbba3195a72b604c175baa4ef"
     },
     {
      "use": "nativeBuilding",
@@ -1407,22 +1423,32 @@
      "width": 236,
      "height": 236,
      "file": "bicons/bi-arts_academy-236.webp",
-     "bytes": 72806,
-     "hash": "05b5a89eb21ca695062ad6724446edd67963e54b7e3c1188b7d09fa44a8f2935"
+     "bytes": 97108,
+     "hash": "75b974829a03ca940fdd6f7b3dd415cf9f14f385ed4635b276efe0ca415e14cc"
     }
+   ],
+   "masterSize": [
+    366,
+    366
+   ],
+   "sourceBox": [
+    12,
+    11,
+    356,
+    355
    ]
   },
   {
    "id": "bi-brewery",
    "category": "bicons",
-   "alpha": false,
-   "source": "bicons/bi-brewery.png",
+   "alpha": true,
+   "source": "building-art/queue-style-01/bi-brewery.png",
    "sourceSize": [
-    1254,
-    1254
+    346,
+    346
    ],
-   "sourceHash": "30e43c93c9a6227f405a3cd0a0a8b0aae9f0bcd620a6a8b38377eb24c660b707",
-   "settings": "f09b4b3f77883458",
+   "sourceHash": "56c8f8e4520f4983af76363a628acda0e7670d12fd6110d5d84a517d8f056935",
+   "settings": "f09b4b3f77883458-building-frame64-pad2-i40-c54-a50-native4-sourcebox",
    "files": [
     {
      "use": "icon",
@@ -1430,8 +1456,8 @@
      "width": 48,
      "height": 48,
      "file": "bicons/bi-brewery-48.webp",
-     "bytes": 754,
-     "hash": "0aa74b34c0b78947816f22f396f75fb6398ce70128b0d33eb4f28857f8a5bb61"
+     "bytes": 800,
+     "hash": "65d6fa6dfd8d6fc5f853fecf6506db55b95840c380a48cc3d459f365afa7d484"
     },
     {
      "use": "icon",
@@ -1439,8 +1465,8 @@
      "width": 96,
      "height": 96,
      "file": "bicons/bi-brewery-96.webp",
-     "bytes": 2014,
-     "hash": "1a5d665afaf9e30b56acf716920d5ca81165f4c1c3460bfca145a7ec4a02bcdd"
+     "bytes": 2294,
+     "hash": "08455097a70d802a9f1e931584ece87b7d2e85ad758292e664ea400b5fbd1012"
     },
     {
      "use": "card",
@@ -1448,17 +1474,18 @@
      "width": 320,
      "height": 320,
      "file": "bicons/bi-brewery-320.webp",
-     "bytes": 15656,
-     "hash": "cc91c9f8b78bdf6bff93b68ae878add979ec2325f80ee1208f3f2188c717a363"
+     "bytes": 17772,
+     "hash": "bd8c7cbec3c6e46174beccbd0b71717824d4bde01e2edc814557a25a5c7f80b2"
     },
     {
      "use": "card",
      "scale": 2,
-     "width": 640,
-     "height": 640,
-     "file": "bicons/bi-brewery-640.webp",
-     "bytes": 61888,
-     "hash": "ee3cea24ae58aadcf0e289c7484ddcf5e1af3f9e124834951ebf80970fa92d09"
+     "width": 346,
+     "height": 346,
+     "file": "bicons/bi-brewery-346.webp",
+     "bytes": 20230,
+     "hash": "4b1d99d67220620d91a69101bb426f5a5827122ca561f8adf0cdbf19539f2c07",
+     "capped": 640
     },
     {
      "use": "nativeBuilding",
@@ -1466,8 +1493,8 @@
      "width": 176,
      "height": 176,
      "file": "bicons/bi-brewery-176.webp",
-     "bytes": 41294,
-     "hash": "c35c8384c56c4a417d734810d75940506121628a500c55210b5f6db189d2c977"
+     "bytes": 57990,
+     "hash": "82ff11e3b742d8791ae4c3c1672389e310937dd8b9f9d560827a1ad1b9e2d017"
     },
     {
      "use": "nativeBuilding",
@@ -1475,9 +1502,19 @@
      "width": 236,
      "height": 236,
      "file": "bicons/bi-brewery-236.webp",
-     "bytes": 70090,
-     "hash": "429877819aa0d2368d152b7cf2a5b04ac94411c0fbd3efedf9415fa66f3b66fb"
+     "bytes": 102096,
+     "hash": "5d7bac735cc90f27eb2e23d8ecf532bf142862cf00a1c2227f5d405912a1b3bd"
     }
+   ],
+   "masterSize": [
+    366,
+    366
+   ],
+   "sourceBox": [
+    11,
+    9,
+    357,
+    355
    ]
   },
   {
@@ -1533,14 +1570,14 @@
   {
    "id": "bi-cable_station",
    "category": "bicons",
-   "alpha": false,
-   "source": "bicons/bi-cable_station.png",
+   "alpha": true,
+   "source": "building-art/queue-style-01/bi-cable_station.png",
    "sourceSize": [
-    1254,
-    1254
+    344,
+    344
    ],
-   "sourceHash": "79091abd61037c1d926d536beed2a1e51d560b8e6aae64852e926a8849df6b9f",
-   "settings": "f09b4b3f77883458",
+   "sourceHash": "4e78a07aff29ed357c7e1ae58264573f8c26380fafe2f4e74a24efe69e1272d0",
+   "settings": "f09b4b3f77883458-building-frame64-pad2-i40-c54-a50-native4-sourcebox",
    "files": [
     {
      "use": "icon",
@@ -1548,8 +1585,8 @@
      "width": 48,
      "height": 48,
      "file": "bicons/bi-cable_station-48.webp",
-     "bytes": 904,
-     "hash": "f8aa77c67cd35a9121df5d894969cee7241b1b329fa53e1e9eef82be32c885e4"
+     "bytes": 780,
+     "hash": "308dce564d25a1de02864b8c628c677fc9843c953a34e64987f840934c577a7e"
     },
     {
      "use": "icon",
@@ -1557,8 +1594,8 @@
      "width": 96,
      "height": 96,
      "file": "bicons/bi-cable_station-96.webp",
-     "bytes": 2894,
-     "hash": "a01000dddecce811831205a898412edbdee571d491dd3a5cf15084c5b672982c"
+     "bytes": 2164,
+     "hash": "cadc96b5ab6cd8545e028ff78bf9b9b61acaf789067d6e64d5436903f2f940dd"
     },
     {
      "use": "card",
@@ -1566,17 +1603,18 @@
      "width": 320,
      "height": 320,
      "file": "bicons/bi-cable_station-320.webp",
-     "bytes": 26916,
-     "hash": "2fcda668b7d4af63a147a0168abdb2570e309f43b0947ebcc4ceccb1b75fd435"
+     "bytes": 17918,
+     "hash": "3b63c6c45ce1333e82dbda68060633b0dc8ab695f0c34582874f80f31a17df18"
     },
     {
      "use": "card",
      "scale": 2,
-     "width": 640,
-     "height": 640,
-     "file": "bicons/bi-cable_station-640.webp",
-     "bytes": 105712,
-     "hash": "696193fd62521632b4b48620935d4a21821a5e92b1b11b4e3674dcef97fb39ac"
+     "width": 344,
+     "height": 344,
+     "file": "bicons/bi-cable_station-344.webp",
+     "bytes": 19722,
+     "hash": "1d90319875f0f623e4ac3e29668d6aaa4144f6a2f59e7a2fe11994ffb5525f7d",
+     "capped": 640
     },
     {
      "use": "nativeBuilding",
@@ -1584,8 +1622,8 @@
      "width": 176,
      "height": 176,
      "file": "bicons/bi-cable_station-176.webp",
-     "bytes": 49830,
-     "hash": "e71731937add1102d37bfef1829e1b20c44681274ad0f86aa305aa2ef00b121b"
+     "bytes": 56486,
+     "hash": "4096f8ffa935f5c8990fa325f3a13ecd8d2c6858e65aa66ec5fd974d0fb90095"
     },
     {
      "use": "nativeBuilding",
@@ -1593,22 +1631,32 @@
      "width": 236,
      "height": 236,
      "file": "bicons/bi-cable_station-236.webp",
-     "bytes": 85324,
-     "hash": "f08333146e3988fcb4785c83781d2b7c4aaf632539c0d979497367b75b155ab3"
+     "bytes": 100088,
+     "hash": "6a5082a058d06f5768a1bd51db67e335791bb3cd631c632c37587c3df8732004"
     }
+   ],
+   "masterSize": [
+    366,
+    366
+   ],
+   "sourceBox": [
+    12,
+    9,
+    356,
+    353
    ]
   },
   {
    "id": "bi-cannery",
    "category": "bicons",
-   "alpha": false,
-   "source": "bicons/bi-cannery.png",
+   "alpha": true,
+   "source": "building-art/queue-style-01/bi-cannery.png",
    "sourceSize": [
-    1254,
-    1254
+    343,
+    343
    ],
-   "sourceHash": "d888e9b260b3a9780ded070689694074c01a1fdbf2e008772d5e268a5468e236",
-   "settings": "f09b4b3f77883458",
+   "sourceHash": "1bb36d7abea0e24989e7efb2e9e430c08c29044c28bfd62e211577582421630e",
+   "settings": "f09b4b3f77883458-building-frame64-pad2-i40-c54-a50-native4-sourcebox",
    "files": [
     {
      "use": "icon",
@@ -1617,7 +1665,7 @@
      "height": 48,
      "file": "bicons/bi-cannery-48.webp",
      "bytes": 762,
-     "hash": "441b2ee99d6c3e6eaf4cd2d5f4cec52212bb2aa5b7a828bd41b87e7d973921c9"
+     "hash": "e63fae105062d8cf7ceee96e87854fc074c72f10f0b8703a220076a4b325e91d"
     },
     {
      "use": "icon",
@@ -1625,8 +1673,8 @@
      "width": 96,
      "height": 96,
      "file": "bicons/bi-cannery-96.webp",
-     "bytes": 2182,
-     "hash": "6b521b31afae60a2bbc9630486288a5c64794bf3a9a27e44d1652fa2eed8927f"
+     "bytes": 2086,
+     "hash": "1a6f4cf87e1103a4313609f79201062b5e54d1e9934b46e860b6b5004a7945c7"
     },
     {
      "use": "card",
@@ -1634,17 +1682,18 @@
      "width": 320,
      "height": 320,
      "file": "bicons/bi-cannery-320.webp",
-     "bytes": 17236,
-     "hash": "bb7734f079c27c3e96a9abf7166e53da876a65fc7505d154cd07d9c733a221b6"
+     "bytes": 16800,
+     "hash": "5a3c46dd4651bc39d51efcefbc178fd374f531dc8f72134791fda2bee3e47a0b"
     },
     {
      "use": "card",
      "scale": 2,
-     "width": 640,
-     "height": 640,
-     "file": "bicons/bi-cannery-640.webp",
-     "bytes": 64828,
-     "hash": "617b268df8572361accd8d8211fd5c7c8dc688fed40d1f2f7f3433c02a66f073"
+     "width": 343,
+     "height": 343,
+     "file": "bicons/bi-cannery-343.webp",
+     "bytes": 18656,
+     "hash": "b33d20cccc9cf2623820c23bb9666bd2c194a703df2925b552c7839047e3d63a",
+     "capped": 640
     },
     {
      "use": "nativeBuilding",
@@ -1652,8 +1701,8 @@
      "width": 176,
      "height": 176,
      "file": "bicons/bi-cannery-176.webp",
-     "bytes": 43178,
-     "hash": "ce9a0084c3e771bda560608c58a7bac237bbc575b881a2820ed6267b71851cc5"
+     "bytes": 58194,
+     "hash": "82472e9fb990e28d8523939e017f2ab6da4659dc4004120881e5c46706c5653d"
     },
     {
      "use": "nativeBuilding",
@@ -1661,9 +1710,19 @@
      "width": 236,
      "height": 236,
      "file": "bicons/bi-cannery-236.webp",
-     "bytes": 74128,
-     "hash": "922c884f6f829d90c68f2b0f2a7d40707bfb77dfa32358dcd2c78d4a627ee071"
+     "bytes": 101346,
+     "hash": "0ab8c976eb8f3b969872814129004740510bd57b5258390014ac60988d176898"
     }
+   ],
+   "masterSize": [
+    366,
+    366
+   ],
+   "sourceBox": [
+    11,
+    12,
+    354,
+    355
    ]
   },
   {
@@ -1719,14 +1778,14 @@
   {
    "id": "bi-chemworks",
    "category": "bicons",
-   "alpha": false,
-   "source": "bicons/bi-chemworks.png",
+   "alpha": true,
+   "source": "building-art/queue-style-01/bi-chemworks.png",
    "sourceSize": [
-    1254,
-    1254
+    346,
+    346
    ],
-   "sourceHash": "c45914d84b62e366c8119fad3d210b6421240c875161629b803fb3e4f5891822",
-   "settings": "f09b4b3f77883458",
+   "sourceHash": "19437a634f18d0dcabffec69953b684b385d8bf405f81ccb6f10389a76d58fb2",
+   "settings": "f09b4b3f77883458-building-frame64-pad2-i40-c54-a50-native4-sourcebox",
    "files": [
     {
      "use": "icon",
@@ -1734,8 +1793,8 @@
      "width": 48,
      "height": 48,
      "file": "bicons/bi-chemworks-48.webp",
-     "bytes": 740,
-     "hash": "4365f6044519f324941b8f70f21d9f0da0cf88c25911442cb38d897ce9f52050"
+     "bytes": 866,
+     "hash": "8b1b5e39a5a7854497f2df4205e2e0bca45c7e684bb59a47d31050e973d21f70"
     },
     {
      "use": "icon",
@@ -1743,8 +1802,8 @@
      "width": 96,
      "height": 96,
      "file": "bicons/bi-chemworks-96.webp",
-     "bytes": 1812,
-     "hash": "fd36eda58e4a7b6fc358c024c1055288a0d7eeef6af259d7140b4070f322bb0b"
+     "bytes": 2304,
+     "hash": "0851209e1c57a7a06bc235d89f4f1c8064e3d2003b36cc8647dcb3d8a9e66bf3"
     },
     {
      "use": "card",
@@ -1752,17 +1811,18 @@
      "width": 320,
      "height": 320,
      "file": "bicons/bi-chemworks-320.webp",
-     "bytes": 12868,
-     "hash": "32efc31463fdd85866a79d4256f3a570d75dd0e631c3d96686344ec903c10f98"
+     "bytes": 18252,
+     "hash": "6fa194d65fc31f6c5928cd8a662a6d2c0962cbc7e979c14cc7986a0006dfe901"
     },
     {
      "use": "card",
      "scale": 2,
-     "width": 640,
-     "height": 640,
-     "file": "bicons/bi-chemworks-640.webp",
-     "bytes": 47678,
-     "hash": "f402ae9713360724780c71254631143c2a08e8413f71a4d1d9498b22fb71d5a7"
+     "width": 346,
+     "height": 346,
+     "file": "bicons/bi-chemworks-346.webp",
+     "bytes": 20384,
+     "hash": "b43aa1fd8ceaff1cafbda11f596341496d77b2f7781ca75deee34c1033ea6706",
+     "capped": 640
     },
     {
      "use": "nativeBuilding",
@@ -1770,8 +1830,8 @@
      "width": 176,
      "height": 176,
      "file": "bicons/bi-chemworks-176.webp",
-     "bytes": 40002,
-     "hash": "273d32fcf2f406aadfb7c6269e0fa8fa471f663929544dc75b6be653caa81380"
+     "bytes": 58232,
+     "hash": "a1bb60497878c13d783d63329af83ceea6b8f040e4e15713844f4d0baf0f71e7"
     },
     {
      "use": "nativeBuilding",
@@ -1779,22 +1839,32 @@
      "width": 236,
      "height": 236,
      "file": "bicons/bi-chemworks-236.webp",
-     "bytes": 67876,
-     "hash": "e877b47fae40dbdb873dea5a812e31aadeab521864705d0b1313a6d3f3736876"
+     "bytes": 101750,
+     "hash": "c0bf3f57866057f6e2f96b7d71ea9553589cdd53cca13c4fbd1baa4475c29ed7"
     }
+   ],
+   "masterSize": [
+    366,
+    366
+   ],
+   "sourceBox": [
+    11,
+    10,
+    357,
+    356
    ]
   },
   {
    "id": "bi-coalmine",
    "category": "bicons",
-   "alpha": false,
-   "source": "bicons/bi-coalmine.png",
+   "alpha": true,
+   "source": "building-art/queue-style-01/bi-coalmine.png",
    "sourceSize": [
-    1254,
-    1254
+    342,
+    342
    ],
-   "sourceHash": "ea0203ccaeb1267befb5c3a9af7ff32283f928d0a247c0c30e232bf90448c486",
-   "settings": "f09b4b3f77883458",
+   "sourceHash": "06624f3fe701f934a201c19597d0a8bbb9a405bc014810d26f02025ad4bba475",
+   "settings": "f09b4b3f77883458-building-frame64-pad2-i40-c54-a50-native4-sourcebox",
    "files": [
     {
      "use": "icon",
@@ -1802,8 +1872,8 @@
      "width": 48,
      "height": 48,
      "file": "bicons/bi-coalmine-48.webp",
-     "bytes": 632,
-     "hash": "c94a85994c55fdce267e8274d91c8751a9b3ebaa51722437d60d863f7ea2a175"
+     "bytes": 784,
+     "hash": "144e553ccb6540ffd0302f7a759e30a2a3f6d81898a0722cbbe76cdfb46d2075"
     },
     {
      "use": "icon",
@@ -1811,8 +1881,8 @@
      "width": 96,
      "height": 96,
      "file": "bicons/bi-coalmine-96.webp",
-     "bytes": 1886,
-     "hash": "0e1d71a2900b4ab1f28f6913390175e3ec9f9eb726e885d353f370f0234931fa"
+     "bytes": 2170,
+     "hash": "d81dd9d9b51de351eaffcacae707629cb710ee5516401bc3267ae2c69d0059af"
     },
     {
      "use": "card",
@@ -1820,17 +1890,18 @@
      "width": 320,
      "height": 320,
      "file": "bicons/bi-coalmine-320.webp",
-     "bytes": 15914,
-     "hash": "af8a61e3b6ec7ac21fea0b43c45f69da782db6723571a2c2534b21dcec106faf"
+     "bytes": 17058,
+     "hash": "7fd2a051d70d08b04ada2443d4b3ef7471c2a6cfdc693161cfb5f9af2f3683e9"
     },
     {
      "use": "card",
      "scale": 2,
-     "width": 640,
-     "height": 640,
-     "file": "bicons/bi-coalmine-640.webp",
-     "bytes": 66846,
-     "hash": "8fdc2c7506d6ab0089ebb9078127bcfebda8aed62f4e29faeccb1c9dd903c9c2"
+     "width": 342,
+     "height": 342,
+     "file": "bicons/bi-coalmine-342.webp",
+     "bytes": 19000,
+     "hash": "190fc2bd51fe84b2f59461a7ea4121797befe589602af29924cb537a1a97d892",
+     "capped": 640
     },
     {
      "use": "nativeBuilding",
@@ -1838,8 +1909,8 @@
      "width": 176,
      "height": 176,
      "file": "bicons/bi-coalmine-176.webp",
-     "bytes": 41268,
-     "hash": "ff24be2e89ea6b75d1d9bfbf4bfe280bccf51b40d54fd330e051d6809bfc70f4"
+     "bytes": 57470,
+     "hash": "74c3a01ce8ba64268fdafbc3ad36e714dffb12a8e5bdbb64da1cbe5e05d95e11"
     },
     {
      "use": "nativeBuilding",
@@ -1847,22 +1918,32 @@
      "width": 236,
      "height": 236,
      "file": "bicons/bi-coalmine-236.webp",
-     "bytes": 71486,
-     "hash": "14c6927c6be1b35ed95c05a3276a4e0248e21707f36d8778849f5bb13faeb089"
+     "bytes": 100398,
+     "hash": "ca4e0c180b5480f537d651d9cc83fc9013f25eb2152a912186a39b2b45306834"
     }
+   ],
+   "masterSize": [
+    366,
+    366
+   ],
+   "sourceBox": [
+    12,
+    14,
+    354,
+    356
    ]
   },
   {
    "id": "bi-coffeep",
    "category": "bicons",
-   "alpha": false,
-   "source": "bicons/bi-coffeep.png",
+   "alpha": true,
+   "source": "building-art/queue-style-01/bi-coffeep.png",
    "sourceSize": [
-    1254,
-    1254
+    345,
+    345
    ],
-   "sourceHash": "ccb278c599062bae1b2ffd96a72b1d771c77aae444cdffb05704ab668c8ea006",
-   "settings": "f09b4b3f77883458",
+   "sourceHash": "fadaccc3ecf47f1542abb90a4a7ef3d674d76f5ff38623382f95ab09023a3be4",
+   "settings": "f09b4b3f77883458-building-frame64-pad2-i40-c54-a50-native4-sourcebox",
    "files": [
     {
      "use": "icon",
@@ -1870,8 +1951,8 @@
      "width": 48,
      "height": 48,
      "file": "bicons/bi-coffeep-48.webp",
-     "bytes": 802,
-     "hash": "90ccd6c4fb15af483998c11692239c54eab6df9843bbd8dfdd9178af3653cb06"
+     "bytes": 816,
+     "hash": "517b35b991df0ca46790b455420b70b7d33b270c889e12bc33749325e2fd2ca4"
     },
     {
      "use": "icon",
@@ -1879,8 +1960,8 @@
      "width": 96,
      "height": 96,
      "file": "bicons/bi-coffeep-96.webp",
-     "bytes": 2372,
-     "hash": "0e2631a07e712de4c937089ead88fce37aa12eb96cc5ef98e463f3517ef91713"
+     "bytes": 2496,
+     "hash": "bea3f00c204e2cc3180fc76fcb02db63e68d2eebc22ee9969a3266a2939833a4"
     },
     {
      "use": "card",
@@ -1888,17 +1969,18 @@
      "width": 320,
      "height": 320,
      "file": "bicons/bi-coffeep-320.webp",
-     "bytes": 19898,
-     "hash": "595e1379449a5cc3d003b2a5ffac1d08784c6b26d1f4d3aa7a8043dfbbfca073"
+     "bytes": 20608,
+     "hash": "b2955c9a2de8c0cadbb25c605fa8e8342e5eb165c22c561a0bd51a0a8445decb"
     },
     {
      "use": "card",
      "scale": 2,
-     "width": 640,
-     "height": 640,
-     "file": "bicons/bi-coffeep-640.webp",
-     "bytes": 77442,
-     "hash": "2cc4b76aaa4ab74b4eaec7e819d4f8b855d0427ce40304b7221476358a13cad8"
+     "width": 345,
+     "height": 345,
+     "file": "bicons/bi-coffeep-345.webp",
+     "bytes": 23374,
+     "hash": "c40dd8b9e983432628a20f2f2fe7c6ba4d962f2471b9849ba828912181e07b13",
+     "capped": 640
     },
     {
      "use": "nativeBuilding",
@@ -1906,8 +1988,8 @@
      "width": 176,
      "height": 176,
      "file": "bicons/bi-coffeep-176.webp",
-     "bytes": 45984,
-     "hash": "883acc40d7385ad8cb6ce05dce34363d94804b1b568c19d505143d4cce3c77a2"
+     "bytes": 63156,
+     "hash": "df7cd856b4e6fda68b4b27312b70b02ca5df6994a229d3c59ececd79b46edc58"
     },
     {
      "use": "nativeBuilding",
@@ -1915,22 +1997,32 @@
      "width": 236,
      "height": 236,
      "file": "bicons/bi-coffeep-236.webp",
-     "bytes": 77908,
-     "hash": "06bea05c8e87958e8b6b17541a1907e5c7cd0295faa293062358c49f13c8978b"
+     "bytes": 111378,
+     "hash": "8d68e1e398e38acd76034669abd0ead0d804175b680a96dff9af774f9266dfe2"
     }
+   ],
+   "masterSize": [
+    366,
+    366
+   ],
+   "sourceBox": [
+    11,
+    11,
+    356,
+    356
    ]
   },
   {
    "id": "bi-construction",
    "category": "bicons",
-   "alpha": false,
-   "source": "bicons/bi-construction.png",
+   "alpha": true,
+   "source": "building-art/queue-style-01/bi-construction.png",
    "sourceSize": [
-    1254,
-    1254
+    344,
+    344
    ],
-   "sourceHash": "0a8401a0e2b58cfa922a6f8ca2d41d7798a15775c62ef56f86e46419c168aa2a",
-   "settings": "f09b4b3f77883458",
+   "sourceHash": "1f454c6b5ab63dc90e7219be061f54407d5cadf583197514e555dc1216f343fa",
+   "settings": "f09b4b3f77883458-building-frame64-pad2-i40-c54-a50-native4-sourcebox",
    "files": [
     {
      "use": "icon",
@@ -1938,8 +2030,8 @@
      "width": 48,
      "height": 48,
      "file": "bicons/bi-construction-48.webp",
-     "bytes": 1024,
-     "hash": "db14684a34019ec910508c886a31354f751ee487114925c22143d784e23ffefe"
+     "bytes": 704,
+     "hash": "e97b64e5a137101cf47a6cc81d07ead821c0161413e0e2a376623bc318c9ec2d"
     },
     {
      "use": "icon",
@@ -1947,8 +2039,8 @@
      "width": 96,
      "height": 96,
      "file": "bicons/bi-construction-96.webp",
-     "bytes": 3116,
-     "hash": "8d09915fbc77cba1b2ad61a980453e5820129de688e3ce105bcd09d9d08eabe6"
+     "bytes": 2140,
+     "hash": "01d1e2acb9ad716155259157d2d165281c05694a42da778f848e971f38539025"
     },
     {
      "use": "card",
@@ -1956,17 +2048,18 @@
      "width": 320,
      "height": 320,
      "file": "bicons/bi-construction-320.webp",
-     "bytes": 23830,
-     "hash": "b93f1ad6ccd7e84279a00051f2db18896eb3f3e29b17998a883b0de708a94bb1"
+     "bytes": 17818,
+     "hash": "c61133f3efed99e694a6e86a2a6a467ecd512b68c49484b31548b722917b4062"
     },
     {
      "use": "card",
      "scale": 2,
-     "width": 640,
-     "height": 640,
-     "file": "bicons/bi-construction-640.webp",
-     "bytes": 84796,
-     "hash": "5789b940deab4d7fdab44991c08c3aa717ebd87c3ae99608a84d4135587450e0"
+     "width": 344,
+     "height": 344,
+     "file": "bicons/bi-construction-344.webp",
+     "bytes": 19774,
+     "hash": "1a17831209508a61eaf9c587b6b0566eeb9d1a7bb3bdf3ef14dfbcbcf3500f2e",
+     "capped": 640
     },
     {
      "use": "nativeBuilding",
@@ -1974,8 +2067,8 @@
      "width": 176,
      "height": 176,
      "file": "bicons/bi-construction-176.webp",
-     "bytes": 46684,
-     "hash": "726e77ea112a76116521000ac3a76f943ec211fedb15a86ea6f233c55ef32748"
+     "bytes": 56544,
+     "hash": "46c52cfe839f4c190f255a837553eb6d94d5231a8f21dc1520aa94a155be272c"
     },
     {
      "use": "nativeBuilding",
@@ -1983,22 +2076,32 @@
      "width": 236,
      "height": 236,
      "file": "bicons/bi-construction-236.webp",
-     "bytes": 79482,
-     "hash": "1c343834d99e4891a11a7b2456a3675fff9ad8cec69007976c48a8c345696b42"
+     "bytes": 100172,
+     "hash": "c756e0e6000605d0716a44b903c64e1c10f3478ca81b580256f0ddd81245664c"
     }
+   ],
+   "masterSize": [
+    366,
+    366
+   ],
+   "sourceBox": [
+    12,
+    13,
+    356,
+    357
    ]
   },
   {
    "id": "bi-coppermine",
    "category": "bicons",
-   "alpha": false,
-   "source": "bicons/bi-coppermine.png",
+   "alpha": true,
+   "source": "building-art/queue-style-01/bi-coppermine.png",
    "sourceSize": [
-    1254,
-    1254
+    344,
+    344
    ],
-   "sourceHash": "98730c9d12876a9cc9c734d41d2bc9114de0e7e1f0fd986d9d02741d6ca2f63a",
-   "settings": "f09b4b3f77883458",
+   "sourceHash": "5dcadd8d84bd8a8f8caa791f063a1bb0b7d14f27398cdc9c15a3cfd80ce20b7a",
+   "settings": "f09b4b3f77883458-building-frame64-pad2-i40-c54-a50-native4-sourcebox",
    "files": [
     {
      "use": "icon",
@@ -2006,8 +2109,8 @@
      "width": 48,
      "height": 48,
      "file": "bicons/bi-coppermine-48.webp",
-     "bytes": 816,
-     "hash": "ce74b5aed7db0b7b8cea710e99534732adac6a38bbe6cdf7404f060cfaaf0390"
+     "bytes": 804,
+     "hash": "aa8d857f3e6b5a0885bea211953d3083f87102262e538d15e5158ce1aa2926f5"
     },
     {
      "use": "icon",
@@ -2015,8 +2118,8 @@
      "width": 96,
      "height": 96,
      "file": "bicons/bi-coppermine-96.webp",
-     "bytes": 2468,
-     "hash": "85c1e19024287e639656a1752cda934609455836f045da3b9c7ac56ff8ade957"
+     "bytes": 2334,
+     "hash": "c327fb7cd6c47c56684e01564c85b763a35adb1bb059b5dfdd3dbf15e1f08795"
     },
     {
      "use": "card",
@@ -2024,17 +2127,18 @@
      "width": 320,
      "height": 320,
      "file": "bicons/bi-coppermine-320.webp",
-     "bytes": 21188,
-     "hash": "5b751c1090e1aa3b59e995c80af1e38bc9ea527f0fdc1c629d112f12f6d1f314"
+     "bytes": 18324,
+     "hash": "c1c82542aff03d6a3b8a38c8209e38673cc36ce92e9f8cf50616f6d73a77f1c9"
     },
     {
      "use": "card",
      "scale": 2,
-     "width": 640,
-     "height": 640,
-     "file": "bicons/bi-coppermine-640.webp",
-     "bytes": 83638,
-     "hash": "d8b3d683dfeb89ce9f88d30884228bd5e62155be028eda742cf2e7fa5525e879"
+     "width": 344,
+     "height": 344,
+     "file": "bicons/bi-coppermine-344.webp",
+     "bytes": 20294,
+     "hash": "8c00fde6452b2f2f86ed310c819033b90d70ba34d31a2601467925f88cd65ced",
+     "capped": 640
     },
     {
      "use": "nativeBuilding",
@@ -2042,8 +2146,8 @@
      "width": 176,
      "height": 176,
      "file": "bicons/bi-coppermine-176.webp",
-     "bytes": 47352,
-     "hash": "0f478302050cccee7fa7f2c7030649cc27002ad320886a16f183134fefd7f160"
+     "bytes": 59256,
+     "hash": "571f7e557dc06d3a42755b4fb5f9f0b004a19f055ce44b5b6cb0effa4735fbd1"
     },
     {
      "use": "nativeBuilding",
@@ -2051,22 +2155,32 @@
      "width": 236,
      "height": 236,
      "file": "bicons/bi-coppermine-236.webp",
-     "bytes": 80502,
-     "hash": "d502701a1dcce2c038f82a5962c3772d419987427e82424411566b6f344c0f0f"
+     "bytes": 104616,
+     "hash": "0bc510516f97daadbd0a570106c02ec53c9e829ea3c4bf993404906e6ca76f79"
     }
+   ],
+   "masterSize": [
+    366,
+    366
+   ],
+   "sourceBox": [
+    12,
+    10,
+    356,
+    354
    ]
   },
   {
    "id": "bi-cottonp",
    "category": "bicons",
-   "alpha": false,
-   "source": "bicons/bi-cottonp.png",
+   "alpha": true,
+   "source": "building-art/queue-style-01/bi-cottonp.png",
    "sourceSize": [
-    1254,
-    1254
+    345,
+    345
    ],
-   "sourceHash": "bd200e15b9b47d0ac1cc2e22e087f247cdfbfe9148634d973ab6cf5f0414e817",
-   "settings": "f09b4b3f77883458",
+   "sourceHash": "c78dff4a50dadfa9970cb8f96906364cae07a2bdf43702b54b8899d0c54a7279",
+   "settings": "f09b4b3f77883458-building-frame64-pad2-i40-c54-a50-native4-sourcebox",
    "files": [
     {
      "use": "icon",
@@ -2074,8 +2188,8 @@
      "width": 48,
      "height": 48,
      "file": "bicons/bi-cottonp-48.webp",
-     "bytes": 956,
-     "hash": "0fe69f93e12d699fa0910f15911893ee1b7b31940e63a2f546c3aac123f093de"
+     "bytes": 886,
+     "hash": "b9d20322975962238a7bcd9fd48b59aa39b19844297620e54a2ff49cb4ccf9f4"
     },
     {
      "use": "icon",
@@ -2083,8 +2197,8 @@
      "width": 96,
      "height": 96,
      "file": "bicons/bi-cottonp-96.webp",
-     "bytes": 2662,
-     "hash": "882c1602de3ee90fabe1c4824fffebe9158c231ecced3ab1b6ef0d65c9a382c9"
+     "bytes": 2582,
+     "hash": "072b8320a8155c9a8e8be18cb52a9d6d8761103d02c2e6b82492710845002f3f"
     },
     {
      "use": "card",
@@ -2092,17 +2206,18 @@
      "width": 320,
      "height": 320,
      "file": "bicons/bi-cottonp-320.webp",
-     "bytes": 20886,
-     "hash": "468c0ea1c3ef51009e41c2ddd6389817ccdaf5f5df59589a2e27b72c8630c930"
+     "bytes": 21038,
+     "hash": "3900fe1d918086887d8e7abd34ed0d04f669e29081dea27492ec07e3cb716892"
     },
     {
      "use": "card",
      "scale": 2,
-     "width": 640,
-     "height": 640,
-     "file": "bicons/bi-cottonp-640.webp",
-     "bytes": 86544,
-     "hash": "96d96a8c1683259a629f653cc968a8090f2d6fe096e88e60d017e0992713125c"
+     "width": 345,
+     "height": 345,
+     "file": "bicons/bi-cottonp-345.webp",
+     "bytes": 23438,
+     "hash": "44b38cfdb14d591a5d2284f9e4249db7f7f4340ac5858e4e7648141b87d1cd4a",
+     "capped": 640
     },
     {
      "use": "nativeBuilding",
@@ -2110,8 +2225,8 @@
      "width": 176,
      "height": 176,
      "file": "bicons/bi-cottonp-176.webp",
-     "bytes": 45022,
-     "hash": "c2ed5da9d4571360da124624977797ffa8ef18a0dc19ee43d228ae457f8ad5f5"
+     "bytes": 63836,
+     "hash": "7144745528163aea6a5afacee38ec052041e1fd90662c1e7a5da918d7f17f29b"
     },
     {
      "use": "nativeBuilding",
@@ -2119,22 +2234,32 @@
      "width": 236,
      "height": 236,
      "file": "bicons/bi-cottonp-236.webp",
-     "bytes": 76690,
-     "hash": "d8805eb17d0b82eeba5fea94c8c0266442d17394c53b20ba142242730e29a8fb"
+     "bytes": 111190,
+     "hash": "0aee3e80144c0f14955283dfe1cff9e2926fc77256ea0ab6ddd118f55fc4f667"
     }
+   ],
+   "masterSize": [
+    366,
+    366
+   ],
+   "sourceBox": [
+    10,
+    12,
+    355,
+    357
    ]
   },
   {
    "id": "bi-derrick",
    "category": "bicons",
-   "alpha": false,
-   "source": "bicons/bi-derrick.png",
+   "alpha": true,
+   "source": "building-art/queue-style-01/bi-derrick.png",
    "sourceSize": [
-    1254,
-    1254
+    343,
+    343
    ],
-   "sourceHash": "1b157935df4994df2ba3c1e6812a70ffcd710358efc04311d2f379f6eee909d2",
-   "settings": "f09b4b3f77883458",
+   "sourceHash": "94aca501f37151c5e10c517fb36c6352c5271150c3c0c8b1514fb8b0a0ca575e",
+   "settings": "f09b4b3f77883458-building-frame64-pad2-i40-c54-a50-native4-sourcebox",
    "files": [
     {
      "use": "icon",
@@ -2142,8 +2267,8 @@
      "width": 48,
      "height": 48,
      "file": "bicons/bi-derrick-48.webp",
-     "bytes": 672,
-     "hash": "c0ecdc840f9cba3965cdc347961136e992aa3da52048dbb260f54c7d15e74250"
+     "bytes": 754,
+     "hash": "263dc64832d644e11d24dd7205bb3600315b0598cc65e9c7c6e59db7de8b231d"
     },
     {
      "use": "icon",
@@ -2151,8 +2276,8 @@
      "width": 96,
      "height": 96,
      "file": "bicons/bi-derrick-96.webp",
-     "bytes": 2000,
-     "hash": "572ac1168411d3d17ddfa4241c093a1df54aa30fea882246ede8a731d286cc13"
+     "bytes": 2062,
+     "hash": "56fa8f7553b5fdd1750afb53116d62cbf2974b9a2eb6478e416de3e7046c9b78"
     },
     {
      "use": "card",
@@ -2160,17 +2285,18 @@
      "width": 320,
      "height": 320,
      "file": "bicons/bi-derrick-320.webp",
-     "bytes": 17450,
-     "hash": "87f0035476847c8ddb014a326e7d60b6c8899aa3896c6d697e3ef76145b70e2a"
+     "bytes": 16376,
+     "hash": "4a6736914208652412c86bfb69956cf519414c4fc026e5c82c1ec567d90fd8aa"
     },
     {
      "use": "card",
      "scale": 2,
-     "width": 640,
-     "height": 640,
-     "file": "bicons/bi-derrick-640.webp",
-     "bytes": 67166,
-     "hash": "bce9ba6fd5526abc80e87e51d78cc4386b752391cfa3eb8c3c6fc887747879c4"
+     "width": 343,
+     "height": 343,
+     "file": "bicons/bi-derrick-343.webp",
+     "bytes": 18118,
+     "hash": "29652e6327aa6cebcfcf31a957a36e51c49ce6d8e37661fb7e41544d279b46ae",
+     "capped": 640
     },
     {
      "use": "nativeBuilding",
@@ -2178,8 +2304,8 @@
      "width": 176,
      "height": 176,
      "file": "bicons/bi-derrick-176.webp",
-     "bytes": 41244,
-     "hash": "db0359b768a78b7fcf3adf4d9b71cad59af49d8db163b490c99bee2a9f3b2d43"
+     "bytes": 55722,
+     "hash": "a9b74ddd2a6d6100ff892cd00327ead5ff6b677417debe252a0cbc8119825bc4"
     },
     {
      "use": "nativeBuilding",
@@ -2187,22 +2313,32 @@
      "width": 236,
      "height": 236,
      "file": "bicons/bi-derrick-236.webp",
-     "bytes": 70456,
-     "hash": "750fc5c7035ccbf0a12befab4c4c476c6183ba91b69fed8852d379610d8bc311"
+     "bytes": 97880,
+     "hash": "176b0bae230ab3260ff629b6262a785c9be1e7d3d48d21451e9833a478cfd23e"
     }
+   ],
+   "masterSize": [
+    366,
+    366
+   ],
+   "sourceBox": [
+    12,
+    10,
+    355,
+    353
    ]
   },
   {
    "id": "bi-electrical",
    "category": "bicons",
-   "alpha": false,
-   "source": "bicons/bi-electrical.png",
+   "alpha": true,
+   "source": "building-art/queue-style-01/bi-electrical.png",
    "sourceSize": [
-    1254,
-    1254
+    345,
+    345
    ],
-   "sourceHash": "411c7cbefd2a35068bb47f14218724935e6fd13313486f65bf47678314b11949",
-   "settings": "f09b4b3f77883458",
+   "sourceHash": "65fd9dedf2578f4a1c6cbaa3ed7be225a06d8a2dc48e1604bebf845179a1b737",
+   "settings": "f09b4b3f77883458-building-frame64-pad2-i40-c54-a50-native4-sourcebox",
    "files": [
     {
      "use": "icon",
@@ -2210,8 +2346,8 @@
      "width": 48,
      "height": 48,
      "file": "bicons/bi-electrical-48.webp",
-     "bytes": 626,
-     "hash": "d51425ce42809d4dfc43b8ba75c7d6bd81511a963a4ec74bcd09a2938e0ff459"
+     "bytes": 772,
+     "hash": "44122b6c66eab289785d2b1cd886181cd3669dc938052bf0ecefe91344b5784e"
     },
     {
      "use": "icon",
@@ -2219,8 +2355,8 @@
      "width": 96,
      "height": 96,
      "file": "bicons/bi-electrical-96.webp",
-     "bytes": 1936,
-     "hash": "45c33f681ad617a223236a1c0e3b7c9a9a3535e7440432998eec6e2fd6074687"
+     "bytes": 2312,
+     "hash": "ff0ca04ea6da1786fe22cba27fc2b6f5070bca56ff7861a36460e84d1bf652d9"
     },
     {
      "use": "card",
@@ -2228,17 +2364,18 @@
      "width": 320,
      "height": 320,
      "file": "bicons/bi-electrical-320.webp",
-     "bytes": 14400,
-     "hash": "297e61070cd27bc64c2dd297e888104a681ac96747112cffbb92346775affa69"
+     "bytes": 18550,
+     "hash": "b8b7f9bf012959121742e5609d15e4c060d26adb4c2f05f2040d29571510da0c"
     },
     {
      "use": "card",
      "scale": 2,
-     "width": 640,
-     "height": 640,
-     "file": "bicons/bi-electrical-640.webp",
-     "bytes": 47252,
-     "hash": "dcd1ddc5b28a38c120a3f93280ca5ba2a1dd3e2e9a9048ecfdcb1f936cf9b575"
+     "width": 345,
+     "height": 345,
+     "file": "bicons/bi-electrical-345.webp",
+     "bytes": 21064,
+     "hash": "2006dc1cf6558788d8fd842730be359e5f41f86630957a5d47bfcc4a37cee5f3",
+     "capped": 640
     },
     {
      "use": "nativeBuilding",
@@ -2246,8 +2383,8 @@
      "width": 176,
      "height": 176,
      "file": "bicons/bi-electrical-176.webp",
-     "bytes": 38570,
-     "hash": "76a695c2710f4b6875aa860864115fb4a59d8c2ddd43d0802e077a434386ec7a"
+     "bytes": 58942,
+     "hash": "7e99deae41252521ff6ecd5a09ce75490e793609c8ec41736d57d3867bf3d329"
     },
     {
      "use": "nativeBuilding",
@@ -2255,22 +2392,32 @@
      "width": 236,
      "height": 236,
      "file": "bicons/bi-electrical-236.webp",
-     "bytes": 65682,
-     "hash": "f84ea75e550ae415a52b741bfc110bf6de8559aa047f41022953b6b585d24381"
+     "bytes": 102762,
+     "hash": "d05fe93a3fad923b7a0547c8b9576016b23720bae3dbc31dc222d49231feac17"
     }
+   ],
+   "masterSize": [
+    366,
+    366
+   ],
+   "sourceBox": [
+    11,
+    12,
+    356,
+    357
    ]
   },
   {
    "id": "bi-explosives",
    "category": "bicons",
-   "alpha": false,
-   "source": "bicons/bi-explosives.png",
+   "alpha": true,
+   "source": "building-art/queue-style-01/bi-explosives.png",
    "sourceSize": [
-    1254,
-    1254
+    347,
+    347
    ],
-   "sourceHash": "2b1e67d17eac2a2b521049623caa7e6d71b5f1fe584ff4a8b14b0dace55c633b",
-   "settings": "f09b4b3f77883458",
+   "sourceHash": "b7e2e956e70a47bd48e143f09633629d0fcd555c023922fe535bc5ebb5956925",
+   "settings": "f09b4b3f77883458-building-frame64-pad2-i40-c54-a50-native4-sourcebox",
    "files": [
     {
      "use": "icon",
@@ -2278,8 +2425,8 @@
      "width": 48,
      "height": 48,
      "file": "bicons/bi-explosives-48.webp",
-     "bytes": 670,
-     "hash": "fd569aabcf305168c7b119c80725b1b0d83265cd000df08066332195e9fb0dee"
+     "bytes": 780,
+     "hash": "3bef7d9ce2d6c7d9b6accc2be2a8a6d9edbc79327a0d9899076bddbf9614a846"
     },
     {
      "use": "icon",
@@ -2287,8 +2434,8 @@
      "width": 96,
      "height": 96,
      "file": "bicons/bi-explosives-96.webp",
-     "bytes": 1730,
-     "hash": "4622e9b263e3438320693ed7c49f83a16a02ef5b52606eb542ef2abbaa2d29f1"
+     "bytes": 2170,
+     "hash": "4ef5a3df089dfc18409fbb183f2e9b09535263768b0566b1ce34646234e8c185"
     },
     {
      "use": "card",
@@ -2296,17 +2443,18 @@
      "width": 320,
      "height": 320,
      "file": "bicons/bi-explosives-320.webp",
-     "bytes": 10356,
-     "hash": "00892c8e39d4acc7c21945962360ae17c65f34a8dab7e12401838fc11bee039b"
+     "bytes": 18072,
+     "hash": "a930d6a64054f293d01ab3bdf6a1381d20b3e1fdd8abd1f14253ee3046de049d"
     },
     {
      "use": "card",
      "scale": 2,
-     "width": 640,
-     "height": 640,
-     "file": "bicons/bi-explosives-640.webp",
-     "bytes": 37220,
-     "hash": "308d3d7b80c69abcec7e2aeaad1a2721f88f0bed9b4480502f31a3aff919c5ec"
+     "width": 347,
+     "height": 347,
+     "file": "bicons/bi-explosives-347.webp",
+     "bytes": 19954,
+     "hash": "3c621754ba8dee9d5d8b4c4fc15d6103a717728ebcd96ce780fa43b16efa5049",
+     "capped": 640
     },
     {
      "use": "nativeBuilding",
@@ -2314,8 +2462,8 @@
      "width": 176,
      "height": 176,
      "file": "bicons/bi-explosives-176.webp",
-     "bytes": 36526,
-     "hash": "16d25f3c4278d007ed384d6794202e27d3535d9b0575ac5dc3102cb4012ba129"
+     "bytes": 58876,
+     "hash": "baa3056b33902325ec250e710f95e1bd47e15965438b11c1fffc4bdef421ea95"
     },
     {
      "use": "nativeBuilding",
@@ -2323,22 +2471,32 @@
      "width": 236,
      "height": 236,
      "file": "bicons/bi-explosives-236.webp",
-     "bytes": 61580,
-     "hash": "43ea64acd8a77ef8023f55e8c6e6adc85e5e19c914fb88106059e7a0744ea4bb"
+     "bytes": 104056,
+     "hash": "729794ff656d2becb49222ac88571a6889a83e70aa4199f05561abd47b05dba4"
     }
+   ],
+   "masterSize": [
+    366,
+    366
+   ],
+   "sourceBox": [
+    10,
+    9,
+    357,
+    356
    ]
   },
   {
    "id": "bi-farm",
    "category": "bicons",
-   "alpha": false,
-   "source": "bicons/bi-farm.png",
+   "alpha": true,
+   "source": "building-art/queue-style-01/bi-farm.png",
    "sourceSize": [
-    1254,
-    1254
+    345,
+    345
    ],
-   "sourceHash": "69c9d78708a9cc417b66bb29a577608301ad318327f9d975ca3a9a5cd857b974",
-   "settings": "f09b4b3f77883458",
+   "sourceHash": "3eee2c3d9c580ca0bbcccb398622a1d64d77a6cbf85c414252215b0f2231c90d",
+   "settings": "f09b4b3f77883458-building-frame64-pad2-i40-c54-a50-native4-sourcebox",
    "files": [
     {
      "use": "icon",
@@ -2346,8 +2504,8 @@
      "width": 48,
      "height": 48,
      "file": "bicons/bi-farm-48.webp",
-     "bytes": 636,
-     "hash": "4d8557dd32fe4a267ebcbb0cb0a56aafafb1a65d41e4ffab2271a4dabb5b56c6"
+     "bytes": 788,
+     "hash": "897d59ba8bbdd8c04764912bd73b4b3458fde6396ab0aef6d3182cedb0fa7ac3"
     },
     {
      "use": "icon",
@@ -2355,8 +2513,8 @@
      "width": 96,
      "height": 96,
      "file": "bicons/bi-farm-96.webp",
-     "bytes": 1780,
-     "hash": "a89e8bc40abf3d4beac8ccf8c9c2445a8adabdd144f43eb7afe7af108e57c6d8"
+     "bytes": 2472,
+     "hash": "b724cb9cc4475aceef13bbe063c3c811fd321bf7e969d13d7bb839e474899512"
     },
     {
      "use": "card",
@@ -2364,17 +2522,18 @@
      "width": 320,
      "height": 320,
      "file": "bicons/bi-farm-320.webp",
-     "bytes": 13686,
-     "hash": "0368ef250990f6db53c3df00f7ecb9aad67d4a1921459ed9ce1d5bb4aae50b0e"
+     "bytes": 22798,
+     "hash": "9777b84d593da35b4a9e014613a0bd8a26ac5387a393a8e1291fbbed2502b06e"
     },
     {
      "use": "card",
      "scale": 2,
-     "width": 640,
-     "height": 640,
-     "file": "bicons/bi-farm-640.webp",
-     "bytes": 48224,
-     "hash": "38e39e57323164f5b0b2d72945b66ebb44afabb6185d0b2b4faad0ff269887f8"
+     "width": 345,
+     "height": 345,
+     "file": "bicons/bi-farm-345.webp",
+     "bytes": 25536,
+     "hash": "6d3a189c19d3cb524ff2b09662939972c722c09123a90d3bf4a3c854a6fe9244",
+     "capped": 640
     },
     {
      "use": "nativeBuilding",
@@ -2382,8 +2541,8 @@
      "width": 176,
      "height": 176,
      "file": "bicons/bi-farm-176.webp",
-     "bytes": 39664,
-     "hash": "b4a57125662b099572001ea87c88a17762a03aea442cf96b14d87606dabcb401"
+     "bytes": 63034,
+     "hash": "f54b185f9fb6b6ecd50749ac0d28af7f13ef19fd50fc8264ca4ae6d1ca5944c4"
     },
     {
      "use": "nativeBuilding",
@@ -2391,22 +2550,32 @@
      "width": 236,
      "height": 236,
      "file": "bicons/bi-farm-236.webp",
-     "bytes": 66586,
-     "hash": "370f2986ae2d92196eda47f63d00f32faa58915febe28298bb80b574d15c2197"
+     "bytes": 110690,
+     "hash": "6fa1fed2611f266c70d34f3c2babafb5c7b2083dbfbf5201f8c248998e2a94a4"
     }
+   ],
+   "masterSize": [
+    366,
+    366
+   ],
+   "sourceBox": [
+    10,
+    12,
+    355,
+    357
    ]
   },
   {
    "id": "bi-fishery",
    "category": "bicons",
-   "alpha": false,
-   "source": "bicons/bi-fishery.png",
+   "alpha": true,
+   "source": "building-art/queue-style-01/bi-fishery.png",
    "sourceSize": [
-    1254,
-    1254
+    344,
+    344
    ],
-   "sourceHash": "cb6ab29da626fa2d596ff69331edf4380867519e16b2e762e763bde2f62b3a9f",
-   "settings": "f09b4b3f77883458",
+   "sourceHash": "206bb485f7bf24b09babf97b85579975bb0dccd721be37ad7b4eed5ef71dad83",
+   "settings": "f09b4b3f77883458-building-frame64-pad2-i40-c54-a50-native4-sourcebox",
    "files": [
     {
      "use": "icon",
@@ -2414,8 +2583,8 @@
      "width": 48,
      "height": 48,
      "file": "bicons/bi-fishery-48.webp",
-     "bytes": 768,
-     "hash": "820ff162c981d87e6d632b3b6dd917da5f07c313a8d648cc2bdfb91a64649515"
+     "bytes": 796,
+     "hash": "5edab79720c75bcd389ce630130dae2264fc760afe49b71d04260e0a9dc60fe3"
     },
     {
      "use": "icon",
@@ -2423,8 +2592,8 @@
      "width": 96,
      "height": 96,
      "file": "bicons/bi-fishery-96.webp",
-     "bytes": 2552,
-     "hash": "c8cf7b20631bd33dd3047d82dff788e52a955f9bb7e12f13f7be2d65f23955a7"
+     "bytes": 2464,
+     "hash": "d0cacbafa1b08c40b4f64441e185a71fa08fcefd1805049af1ce20639684bd3f"
     },
     {
      "use": "card",
@@ -2432,17 +2601,18 @@
      "width": 320,
      "height": 320,
      "file": "bicons/bi-fishery-320.webp",
-     "bytes": 25796,
-     "hash": "b5806ad43d87026a269d3a009ca2d6f6dd5f4e4bf7f695c7011e806c51e127ad"
+     "bytes": 20952,
+     "hash": "5dc32e1391a8b6bf518ca0dbf20c6568488a5440ca76a04df50b4b4a48ef86ba"
     },
     {
      "use": "card",
      "scale": 2,
-     "width": 640,
-     "height": 640,
-     "file": "bicons/bi-fishery-640.webp",
-     "bytes": 99314,
-     "hash": "23e7c89308fb0ce2ef3b4dd7448d0c0774f3e732658c6850746025a4cb831efe"
+     "width": 344,
+     "height": 344,
+     "file": "bicons/bi-fishery-344.webp",
+     "bytes": 23598,
+     "hash": "b361c93f7d9dfaf9215652e37ca8c7fa76e3309217d7ba350769d1bccec0b317",
+     "capped": 640
     },
     {
      "use": "nativeBuilding",
@@ -2450,8 +2620,8 @@
      "width": 176,
      "height": 176,
      "file": "bicons/bi-fishery-176.webp",
-     "bytes": 47826,
-     "hash": "66392123946ccf27ccc81edbeb809a8ca42229e9edd1a81da53a7dce4ad30756"
+     "bytes": 59798,
+     "hash": "b2327abe7d1ac0bb99dbf939f2ba7131195995770f63219f74b85a0dc7f50fbc"
     },
     {
      "use": "nativeBuilding",
@@ -2459,22 +2629,32 @@
      "width": 236,
      "height": 236,
      "file": "bicons/bi-fishery-236.webp",
-     "bytes": 83020,
-     "hash": "326a915f6becca2515b104d66ffa7ea793129c595068aa8960e4732b9c4e966c"
+     "bytes": 106050,
+     "hash": "29703b3094898f76933fa02ab3f3e8dbf0fec5b35e2268ef0e38a1b38b356275"
     }
+   ],
+   "masterSize": [
+    366,
+    366
+   ],
+   "sourceBox": [
+    12,
+    11,
+    356,
+    355
    ]
   },
   {
    "id": "bi-furniture",
    "category": "bicons",
-   "alpha": false,
-   "source": "bicons/bi-furniture.png",
+   "alpha": true,
+   "source": "building-art/queue-style-01/bi-furniture.png",
    "sourceSize": [
-    1254,
-    1254
+    343,
+    343
    ],
-   "sourceHash": "84648a71449404f2060a56d3ea774346a9cc4690b6950efeb908156f2a30dac5",
-   "settings": "f09b4b3f77883458",
+   "sourceHash": "bd03febee0a7482593a01a0df7ae4edbfcf11d84ed06dd0fd1e41a2d01ce5ee9",
+   "settings": "f09b4b3f77883458-building-frame64-pad2-i40-c54-a50-native4-sourcebox",
    "files": [
     {
      "use": "icon",
@@ -2482,8 +2662,8 @@
      "width": 48,
      "height": 48,
      "file": "bicons/bi-furniture-48.webp",
-     "bytes": 734,
-     "hash": "35a23498e40c34e03325025e1e5b2d403e2b10134aeb3f8f4284ccf2ea1b4e52"
+     "bytes": 712,
+     "hash": "cbf783335536cedbd83ac38acf9b5ef7e66b8dbf239df4d74a09f3a1de3bd61f"
     },
     {
      "use": "icon",
@@ -2491,8 +2671,8 @@
      "width": 96,
      "height": 96,
      "file": "bicons/bi-furniture-96.webp",
-     "bytes": 1950,
-     "hash": "604819a40d4f942927008707b9ca92db6b91230682db3e293c83539cc4c0fff7"
+     "bytes": 2042,
+     "hash": "d90fb26d698f28485db7f7bb8163c512e750cc0ebe11bbc1f5dfd853ead66f1a"
     },
     {
      "use": "card",
@@ -2500,17 +2680,18 @@
      "width": 320,
      "height": 320,
      "file": "bicons/bi-furniture-320.webp",
-     "bytes": 13578,
-     "hash": "c4f356723f4d9a4ebb80cd93f29b3258cf29f3327d79cb908dbb09116bcc0321"
+     "bytes": 15086,
+     "hash": "bf727650359a3e79e33f62c5905f406fc99df3e91b2b1fca3a2508f69bbf6c46"
     },
     {
      "use": "card",
      "scale": 2,
-     "width": 640,
-     "height": 640,
-     "file": "bicons/bi-furniture-640.webp",
-     "bytes": 47156,
-     "hash": "e488e241023cbce58cc968dba33604637fa629c806e5d65ce113a148ffef965f"
+     "width": 343,
+     "height": 343,
+     "file": "bicons/bi-furniture-343.webp",
+     "bytes": 16526,
+     "hash": "b4124007299039026a9891a67d989d89df84e4df6083e3084af07959981ab08d",
+     "capped": 640
     },
     {
      "use": "nativeBuilding",
@@ -2518,8 +2699,8 @@
      "width": 176,
      "height": 176,
      "file": "bicons/bi-furniture-176.webp",
-     "bytes": 37672,
-     "hash": "d14300176053914aa613ba8d1b1d44d8468ae9c62ca99c4e4393d7d83678bbde"
+     "bytes": 54002,
+     "hash": "e376ea1631612a1798e79fcad265a8eeeda8dc19e5528ba361401c5016234b25"
     },
     {
      "use": "nativeBuilding",
@@ -2527,22 +2708,32 @@
      "width": 236,
      "height": 236,
      "file": "bicons/bi-furniture-236.webp",
-     "bytes": 63546,
-     "hash": "f7fc6a9b4b26c1a47553f8814f29ff7d4751d2929ce27759c888576898cd47d2"
+     "bytes": 94470,
+     "hash": "774dec1cb5a38905707cbce75b1013407ed08805ee7d7c4578433ebc1a00dc97"
     }
+   ],
+   "masterSize": [
+    366,
+    366
+   ],
+   "sourceBox": [
+    12,
+    12,
+    355,
+    355
    ]
   },
   {
    "id": "bi-furniture_luxury",
    "category": "bicons",
-   "alpha": false,
-   "source": "bicons/bi-furniture_luxury.png",
+   "alpha": true,
+   "source": "building-art/queue-style-01/bi-furniture_luxury.png",
    "sourceSize": [
-    1254,
-    1254
+    347,
+    347
    ],
-   "sourceHash": "7e93c34400e28cf679f71e7b36cb96be6979d670161bbe3d110a4606cbe52237",
-   "settings": "f09b4b3f77883458",
+   "sourceHash": "5363cbb94d7a1649f9cc07dc3d2516959b227b80e7029bc0f905538707c891f1",
+   "settings": "f09b4b3f77883458-building-frame64-pad2-i40-c54-a50-native4-sourcebox",
    "files": [
     {
      "use": "icon",
@@ -2550,8 +2741,8 @@
      "width": 48,
      "height": 48,
      "file": "bicons/bi-furniture_luxury-48.webp",
-     "bytes": 684,
-     "hash": "31b42fec93bd602e4208153b51ce0a4712ee67b1f1ee9ce0447259001e98f48e"
+     "bytes": 788,
+     "hash": "995747d043ed5f1b0eb91d920aa16245a2d578f658c81c655ea9876310e4aaff"
     },
     {
      "use": "icon",
@@ -2559,8 +2750,8 @@
      "width": 96,
      "height": 96,
      "file": "bicons/bi-furniture_luxury-96.webp",
-     "bytes": 2022,
-     "hash": "272d066c25c7acabc36517c7723b5234234cff6428c522be70a6107b2c4fcc7f"
+     "bytes": 2468,
+     "hash": "9ddabc54123f2fd46c77de83bd06826c5a8035bb72f97575c25c73ec6862f33e"
     },
     {
      "use": "card",
@@ -2568,17 +2759,18 @@
      "width": 320,
      "height": 320,
      "file": "bicons/bi-furniture_luxury-320.webp",
-     "bytes": 15478,
-     "hash": "2d1637f1a78cca2b24f1cb5de87f0d9a57e35bf24c1ba743b943f2b14cd7ac2c"
+     "bytes": 20844,
+     "hash": "00470e4c2bcf13d9ecd73f3dd04c9fdf9239c77e2122cd345ef24018bfa876ab"
     },
     {
      "use": "card",
      "scale": 2,
-     "width": 640,
-     "height": 640,
-     "file": "bicons/bi-furniture_luxury-640.webp",
-     "bytes": 56422,
-     "hash": "d5848f897661860648f30336073508b4dc7a0a4c090ce2f4e2f85eacab3a0bed"
+     "width": 347,
+     "height": 347,
+     "file": "bicons/bi-furniture_luxury-347.webp",
+     "bytes": 23478,
+     "hash": "fcb25dc37309638bf459714d02f14a3c29731f1d708b5b2c4dfd692cc3c3a9d0",
+     "capped": 640
     },
     {
      "use": "nativeBuilding",
@@ -2586,8 +2778,8 @@
      "width": 176,
      "height": 176,
      "file": "bicons/bi-furniture_luxury-176.webp",
-     "bytes": 40702,
-     "hash": "4c19ff49499b935befc65cb68d9dc497bcdeca9c7b2d2a68d27b8dbe0c4e0436"
+     "bytes": 60276,
+     "hash": "de5434a8e1b6886bfb1f066421efe4e87d21547960b3b440955fed8a4c01bc00"
     },
     {
      "use": "nativeBuilding",
@@ -2595,22 +2787,32 @@
      "width": 236,
      "height": 236,
      "file": "bicons/bi-furniture_luxury-236.webp",
-     "bytes": 69684,
-     "hash": "12553b432b5625c5464baf3dd581736037f87d6c30d4dbd14663c19377830d1d"
+     "bytes": 104978,
+     "hash": "f5bdd8940b0a6d5d54066d69e599cc2824afee23562f79de8c4ece84c809087a"
     }
+   ],
+   "masterSize": [
+    366,
+    366
+   ],
+   "sourceBox": [
+    10,
+    11,
+    357,
+    358
    ]
   },
   {
    "id": "bi-garment",
    "category": "bicons",
-   "alpha": false,
-   "source": "bicons/bi-garment.png",
+   "alpha": true,
+   "source": "building-art/queue-style-01/bi-garment.png",
    "sourceSize": [
-    1254,
-    1254
+    346,
+    346
    ],
-   "sourceHash": "110f9b48ee3528b50d2f8728e4ef70d3e6026312b0ccd7ab0f9807819b153c3e",
-   "settings": "f09b4b3f77883458",
+   "sourceHash": "af233f4b51cba037acf2b58ab721e8ac84e7b56b985b394cb222c2059e773611",
+   "settings": "f09b4b3f77883458-building-frame64-pad2-i40-c54-a50-native4-sourcebox",
    "files": [
     {
      "use": "icon",
@@ -2618,8 +2820,8 @@
      "width": 48,
      "height": 48,
      "file": "bicons/bi-garment-48.webp",
-     "bytes": 740,
-     "hash": "c494242bee3a00de48ba49dad5091f5056cf3a25507b78e3e13642085ffa63e3"
+     "bytes": 888,
+     "hash": "8aa3e9cab7153b8277d8606831a9a3f41a04add04b3f9253352fc83172164b2c"
     },
     {
      "use": "icon",
@@ -2627,8 +2829,8 @@
      "width": 96,
      "height": 96,
      "file": "bicons/bi-garment-96.webp",
-     "bytes": 2004,
-     "hash": "aea24d966802b0cc7dfbe3c7ce2b4dd937a889288e1cde0b24aa70f3a4b6ec32"
+     "bytes": 2410,
+     "hash": "e50bc10abe5ce594d2fec8b20be8396783c0c731b59fc184b5367a7140f0112b"
     },
     {
      "use": "card",
@@ -2636,17 +2838,18 @@
      "width": 320,
      "height": 320,
      "file": "bicons/bi-garment-320.webp",
-     "bytes": 14776,
-     "hash": "646fbe5910cb66ead3b6525e55293595e551b5925d3509abb91e32310be676ad"
+     "bytes": 17112,
+     "hash": "2db3b9f3c4c5339ca1f30bac4932e3644faf47615a77e2ce504f6236935c9bc7"
     },
     {
      "use": "card",
      "scale": 2,
-     "width": 640,
-     "height": 640,
-     "file": "bicons/bi-garment-640.webp",
-     "bytes": 61596,
-     "hash": "11537d6c3d3246e647521d18abafa5767c72e2fe546e79044c7be551fbbbd473"
+     "width": 346,
+     "height": 346,
+     "file": "bicons/bi-garment-346.webp",
+     "bytes": 19514,
+     "hash": "1d6c9d378be4ac984b81bd2c361972c5f76b80bdd418172b278bcae511170fec",
+     "capped": 640
     },
     {
      "use": "nativeBuilding",
@@ -2654,8 +2857,8 @@
      "width": 176,
      "height": 176,
      "file": "bicons/bi-garment-176.webp",
-     "bytes": 39062,
-     "hash": "7d7d794f5bc355f684cdfcf01b36e7fa946c5fdc96c442e1fcb7e900992044bf"
+     "bytes": 56370,
+     "hash": "73df7baea26c46c30e710b9cdc77ad7e25b130187f090808d4315687df6a7830"
     },
     {
      "use": "nativeBuilding",
@@ -2663,22 +2866,32 @@
      "width": 236,
      "height": 236,
      "file": "bicons/bi-garment-236.webp",
-     "bytes": 67396,
-     "hash": "951a2902eae97abdcd39b6195951b439c4d9fbf4ba48725def0b8c6c5e15c9e1"
+     "bytes": 98282,
+     "hash": "8f7c4b9fd6bbdd56bd0b807c2ff777945f50cd3cd115df0c44021a46e79eeda9"
     }
+   ],
+   "masterSize": [
+    366,
+    366
+   ],
+   "sourceBox": [
+    11,
+    11,
+    357,
+    357
    ]
   },
   {
    "id": "bi-garment_luxury",
    "category": "bicons",
-   "alpha": false,
-   "source": "bicons/bi-garment_luxury.png",
+   "alpha": true,
+   "source": "building-art/queue-style-01/bi-garment_luxury.png",
    "sourceSize": [
-    1254,
-    1254
+    347,
+    347
    ],
-   "sourceHash": "47c7f22f288520dea13a985aebfe9b1f33ac46b372e973dca2034d3ceaa42daa",
-   "settings": "f09b4b3f77883458",
+   "sourceHash": "7845306666a364b02192a2716f2684feec66aa8f549b6698776991fef7189812",
+   "settings": "f09b4b3f77883458-building-frame64-pad2-i40-c54-a50-native4-sourcebox",
    "files": [
     {
      "use": "icon",
@@ -2686,8 +2899,8 @@
      "width": 48,
      "height": 48,
      "file": "bicons/bi-garment_luxury-48.webp",
-     "bytes": 724,
-     "hash": "a082498feca16be36ef4ee4fd995b43f3cf67c4c92298ed6f0663710433ab3aa"
+     "bytes": 854,
+     "hash": "61c7ceab0f7110ffbdaaa19bd39b4a6a92f0c6900cc3aa662a43badb2349b4af"
     },
     {
      "use": "icon",
@@ -2695,8 +2908,8 @@
      "width": 96,
      "height": 96,
      "file": "bicons/bi-garment_luxury-96.webp",
-     "bytes": 2140,
-     "hash": "d735cc4182ee9b5e2079dce1c7b55e72a67aed71bb1f821e772bcc6a47437215"
+     "bytes": 2672,
+     "hash": "ee0e0ba0b8c6431add724d6828990890ea392c8cf6ef3646031cb5b3357460ab"
     },
     {
      "use": "card",
@@ -2704,17 +2917,18 @@
      "width": 320,
      "height": 320,
      "file": "bicons/bi-garment_luxury-320.webp",
-     "bytes": 16392,
-     "hash": "8865fbea67ce52c4ab35224552c14f7e85e3b08c480109834e486d6c00e642de"
+     "bytes": 22346,
+     "hash": "9ac781fd6f2868a3da86bdc37005f6a50b883d6c654c56779c4da48e7b5a1977"
     },
     {
      "use": "card",
      "scale": 2,
-     "width": 640,
-     "height": 640,
-     "file": "bicons/bi-garment_luxury-640.webp",
-     "bytes": 54270,
-     "hash": "b32f84d87bf2ba83d6d1cb7266b6e75b690e7abdae52863593f028933a8c2bd9"
+     "width": 347,
+     "height": 347,
+     "file": "bicons/bi-garment_luxury-347.webp",
+     "bytes": 25120,
+     "hash": "470c0b98d3f905977313fd73b948471a6774108b1cb317459149c071f42a4b78",
+     "capped": 640
     },
     {
      "use": "nativeBuilding",
@@ -2722,8 +2936,8 @@
      "width": 176,
      "height": 176,
      "file": "bicons/bi-garment_luxury-176.webp",
-     "bytes": 41536,
-     "hash": "ef26ff5246c6241b872be57723ccaa48819fa3e765b7c3cc170da13433206929"
+     "bytes": 63118,
+     "hash": "74897e6f1a548a4294b1be85f12edc9003c108788cea92b6f8c03f77ce293c81"
     },
     {
      "use": "nativeBuilding",
@@ -2731,9 +2945,19 @@
      "width": 236,
      "height": 236,
      "file": "bicons/bi-garment_luxury-236.webp",
-     "bytes": 70140,
-     "hash": "a851f4b2b892b3890c6de034c59d59a295c8e48c364076c893461b4a6b80f179"
+     "bytes": 110208,
+     "hash": "10ad0e62fa5415fe11ef39fd7a88941fd5ee46e012f8ba7683535bfce38cb8df"
     }
+   ],
+   "masterSize": [
+    366,
+    366
+   ],
+   "sourceBox": [
+    10,
+    11,
+    357,
+    358
    ]
   },
   {
@@ -2789,14 +3013,14 @@
   {
    "id": "bi-glasshouse",
    "category": "bicons",
-   "alpha": false,
-   "source": "bicons/bi-glasshouse.png",
+   "alpha": true,
+   "source": "building-art/queue-style-01/bi-glasshouse.png",
    "sourceSize": [
-    1254,
-    1254
+    347,
+    347
    ],
-   "sourceHash": "673218bda6efc3c60393729017f1bc235d97c86038fce718055de83a090c9ba4",
-   "settings": "f09b4b3f77883458",
+   "sourceHash": "8b54dbde32c9fa9d06708790199fdf294699f1836362329cb49574e75bb9a483",
+   "settings": "f09b4b3f77883458-building-frame64-pad2-i40-c54-a50-native4-sourcebox",
    "files": [
     {
      "use": "icon",
@@ -2804,8 +3028,8 @@
      "width": 48,
      "height": 48,
      "file": "bicons/bi-glasshouse-48.webp",
-     "bytes": 732,
-     "hash": "9d209afcf969baf94ab8a455614bf3e69bc90a96ed8039c79f76aaf3a096495b"
+     "bytes": 782,
+     "hash": "651283ec89dd009d9daa45f0565c193c21b83d040026744e957a4ca995b0b5e8"
     },
     {
      "use": "icon",
@@ -2813,8 +3037,8 @@
      "width": 96,
      "height": 96,
      "file": "bicons/bi-glasshouse-96.webp",
-     "bytes": 2148,
-     "hash": "2e097619111e4f1cf4156b15454138a8e2e829a5196ca800a896e4f58447b20b"
+     "bytes": 2142,
+     "hash": "0bbd8148bc513853b75c09d9d1732015798acf3bead1a9265b5a3f9ab3229d81"
     },
     {
      "use": "card",
@@ -2822,17 +3046,18 @@
      "width": 320,
      "height": 320,
      "file": "bicons/bi-glasshouse-320.webp",
-     "bytes": 15036,
-     "hash": "a7b6589d3973ed64c32027f14a8458dbd2f90450891774c4f703f17d7a8e40a9"
+     "bytes": 16948,
+     "hash": "039b21358f6d95e01694af875c4d155fde8b7428bbd27421401f1db0faf3368c"
     },
     {
      "use": "card",
      "scale": 2,
-     "width": 640,
-     "height": 640,
-     "file": "bicons/bi-glasshouse-640.webp",
-     "bytes": 53118,
-     "hash": "70d09cd7793be50fc93a495b2cbf78b996c8fefb5bde41e8cd098a9f8a75fdc2"
+     "width": 347,
+     "height": 347,
+     "file": "bicons/bi-glasshouse-347.webp",
+     "bytes": 19136,
+     "hash": "d711ec33a5856be08f93a9af6815286b6394c03f6dfceda602511e1437d4bf14",
+     "capped": 640
     },
     {
      "use": "nativeBuilding",
@@ -2840,8 +3065,8 @@
      "width": 176,
      "height": 176,
      "file": "bicons/bi-glasshouse-176.webp",
-     "bytes": 40768,
-     "hash": "f6227ff0346f75f9258250d4107905d7652210f935ad540a928ce8bc9aa8e42d"
+     "bytes": 58114,
+     "hash": "c6169bb81915f941e4c6fe9254851918dbf39251000a6baf554c930a4ae94a62"
     },
     {
      "use": "nativeBuilding",
@@ -2849,22 +3074,32 @@
      "width": 236,
      "height": 236,
      "file": "bicons/bi-glasshouse-236.webp",
-     "bytes": 70096,
-     "hash": "7ad318de3b3d49f83337814e809ff20f05f950c29cfb40754b0b58f92ee9d640"
+     "bytes": 101430,
+     "hash": "552a1f025dd92aa6ef6a0b319f80d1c38eea2712ba68863d6517683bb651fdb2"
     }
+   ],
+   "masterSize": [
+    366,
+    366
+   ],
+   "sourceBox": [
+    10,
+    11,
+    357,
+    358
    ]
   },
   {
    "id": "bi-goldmine",
    "category": "bicons",
-   "alpha": false,
-   "source": "bicons/bi-goldmine.png",
+   "alpha": true,
+   "source": "building-art/queue-style-01/bi-goldmine.png",
    "sourceSize": [
-    1254,
-    1254
+    343,
+    343
    ],
-   "sourceHash": "9f457250269cdbd9c7426a7de1d913d14d945aa75ea3c492ea4fed1f82abcc9c",
-   "settings": "f09b4b3f77883458",
+   "sourceHash": "3d0e85730b8429ba894af715a698c79d597f985f6ed285bf49c728509272bca0",
+   "settings": "f09b4b3f77883458-building-frame64-pad2-i40-c54-a50-native4-sourcebox",
    "files": [
     {
      "use": "icon",
@@ -2872,8 +3107,8 @@
      "width": 48,
      "height": 48,
      "file": "bicons/bi-goldmine-48.webp",
-     "bytes": 690,
-     "hash": "699e57b1f969eca20b72fc1ff139bfc4ecb84ab43edf81719ad994cba946af50"
+     "bytes": 804,
+     "hash": "e552dc90cbc2138fe9988360050eb0382a415541d38ce1ac6f99651c80beb9b0"
     },
     {
      "use": "icon",
@@ -2881,8 +3116,8 @@
      "width": 96,
      "height": 96,
      "file": "bicons/bi-goldmine-96.webp",
-     "bytes": 2020,
-     "hash": "7ed74e8687c0c5fd0e42f28a0a3374465e4955fda6881f2a398250ed1698d0d6"
+     "bytes": 2616,
+     "hash": "fa8347b07abbf10302e9fbc2e6b6b2312e07c290c4c6070fc3e74c0cf320c7ad"
     },
     {
      "use": "card",
@@ -2890,17 +3125,18 @@
      "width": 320,
      "height": 320,
      "file": "bicons/bi-goldmine-320.webp",
-     "bytes": 17656,
-     "hash": "627456c0126ea9d7ed538805d7df86e5a237813a1c53ddfa03c2c60bdce64f14"
+     "bytes": 21996,
+     "hash": "510bcb87d0632368f40521fec71a6c8ee3e0bce2407fb4a33222c569ba04e59b"
     },
     {
      "use": "card",
      "scale": 2,
-     "width": 640,
-     "height": 640,
-     "file": "bicons/bi-goldmine-640.webp",
-     "bytes": 66808,
-     "hash": "1a6e0d8fed424179e5a7e6b1f0d85e76cf576815f33862fcfdb77d55ea812bcb"
+     "width": 343,
+     "height": 343,
+     "file": "bicons/bi-goldmine-343.webp",
+     "bytes": 24262,
+     "hash": "3fc9a46154184dc8d4eb89894215abede6abf54032e91ace63897a5ad11bce6e",
+     "capped": 640
     },
     {
      "use": "nativeBuilding",
@@ -2908,8 +3144,8 @@
      "width": 176,
      "height": 176,
      "file": "bicons/bi-goldmine-176.webp",
-     "bytes": 43608,
-     "hash": "271d0bf5269d9f6ded236bf91775ccbb5b5b140205e655c3b14025b48ef511e0"
+     "bytes": 63322,
+     "hash": "c02fa3baa37fad3559f9a61aba24890a590d3e33c1bd5fb261f97f63552a7390"
     },
     {
      "use": "nativeBuilding",
@@ -2917,22 +3153,32 @@
      "width": 236,
      "height": 236,
      "file": "bicons/bi-goldmine-236.webp",
-     "bytes": 74724,
-     "hash": "744809f51d9f3dd804fd9e8c1e8343ac79e28df0c02d1983348d77abc130c6ee"
+     "bytes": 110802,
+     "hash": "2995706ace723af189326e6a12cdfdba5de98d3bf66f97fff0a49c219cd2ba99"
     }
+   ],
+   "masterSize": [
+    366,
+    366
+   ],
+   "sourceBox": [
+    12,
+    13,
+    355,
+    356
    ]
   },
   {
    "id": "bi-government_offices",
    "category": "bicons",
-   "alpha": false,
-   "source": "bicons/bi-government_offices.png",
+   "alpha": true,
+   "source": "building-art/queue-style-01/bi-government_offices.png",
    "sourceSize": [
-    1254,
-    1254
+    347,
+    347
    ],
-   "sourceHash": "1c07f832cc8cdab798aafb2c8d54211b2b5e0a627f9da5397c621418be7a71b3",
-   "settings": "f09b4b3f77883458",
+   "sourceHash": "9ce38230ec4b19ddecd7b38323066330b175933f2385479de52788deaf690df8",
+   "settings": "f09b4b3f77883458-building-frame64-pad2-i40-c54-a50-native4-sourcebox",
    "files": [
     {
      "use": "icon",
@@ -2940,8 +3186,8 @@
      "width": 48,
      "height": 48,
      "file": "bicons/bi-government_offices-48.webp",
-     "bytes": 940,
-     "hash": "ba27bdd75b14119b5974a528e79f8c047f2e83b6d6908259cf75423ebd8fc78c"
+     "bytes": 802,
+     "hash": "cff2333f9ab5390877ab7a0b235dd42687b29689475f11784a308ca5efbcf9c1"
     },
     {
      "use": "icon",
@@ -2949,8 +3195,8 @@
      "width": 96,
      "height": 96,
      "file": "bicons/bi-government_offices-96.webp",
-     "bytes": 2708,
-     "hash": "afbf0a82f9d78780787776b40df7b78ee0e1ea645249ae7a479c26a9061d1c66"
+     "bytes": 2194,
+     "hash": "9c7e1964000330fd1ecd1141b5ffc73949571116476bfab98ac96c7c167e47e0"
     },
     {
      "use": "card",
@@ -2958,17 +3204,18 @@
      "width": 320,
      "height": 320,
      "file": "bicons/bi-government_offices-320.webp",
-     "bytes": 25354,
-     "hash": "c87ece13ff94fcb58db90d01b2f941628960181af2cecf97e8beb9f939da3078"
+     "bytes": 18022,
+     "hash": "c810031c85d4536960cc87546b684a1557ca293b67fdf1256058553711c3d480"
     },
     {
      "use": "card",
      "scale": 2,
-     "width": 640,
-     "height": 640,
-     "file": "bicons/bi-government_offices-640.webp",
-     "bytes": 100098,
-     "hash": "65d9512bb84e7f872b7926e0e85bbf69aab4a79bb1cc0768e54a0cf0816238f2"
+     "width": 347,
+     "height": 347,
+     "file": "bicons/bi-government_offices-347.webp",
+     "bytes": 20298,
+     "hash": "75450aa2fc923f5b96a296055b668f56864f70a3552d6e873397621b4c2a97a1",
+     "capped": 640
     },
     {
      "use": "nativeBuilding",
@@ -2976,8 +3223,8 @@
      "width": 176,
      "height": 176,
      "file": "bicons/bi-government_offices-176.webp",
-     "bytes": 48714,
-     "hash": "574db7b28d7c086736ea65d9c039d041a33f282eea91b49dca4581db546cb2cc"
+     "bytes": 58218,
+     "hash": "44687a5d480c05aa56d9619f5c275a4f9eb4fafe6b3082fae4a8634f92c77cf4"
     },
     {
      "use": "nativeBuilding",
@@ -2985,22 +3232,32 @@
      "width": 236,
      "height": 236,
      "file": "bicons/bi-government_offices-236.webp",
-     "bytes": 85354,
-     "hash": "1759829143f6ec6cfc90f6d51dc7a3501c7bc536d11b057f15e49ac2a0e0e1a5"
+     "bytes": 101126,
+     "hash": "8e68e953c314cec2d2df75be1a43db61b5f839e67f2992c313b6b77c3920c9b2"
     }
+   ],
+   "masterSize": [
+    366,
+    366
+   ],
+   "sourceBox": [
+    10,
+    11,
+    357,
+    358
    ]
   },
   {
    "id": "bi-grain_elevator",
    "category": "bicons",
-   "alpha": false,
-   "source": "bicons/bi-grain_elevator.png",
+   "alpha": true,
+   "source": "building-art/queue-style-01/bi-grain_elevator.png",
    "sourceSize": [
-    1254,
-    1254
+    346,
+    346
    ],
-   "sourceHash": "99f490fb3494a3c049883449f15824ba26438a277f6826c85568bf18698348ba",
-   "settings": "f09b4b3f77883458",
+   "sourceHash": "92d2e77b5761dd212cd86dd0e9171ef8b94adeb05e2e1fb682ce1e4c4f55bc33",
+   "settings": "f09b4b3f77883458-building-frame64-pad2-i40-c54-a50-native4-sourcebox",
    "files": [
     {
      "use": "icon",
@@ -3008,8 +3265,8 @@
      "width": 48,
      "height": 48,
      "file": "bicons/bi-grain_elevator-48.webp",
-     "bytes": 784,
-     "hash": "9b7faf62ea9646bee11c7b4f3ada41050b647e0b72c73acee9c4dba8eacc6b88"
+     "bytes": 768,
+     "hash": "73b336466aab38af924513b70355016eb11a3683de11a09757b16eaf25face48"
     },
     {
      "use": "icon",
@@ -3017,8 +3274,8 @@
      "width": 96,
      "height": 96,
      "file": "bicons/bi-grain_elevator-96.webp",
-     "bytes": 2126,
-     "hash": "ab619ed6d88c607370608dfde1eae7df328a5d1ce31af6bb2f3332ea30d0f16d"
+     "bytes": 2090,
+     "hash": "cb442f0c74ce08377981abdd993359a04258ecc161d1803cca0c522aa54d079d"
     },
     {
      "use": "card",
@@ -3026,17 +3283,18 @@
      "width": 320,
      "height": 320,
      "file": "bicons/bi-grain_elevator-320.webp",
-     "bytes": 18464,
-     "hash": "852ee27aeadb29a21addb650bdfb4fa0d1fb921f5859b1b11a0609556d868f44"
+     "bytes": 15902,
+     "hash": "15dd80fda98eb6401f67ce348401d38707227724103bd6cd4bffc4224eb540e0"
     },
     {
      "use": "card",
      "scale": 2,
-     "width": 640,
-     "height": 640,
-     "file": "bicons/bi-grain_elevator-640.webp",
-     "bytes": 73626,
-     "hash": "7afe182c16697fab878c73c59bf287b78d8e301572fef177c53eab1fd0dcb0a9"
+     "width": 346,
+     "height": 346,
+     "file": "bicons/bi-grain_elevator-346.webp",
+     "bytes": 18126,
+     "hash": "a8df04b47e378db1856687f1619636a867f465e44bb67a017b238c01e4c1a75f",
+     "capped": 640
     },
     {
      "use": "nativeBuilding",
@@ -3044,8 +3302,8 @@
      "width": 176,
      "height": 176,
      "file": "bicons/bi-grain_elevator-176.webp",
-     "bytes": 43770,
-     "hash": "f7c9959cd347b348fc9de13689835b2f123565c4f2cdea350170ffacbc951914"
+     "bytes": 56678,
+     "hash": "bcd6d23df84d446e66e45e8fea1812b58969862d3c0fc50b986f3d0ec0b24bc5"
     },
     {
      "use": "nativeBuilding",
@@ -3053,22 +3311,32 @@
      "width": 236,
      "height": 236,
      "file": "bicons/bi-grain_elevator-236.webp",
-     "bytes": 74864,
-     "hash": "9231a76f034dca52a1f51973b2f4b7b7a2b335bdf40abde888010b53ef02fffc"
+     "bytes": 98428,
+     "hash": "c0c2ddce5b47aa8e69f0b6572874462f82afa5bd2ce33d4fd09ec9732a5c57a1"
     }
+   ],
+   "masterSize": [
+    366,
+    366
+   ],
+   "sourceBox": [
+    10,
+    10,
+    356,
+    356
    ]
   },
   {
    "id": "bi-hospital",
    "category": "bicons",
-   "alpha": false,
-   "source": "bicons/bi-hospital.png",
+   "alpha": true,
+   "source": "building-art/queue-style-01/bi-hospital.png",
    "sourceSize": [
-    1254,
-    1254
+    348,
+    348
    ],
-   "sourceHash": "f2c99d72ffd9c90faa6c0f48249961198fccf960d70378fa93f1349ab3c4f46f",
-   "settings": "f09b4b3f77883458",
+   "sourceHash": "0da92e854ee1189ce1f2c525ea5035cc95266fa33a3fc7754cf4bc849252dba1",
+   "settings": "f09b4b3f77883458-building-frame64-pad2-i40-c54-a50-native4-sourcebox",
    "files": [
     {
      "use": "icon",
@@ -3076,8 +3344,8 @@
      "width": 48,
      "height": 48,
      "file": "bicons/bi-hospital-48.webp",
-     "bytes": 680,
-     "hash": "1f37c44d008246c49b4a568b113c9bbb7dfde9bf9842b399089b8f87856d4a22"
+     "bytes": 814,
+     "hash": "7e508235541d7eb5e6da2b82b18eb9f6215b8393c17537519e476ce3ef9bc4a4"
     },
     {
      "use": "icon",
@@ -3085,8 +3353,8 @@
      "width": 96,
      "height": 96,
      "file": "bicons/bi-hospital-96.webp",
-     "bytes": 1820,
-     "hash": "ff7ec6d62da17bae970248a92f6ef8794268478a02a68b6e1956b96980aa6969"
+     "bytes": 2486,
+     "hash": "2cb8b8ed264597eead9919a4a25df9f94c59799820f56277b7c899d5ff3843a1"
     },
     {
      "use": "card",
@@ -3094,17 +3362,18 @@
      "width": 320,
      "height": 320,
      "file": "bicons/bi-hospital-320.webp",
-     "bytes": 12374,
-     "hash": "97e659d44e495870967e1e8c01ffc5ad112a2b21300ae67e11798d742226909b"
+     "bytes": 21606,
+     "hash": "e51b58f1a563a2864ae09a3e172236df110a0894261a4843e27e3e274d7e773e"
     },
     {
      "use": "card",
      "scale": 2,
-     "width": 640,
-     "height": 640,
-     "file": "bicons/bi-hospital-640.webp",
-     "bytes": 44630,
-     "hash": "13f2a33baafbb0e19105adf2f7a33792691562dc2968659f11e73a9718ddf979"
+     "width": 348,
+     "height": 348,
+     "file": "bicons/bi-hospital-348.webp",
+     "bytes": 24386,
+     "hash": "018193f76d4c8af98810890e1fc3115f78d9860d8b30c3c7d104529e534ad60c",
+     "capped": 640
     },
     {
      "use": "nativeBuilding",
@@ -3112,8 +3381,8 @@
      "width": 176,
      "height": 176,
      "file": "bicons/bi-hospital-176.webp",
-     "bytes": 37564,
-     "hash": "c9ff3189ab5a4bf3a1f6047faa8c90b6b0898bc3fbd353cbaaa533ab0805b614"
+     "bytes": 62578,
+     "hash": "160f534fd9cd212ec0d8649cf50a4e0a7ce8a7cca7c3a2c87aa19d4aa341f13f"
     },
     {
      "use": "nativeBuilding",
@@ -3121,22 +3390,32 @@
      "width": 236,
      "height": 236,
      "file": "bicons/bi-hospital-236.webp",
-     "bytes": 63952,
-     "hash": "a9f7e9eefa9378ae075d886fa7191e286ca341be067ecee881132bb4d48b0533"
+     "bytes": 108956,
+     "hash": "ae2ed5fb0769a94a2f5fcfa2e6717273d056606571a3644f1db1aec69502297e"
     }
+   ],
+   "masterSize": [
+    366,
+    366
+   ],
+   "sourceBox": [
+    9,
+    10,
+    357,
+    358
    ]
   },
   {
    "id": "bi-ironmine",
    "category": "bicons",
-   "alpha": false,
-   "source": "bicons/bi-ironmine.png",
+   "alpha": true,
+   "source": "building-art/queue-style-01/bi-ironmine.png",
    "sourceSize": [
-    1254,
-    1254
+    343,
+    343
    ],
-   "sourceHash": "bb878dc34317c6addd4ab427666512d646932228bd61e512d135a8730b2873f8",
-   "settings": "f09b4b3f77883458",
+   "sourceHash": "71478edc80d9a6a6ee37ac280255d52470bb05c8b0292d41c8d41cb7b534d77b",
+   "settings": "f09b4b3f77883458-building-frame64-pad2-i40-c54-a50-native4-sourcebox",
    "files": [
     {
      "use": "icon",
@@ -3144,8 +3423,8 @@
      "width": 48,
      "height": 48,
      "file": "bicons/bi-ironmine-48.webp",
-     "bytes": 718,
-     "hash": "b6660e264ac7700f614dddd2befeb783b5e87c2d2789557ee6a9f64f93cabeab"
+     "bytes": 814,
+     "hash": "e7538f4a81df2edbd2c5dca1a7ecca5280d2da6bffc2f1c9e718506992542898"
     },
     {
      "use": "icon",
@@ -3153,8 +3432,8 @@
      "width": 96,
      "height": 96,
      "file": "bicons/bi-ironmine-96.webp",
-     "bytes": 2084,
-     "hash": "c5b79591ac24c4c7271f2a28be26617c1a57176fc348a6555ee364cba686a1bb"
+     "bytes": 2394,
+     "hash": "62ca23d4a193924b0812dc533dc761d47ec549f6b03e45a2f4872919cd2e2557"
     },
     {
      "use": "card",
@@ -3162,17 +3441,18 @@
      "width": 320,
      "height": 320,
      "file": "bicons/bi-ironmine-320.webp",
-     "bytes": 17996,
-     "hash": "98c5e94f0b17e4e6462851189fa1404cabd6f4c045b8e964323d65a47538a49a"
+     "bytes": 18752,
+     "hash": "bcaea58f21a1b6839eb6ed83c2686ac65de1405ba78eac92369c783b2fc4558d"
     },
     {
      "use": "card",
      "scale": 2,
-     "width": 640,
-     "height": 640,
-     "file": "bicons/bi-ironmine-640.webp",
-     "bytes": 74670,
-     "hash": "77a9e3c0fc69308e8ba391ae72833659e6e08f7454d692d682063f45e0ca25b1"
+     "width": 343,
+     "height": 343,
+     "file": "bicons/bi-ironmine-343.webp",
+     "bytes": 20822,
+     "hash": "974dd2009a32ec01a63a368b4ece9719f1d70e3c3b3d3a1d22b76664ed633809",
+     "capped": 640
     },
     {
      "use": "nativeBuilding",
@@ -3180,8 +3460,8 @@
      "width": 176,
      "height": 176,
      "file": "bicons/bi-ironmine-176.webp",
-     "bytes": 42808,
-     "hash": "cf19eb3ed870f6978d4b6622a90e71e42ae2183aafe6c532ee9087bcb0c737ce"
+     "bytes": 60174,
+     "hash": "1aac85d7e646047b532822411db43c2a11fddb1c76a9d1355a149766bf9deb6d"
     },
     {
      "use": "nativeBuilding",
@@ -3189,22 +3469,32 @@
      "width": 236,
      "height": 236,
      "file": "bicons/bi-ironmine-236.webp",
-     "bytes": 72796,
-     "hash": "ddc091e94a8b007caf378e6363af1ca4b97bef0383a92edf4f6702da1951aa2d"
+     "bytes": 104286,
+     "hash": "0638be219ec25c6c369069cfecd8296fd7f0d6302e158c50923242cc1a9e5927"
     }
+   ],
+   "masterSize": [
+    366,
+    366
+   ],
+   "sourceBox": [
+    12,
+    13,
+    355,
+    356
    ]
   },
   {
    "id": "bi-machineworks",
    "category": "bicons",
-   "alpha": false,
-   "source": "bicons/bi-machineworks.png",
+   "alpha": true,
+   "source": "building-art/queue-style-01/bi-machineworks.png",
    "sourceSize": [
-    1254,
-    1254
+    346,
+    346
    ],
-   "sourceHash": "1eb9b8326f4f6fee5392bea548b3e98af542d15c6e4ef07a6b0b33c59672eb53",
-   "settings": "f09b4b3f77883458",
+   "sourceHash": "c05a90974594a089374bca1e4b0e3d7a5fb9cdf61c50159e364f9f73b4a03446",
+   "settings": "f09b4b3f77883458-building-frame64-pad2-i40-c54-a50-native4-sourcebox",
    "files": [
     {
      "use": "icon",
@@ -3212,8 +3502,8 @@
      "width": 48,
      "height": 48,
      "file": "bicons/bi-machineworks-48.webp",
-     "bytes": 770,
-     "hash": "f7249c33833141aed600383a0c6efce9630b38f993f4190a42d4b920f40ae55d"
+     "bytes": 822,
+     "hash": "7fa25b72f928f00913f1f608e48fffc27fe8b2b329da74083b86f3f2d1f2cc8a"
     },
     {
      "use": "icon",
@@ -3221,8 +3511,8 @@
      "width": 96,
      "height": 96,
      "file": "bicons/bi-machineworks-96.webp",
-     "bytes": 2406,
-     "hash": "d130cf189e36038b1c91bc7ec45d3858bac62391fa35016307d98d4c81cba2ca"
+     "bytes": 2430,
+     "hash": "b39f5ada1222c62002b5934c9f25f6a90cfbb1cf64eda690d3accf13a9512107"
     },
     {
      "use": "card",
@@ -3230,17 +3520,18 @@
      "width": 320,
      "height": 320,
      "file": "bicons/bi-machineworks-320.webp",
-     "bytes": 18228,
-     "hash": "9d0df312fc9c6bdb3f76ad8cb846f7d8e03185627e865019deb216a5dd6a02bd"
+     "bytes": 18150,
+     "hash": "ba1808de797347da14fb64111adcfd7ab010eb05813aa7bd903c67b5058f1856"
     },
     {
      "use": "card",
      "scale": 2,
-     "width": 640,
-     "height": 640,
-     "file": "bicons/bi-machineworks-640.webp",
-     "bytes": 60810,
-     "hash": "8005a63a5c5255e4995a6c50a1fd2b020b74c66690d97a42284bfbc8347a3f70"
+     "width": 346,
+     "height": 346,
+     "file": "bicons/bi-machineworks-346.webp",
+     "bytes": 20346,
+     "hash": "991a00b6677743956380d4499c234c670cd46f3b70a6cd075341883f3462eef2",
+     "capped": 640
     },
     {
      "use": "nativeBuilding",
@@ -3248,8 +3539,8 @@
      "width": 176,
      "height": 176,
      "file": "bicons/bi-machineworks-176.webp",
-     "bytes": 43250,
-     "hash": "70933fc1eb7dcaaf018bee763f593a30e35eb44df33ec997d64aedf6166bec79"
+     "bytes": 57050,
+     "hash": "9e6685804655567154039e30f24573940028e32b0eec7c07a384a21a159da890"
     },
     {
      "use": "nativeBuilding",
@@ -3257,22 +3548,32 @@
      "width": 236,
      "height": 236,
      "file": "bicons/bi-machineworks-236.webp",
-     "bytes": 73892,
-     "hash": "e01b34095add0ded5c22ffd1ab31ff89f8276c8363fd7470c98046d23be8e7ef"
+     "bytes": 100330,
+     "hash": "b489be31b050129b385a643b8951dee1dce0e26769ae1d06590e52f8af9e50b9"
     }
+   ],
+   "masterSize": [
+    366,
+    366
+   ],
+   "sourceBox": [
+    10,
+    9,
+    356,
+    355
    ]
   },
   {
    "id": "bi-motorworks",
    "category": "bicons",
-   "alpha": false,
-   "source": "bicons/bi-motorworks.png",
+   "alpha": true,
+   "source": "building-art/queue-style-01/bi-motorworks.png",
    "sourceSize": [
-    1254,
-    1254
+    345,
+    345
    ],
-   "sourceHash": "ed4ec062e2e3825a831113069586cd93762a72a57f6a393b7a52ca5bebd2a180",
-   "settings": "f09b4b3f77883458",
+   "sourceHash": "05c0ae9bfe326f2f86c4d9f87072648b7f58ce46b91fb1ac52001c3961d5038d",
+   "settings": "f09b4b3f77883458-building-frame64-pad2-i40-c54-a50-native4-sourcebox",
    "files": [
     {
      "use": "icon",
@@ -3280,8 +3581,8 @@
      "width": 48,
      "height": 48,
      "file": "bicons/bi-motorworks-48.webp",
-     "bytes": 664,
-     "hash": "9a9928e00b9e22a0e43b5b793ac67f25a8d99baa68b981e235be072e4bbfac37"
+     "bytes": 812,
+     "hash": "1b4141f56cdf4af02e7094b27752a274fbfeb971914e5370ccac6c3fabc89e4c"
     },
     {
      "use": "icon",
@@ -3289,8 +3590,8 @@
      "width": 96,
      "height": 96,
      "file": "bicons/bi-motorworks-96.webp",
-     "bytes": 1938,
-     "hash": "9c3d2ed0bbb75a85aae91d2c2c223a93fea59c46a11a55d94ccc6097cf6fcf0f"
+     "bytes": 2324,
+     "hash": "e42f27804de37d1e913e8ed2a2323103847dd9db9cdc9bc6fb298dd2e51721ce"
     },
     {
      "use": "card",
@@ -3298,17 +3599,18 @@
      "width": 320,
      "height": 320,
      "file": "bicons/bi-motorworks-320.webp",
-     "bytes": 16278,
-     "hash": "b0fc00129c06ee1f4ce1a7a7a2fd9b8fc2415f52566c177c5feb379147a9c1c8"
+     "bytes": 18518,
+     "hash": "0d1871a99d6ddb9157771e794f0cdbeba904eb5111d9ad9ca3a15ced28370e77"
     },
     {
      "use": "card",
      "scale": 2,
-     "width": 640,
-     "height": 640,
-     "file": "bicons/bi-motorworks-640.webp",
-     "bytes": 62274,
-     "hash": "b654d5bc2e0f8a2c2dcefbe7c5ba283ffeda9dbf2e0a5eca4cc7140a718f6ae1"
+     "width": 345,
+     "height": 345,
+     "file": "bicons/bi-motorworks-345.webp",
+     "bytes": 20632,
+     "hash": "4cfed5f16957defc24bb04f982b0fcd630dd72417b3e2c3b765165aa55e1a974",
+     "capped": 640
     },
     {
      "use": "nativeBuilding",
@@ -3316,8 +3618,8 @@
      "width": 176,
      "height": 176,
      "file": "bicons/bi-motorworks-176.webp",
-     "bytes": 42142,
-     "hash": "3fa5dae38309d5e5045ceabd2bc2d488efea75d476178a7f45250639648222dd"
+     "bytes": 57250,
+     "hash": "f08c748faef3c16607e90882a0420c957ab44653b54ddbc9f99fdc8cb9f99870"
     },
     {
      "use": "nativeBuilding",
@@ -3325,22 +3627,32 @@
      "width": 236,
      "height": 236,
      "file": "bicons/bi-motorworks-236.webp",
-     "bytes": 72270,
-     "hash": "d91bca862d0aeb0df26120d97a280e898cebbae82cc9288e2f10201fdfd0fd5a"
+     "bytes": 99806,
+     "hash": "24beba795cd939fa27ea02c684b1c55b1dc2dcf8a241fcbb01beaa2c1719043f"
     }
+   ],
+   "masterSize": [
+    366,
+    366
+   ],
+   "sourceBox": [
+    11,
+    12,
+    356,
+    357
    ]
   },
   {
    "id": "bi-opiump",
    "category": "bicons",
-   "alpha": false,
-   "source": "bicons/bi-opiump.png",
+   "alpha": true,
+   "source": "building-art/queue-style-01/bi-opiump.png",
    "sourceSize": [
-    1254,
-    1254
+    344,
+    344
    ],
-   "sourceHash": "ea3c0fa5ccb61a27336eb96066dde11bc30e179128d1944e9603638898bae969",
-   "settings": "f09b4b3f77883458",
+   "sourceHash": "92137774619f612b8103f44943f6f0151a36e9e0726f417da1f23daf39821980",
+   "settings": "f09b4b3f77883458-building-frame64-pad2-i40-c54-a50-native4-sourcebox",
    "files": [
     {
      "use": "icon",
@@ -3348,8 +3660,8 @@
      "width": 48,
      "height": 48,
      "file": "bicons/bi-opiump-48.webp",
-     "bytes": 806,
-     "hash": "205c1861746865beff792b7e7d66c6f97f1e1f6e044d9c8b6bf6ba951b806a02"
+     "bytes": 794,
+     "hash": "a5abc551ca204930782aa6de3f43c3f6b4ecc4f71d93ae3373c1ec9506ad19f5"
     },
     {
      "use": "icon",
@@ -3357,8 +3669,8 @@
      "width": 96,
      "height": 96,
      "file": "bicons/bi-opiump-96.webp",
-     "bytes": 2472,
-     "hash": "3f9646ab7c5ee35ddd3e564cf2421abe61c947cc9f5e06826a1583471f37d52a"
+     "bytes": 2452,
+     "hash": "b08a206e5c6bfa160406bb63a3637e9dacba59a4689d3b485b998e19d10badf8"
     },
     {
      "use": "card",
@@ -3366,17 +3678,18 @@
      "width": 320,
      "height": 320,
      "file": "bicons/bi-opiump-320.webp",
-     "bytes": 18424,
-     "hash": "111bc40c1a497e17104b9f6c33c4a4f4af72c2a74607648aad93e93307052a34"
+     "bytes": 20966,
+     "hash": "52c8ddf4f9e40273e52ef90d73116de803f310c4f129e8ec9583bd104c57d4a7"
     },
     {
      "use": "card",
      "scale": 2,
-     "width": 640,
-     "height": 640,
-     "file": "bicons/bi-opiump-640.webp",
-     "bytes": 63250,
-     "hash": "0960d2c9aed99b4263fb2fe5f7ed12c7755be3cac0ceb547fbdb82d185725998"
+     "width": 344,
+     "height": 344,
+     "file": "bicons/bi-opiump-344.webp",
+     "bytes": 22982,
+     "hash": "e75a8c1d946418cb332798deb3cc9d28dc09436a42a1d36043c65f0ef55f50c2",
+     "capped": 640
     },
     {
      "use": "nativeBuilding",
@@ -3384,8 +3697,8 @@
      "width": 176,
      "height": 176,
      "file": "bicons/bi-opiump-176.webp",
-     "bytes": 45660,
-     "hash": "5dd4407b741d00e8aaba24f51e167903179024ed23121e1faf76581918b05c74"
+     "bytes": 65006,
+     "hash": "8ae650e9342debeb8e37528d609daa4e444b6daba879d0585ab804d443e72ce7"
     },
     {
      "use": "nativeBuilding",
@@ -3393,22 +3706,32 @@
      "width": 236,
      "height": 236,
      "file": "bicons/bi-opiump-236.webp",
-     "bytes": 77380,
-     "hash": "8a21c3a9ed7187dd644e628451f8e0ba4df7293cbddbaa6cfe0579c483a0c678"
+     "bytes": 112380,
+     "hash": "48fd97e3d1e928f88cdfabc562c93cd30fdb4a8420565931172572630f5e418b"
     }
+   ],
+   "masterSize": [
+    366,
+    366
+   ],
+   "sourceBox": [
+    12,
+    11,
+    356,
+    355
    ]
   },
   {
    "id": "bi-orchard",
    "category": "bicons",
-   "alpha": false,
-   "source": "bicons/bi-orchard.png",
+   "alpha": true,
+   "source": "building-art/queue-style-01/bi-orchard.png",
    "sourceSize": [
-    1254,
-    1254
+    344,
+    344
    ],
-   "sourceHash": "b17e7ee054a6ddcb86c22c4805a022382df09b3fd1fcfa25240bb6ba0403c3b6",
-   "settings": "f09b4b3f77883458",
+   "sourceHash": "8b469e072a5e95dceead14388f8df47fe272346fb488cbb4b48172d968e70cb9",
+   "settings": "f09b4b3f77883458-building-frame64-pad2-i40-c54-a50-native4-sourcebox",
    "files": [
     {
      "use": "icon",
@@ -3416,8 +3739,8 @@
      "width": 48,
      "height": 48,
      "file": "bicons/bi-orchard-48.webp",
-     "bytes": 864,
-     "hash": "32077518efdf9aa24ac7c327c6128d3fe10a7bca91fd5da921b32bfe98fa066f"
+     "bytes": 836,
+     "hash": "4914458425ae7d3b02f24d1628150992d15ea4cbf77bc1ce53c215fe3b5a6292"
     },
     {
      "use": "icon",
@@ -3425,8 +3748,8 @@
      "width": 96,
      "height": 96,
      "file": "bicons/bi-orchard-96.webp",
-     "bytes": 2450,
-     "hash": "a5fa3a8f6c5970ddc8bc9aab30acb35d0bc5b702c262d310e71fea2eb573d99a"
+     "bytes": 2622,
+     "hash": "9bcbd912d474047a40687da2870c44d5e756c48c8cb457d7ae329d8503ac5c78"
     },
     {
      "use": "card",
@@ -3434,17 +3757,18 @@
      "width": 320,
      "height": 320,
      "file": "bicons/bi-orchard-320.webp",
-     "bytes": 21424,
-     "hash": "6645ff451f675449b4ebbcaa8eb0bd84b76a1c2ea656acd09d52e58bd5cd6e80"
+     "bytes": 22584,
+     "hash": "5a9034888c3d453385006855980b51ecd194b351550ebf61472abc28fc728d34"
     },
     {
      "use": "card",
      "scale": 2,
-     "width": 640,
-     "height": 640,
-     "file": "bicons/bi-orchard-640.webp",
-     "bytes": 82004,
-     "hash": "d7bfe18031048c08e270f41f7a0db0f966cbbee345eb4230270f0c7bbfcb0c0f"
+     "width": 344,
+     "height": 344,
+     "file": "bicons/bi-orchard-344.webp",
+     "bytes": 25038,
+     "hash": "7d3d76cd6a9dd744c49947c3a49d5373cb0ab61800ebcd63a5dfc9bfae3aba20",
+     "capped": 640
     },
     {
      "use": "nativeBuilding",
@@ -3452,8 +3776,8 @@
      "width": 176,
      "height": 176,
      "file": "bicons/bi-orchard-176.webp",
-     "bytes": 46382,
-     "hash": "e31652278b6e81caa86fb92a0af45c49c2a065efc841af20612ff198b5b1f01b"
+     "bytes": 66832,
+     "hash": "db8afb82ab7bc5704342236c308afac5db028ced2b522b3164fa33cf06782d7c"
     },
     {
      "use": "nativeBuilding",
@@ -3461,22 +3785,32 @@
      "width": 236,
      "height": 236,
      "file": "bicons/bi-orchard-236.webp",
-     "bytes": 78660,
-     "hash": "36094ab594f81523c9b47c89c8030cb71ad88c879c9fc357b89f49c224e3e2f8"
+     "bytes": 116454,
+     "hash": "18c35f74154f7b76879144b83157ef0ec954166d6033605f26e683c904a5d97a"
     }
+   ],
+   "masterSize": [
+    366,
+    366
+   ],
+   "sourceBox": [
+    12,
+    12,
+    356,
+    356
    ]
   },
   {
    "id": "bi-papermill",
    "category": "bicons",
-   "alpha": false,
-   "source": "bicons/bi-papermill.png",
+   "alpha": true,
+   "source": "building-art/queue-style-01/bi-papermill.png",
    "sourceSize": [
-    1254,
-    1254
+    346,
+    346
    ],
-   "sourceHash": "21b6f56e12ffea8cf14537737cd92255a082d7ee9d463bde719503144ff8d36a",
-   "settings": "f09b4b3f77883458",
+   "sourceHash": "c06cb954401fdfbf047beb374697c9b8828417b47f255929870edbfd1507b0e0",
+   "settings": "f09b4b3f77883458-building-frame64-pad2-i40-c54-a50-native4-sourcebox",
    "files": [
     {
      "use": "icon",
@@ -3484,8 +3818,8 @@
      "width": 48,
      "height": 48,
      "file": "bicons/bi-papermill-48.webp",
-     "bytes": 776,
-     "hash": "6b98b2165d453354405ec5fe1ad54a88449d64d50ccb9d08a105a21741efdf01"
+     "bytes": 748,
+     "hash": "66426814806c1474ac6641f577de4a349f08c7138b27f84248b247f2d3bd4310"
     },
     {
      "use": "icon",
@@ -3493,8 +3827,8 @@
      "width": 96,
      "height": 96,
      "file": "bicons/bi-papermill-96.webp",
-     "bytes": 2402,
-     "hash": "5ebaf66c4daea2ff8956abeffa213cea1e770e090c7a39e6f211d70ccede114c"
+     "bytes": 2228,
+     "hash": "3e45ed466724cc1400659f5245b577b058425aa0639b8482100a1d6c4d97cc1f"
     },
     {
      "use": "card",
@@ -3502,17 +3836,18 @@
      "width": 320,
      "height": 320,
      "file": "bicons/bi-papermill-320.webp",
-     "bytes": 20112,
-     "hash": "7a9aeac27374684e39fa2542a0c9fe3dab05a1e65df77a74be2acaf39ac6ed11"
+     "bytes": 19774,
+     "hash": "3b6e3651b9039e4428fb35fc1ceafe51f1448018fcc27d25091f0f3b283b1650"
     },
     {
      "use": "card",
      "scale": 2,
-     "width": 640,
-     "height": 640,
-     "file": "bicons/bi-papermill-640.webp",
-     "bytes": 74654,
-     "hash": "b1d34d3831144d771cd58e8d85c60c2b795b3fa9e7d8696610f2e77aac0de326"
+     "width": 346,
+     "height": 346,
+     "file": "bicons/bi-papermill-346.webp",
+     "bytes": 22378,
+     "hash": "3c46b4f83028302cd6841b7edb1d3ce5eda84a1f2f77946f4fd76ff837ac72f7",
+     "capped": 640
     },
     {
      "use": "nativeBuilding",
@@ -3520,8 +3855,8 @@
      "width": 176,
      "height": 176,
      "file": "bicons/bi-papermill-176.webp",
-     "bytes": 43532,
-     "hash": "7a97726b1a6fdc7570c791c8952c9331133217092605ce8bed2d524d3df38e1e"
+     "bytes": 58280,
+     "hash": "f937b2051cc77f32c0c49f4961d595f1b94991a31afe812176f8edc3276c3155"
     },
     {
      "use": "nativeBuilding",
@@ -3529,9 +3864,19 @@
      "width": 236,
      "height": 236,
      "file": "bicons/bi-papermill-236.webp",
-     "bytes": 74076,
-     "hash": "8476ef452839d551d0abdd54d0c73e6f4d9df8cbd15a510e62b01f06da30fa91"
+     "bytes": 103048,
+     "hash": "0481c100301449e14b3d24cb28f6d3105b4ff7ad8d87886d47f006139d2ea54c"
     }
+   ],
+   "masterSize": [
+    366,
+    366
+   ],
+   "sourceBox": [
+    10,
+    10,
+    356,
+    356
    ]
   },
   {
@@ -3587,14 +3932,14 @@
   {
    "id": "bi-port",
    "category": "bicons",
-   "alpha": false,
-   "source": "bicons/bi-port.png",
+   "alpha": true,
+   "source": "building-art/queue-style-01/bi-port.png",
    "sourceSize": [
-    1254,
-    1254
+    345,
+    345
    ],
-   "sourceHash": "a8746a6843c87a62a70c8d8205bdbffdf931576de48e8b7e7d5d5086e110bbcb",
-   "settings": "f09b4b3f77883458",
+   "sourceHash": "23b36784ea771844cc518a0b197cdc09fa5ce961f03dd197bc8f5f7986441501",
+   "settings": "f09b4b3f77883458-building-frame64-pad2-i40-c54-a50-native4-sourcebox",
    "files": [
     {
      "use": "icon",
@@ -3602,8 +3947,8 @@
      "width": 48,
      "height": 48,
      "file": "bicons/bi-port-48.webp",
-     "bytes": 760,
-     "hash": "e7b575e27f628fa39148c8ec80107c810593a709d3fad37d095b61079071fdfe"
+     "bytes": 822,
+     "hash": "7b0644b0623543a15c12b252bd41d382f65135fdf1090e55aa7e5dc016bc03d7"
     },
     {
      "use": "icon",
@@ -3611,8 +3956,8 @@
      "width": 96,
      "height": 96,
      "file": "bicons/bi-port-96.webp",
-     "bytes": 2180,
-     "hash": "73f371d9495ce48e39eacd6bdc9614eb79bdcbd785a756bad2223fa120ff278f"
+     "bytes": 2242,
+     "hash": "d0b3ca37b62849ae56aa2d070c232d08a861ed648c56f3d600c9f972e79be880"
     },
     {
      "use": "card",
@@ -3620,17 +3965,18 @@
      "width": 320,
      "height": 320,
      "file": "bicons/bi-port-320.webp",
-     "bytes": 17714,
-     "hash": "1163e05a06d764dac77f35480cedd1e80835066de7e3ddbed62b3c4d041f2de4"
+     "bytes": 17664,
+     "hash": "75edd101ab5dcb85a29b162840c8eb7d62071e255d3d2c971a1dd59bd591630a"
     },
     {
      "use": "card",
      "scale": 2,
-     "width": 640,
-     "height": 640,
-     "file": "bicons/bi-port-640.webp",
-     "bytes": 65248,
-     "hash": "3c57100eeba596fbf639a787698a45e54c824999bdb4c933ce15a271a5db240e"
+     "width": 345,
+     "height": 345,
+     "file": "bicons/bi-port-345.webp",
+     "bytes": 19480,
+     "hash": "21aac33179de48571fc6400fa18adcf1aae2ea98465304065747ce9b3e79b776",
+     "capped": 640
     },
     {
      "use": "nativeBuilding",
@@ -3638,8 +3984,8 @@
      "width": 176,
      "height": 176,
      "file": "bicons/bi-port-176.webp",
-     "bytes": 43414,
-     "hash": "f0e893141b249530d3570277569a2accd312ab5cd354405c100b14775dcc034f"
+     "bytes": 57620,
+     "hash": "90c6513774d43484f7f91f4b7311c47e74923638bb9a9b06b8f63283460db7ca"
     },
     {
      "use": "nativeBuilding",
@@ -3647,9 +3993,19 @@
      "width": 236,
      "height": 236,
      "file": "bicons/bi-port-236.webp",
-     "bytes": 74822,
-     "hash": "97a68d0ef5f163051009b1e9d16b2542c6d8f8c86018ca91f9c05c3a5358e2b1"
+     "bytes": 99062,
+     "hash": "78a5c333a70d01a7694ee506aa55ca309704557ed8a2a970aa56e49dfbf3eb45"
     }
+   ],
+   "masterSize": [
+    366,
+    366
+   ],
+   "sourceBox": [
+    11,
+    10,
+    356,
+    355
    ]
   },
   {
@@ -3705,14 +4061,14 @@
   {
    "id": "bi-pottery",
    "category": "bicons",
-   "alpha": false,
-   "source": "bicons/bi-pottery.png",
+   "alpha": true,
+   "source": "building-art/queue-style-01/bi-pottery.png",
    "sourceSize": [
-    1254,
-    1254
+    345,
+    345
    ],
-   "sourceHash": "a022c86aff94d4315c25c87c56393cbcbdb295218e454b7e4704edb713ae0c80",
-   "settings": "f09b4b3f77883458",
+   "sourceHash": "a42ad5ff6e84cbdb06aaca155e841ffc33905e7fd520222bafc805d7b649d0d8",
+   "settings": "f09b4b3f77883458-building-frame64-pad2-i40-c54-a50-native4-sourcebox",
    "files": [
     {
      "use": "icon",
@@ -3720,8 +4076,8 @@
      "width": 48,
      "height": 48,
      "file": "bicons/bi-pottery-48.webp",
-     "bytes": 798,
-     "hash": "887ecb8dadb0f73528235e8c9b473abe8f7982b1e8036da240d41c01081b674f"
+     "bytes": 790,
+     "hash": "9c7461a85e3bef438d1d12de8ab9fd66880b0f05d116032434d12a905a32006a"
     },
     {
      "use": "icon",
@@ -3729,8 +4085,8 @@
      "width": 96,
      "height": 96,
      "file": "bicons/bi-pottery-96.webp",
-     "bytes": 2304,
-     "hash": "79a8cb8a02fc277815d908145d508d1e474812c04a90624066e468f8ebdd00d4"
+     "bytes": 2186,
+     "hash": "eb316eff6744fc1563895369859ea68dc3eb12da9a4bdd390fe25f0a5d1e7d45"
     },
     {
      "use": "card",
@@ -3738,17 +4094,18 @@
      "width": 320,
      "height": 320,
      "file": "bicons/bi-pottery-320.webp",
-     "bytes": 17480,
-     "hash": "56e2ead091d2ad17d140cf6761a7267886d169b78a56de4d3c8a07b92abfdba0"
+     "bytes": 16884,
+     "hash": "e6765bacbf698719c16278d22eb07f3b4195ab920402ad164e7f08ec1b19914d"
     },
     {
      "use": "card",
      "scale": 2,
-     "width": 640,
-     "height": 640,
-     "file": "bicons/bi-pottery-640.webp",
-     "bytes": 63410,
-     "hash": "ac7caf435fc66cb8dd2a430ab31dcc139d491b232eb0d039704d73fa35302a9e"
+     "width": 345,
+     "height": 345,
+     "file": "bicons/bi-pottery-345.webp",
+     "bytes": 18572,
+     "hash": "2c41bc04ee181ceee2405fddd074899180a88106f13418b20d0679c7afba41b0",
+     "capped": 640
     },
     {
      "use": "nativeBuilding",
@@ -3756,8 +4113,8 @@
      "width": 176,
      "height": 176,
      "file": "bicons/bi-pottery-176.webp",
-     "bytes": 42536,
-     "hash": "2a3e7b2fd946da64b21d8c4dbdc7ceb13fb90b2431902603a45affa589f34fb8"
+     "bytes": 56870,
+     "hash": "f5c942a22dd72e2d9588cc97368a2f0be2e23a8b19bd4daac68a6f2cf647cd8b"
     },
     {
      "use": "nativeBuilding",
@@ -3765,22 +4122,32 @@
      "width": 236,
      "height": 236,
      "file": "bicons/bi-pottery-236.webp",
-     "bytes": 72896,
-     "hash": "0ff46c54a0133a234ca66f297ae1cded7b957512dfc515a7da5ed713966077d7"
+     "bytes": 98138,
+     "hash": "cb5e8a520d61d71375102cbe6606203f4ad5c8ebe8f5efa56f622fa471489997"
     }
+   ],
+   "masterSize": [
+    366,
+    366
+   ],
+   "sourceBox": [
+    11,
+    12,
+    356,
+    357
    ]
   },
   {
    "id": "bi-powerstation",
    "category": "bicons",
-   "alpha": false,
-   "source": "bicons/bi-powerstation.png",
+   "alpha": true,
+   "source": "building-art/queue-style-01/bi-powerstation.png",
    "sourceSize": [
-    1254,
-    1254
+    345,
+    345
    ],
-   "sourceHash": "5663785b06f64578bccdeee6407c2f3149f90645ec65b205f2041dab302c1cd7",
-   "settings": "f09b4b3f77883458",
+   "sourceHash": "6f06077a9205e08cca9eb9a26e79b8b6917da9e0136c4415d98ecc6a9c3894c1",
+   "settings": "f09b4b3f77883458-building-frame64-pad2-i40-c54-a50-native4-sourcebox",
    "files": [
     {
      "use": "icon",
@@ -3788,8 +4155,8 @@
      "width": 48,
      "height": 48,
      "file": "bicons/bi-powerstation-48.webp",
-     "bytes": 722,
-     "hash": "4787d466df300145d7f3aff09ea4dbb10b32e82a80a818c5f3cd32643e321492"
+     "bytes": 696,
+     "hash": "41bba3fb106b4954f24ffd99aa0c0310fd1373f3d330d1545b3911ac4adb4854"
     },
     {
      "use": "icon",
@@ -3797,8 +4164,8 @@
      "width": 96,
      "height": 96,
      "file": "bicons/bi-powerstation-96.webp",
-     "bytes": 1916,
-     "hash": "5e04aaac7b6957710a3a8df103506cf45bc1afc26852242f3a3fd0371f661a2c"
+     "bytes": 1826,
+     "hash": "66e0b1b7eb19f9ea2f922d95862be5308744ee22ad6a8bcfc8bad7ded9f273c0"
     },
     {
      "use": "card",
@@ -3806,17 +4173,18 @@
      "width": 320,
      "height": 320,
      "file": "bicons/bi-powerstation-320.webp",
-     "bytes": 13406,
-     "hash": "22207a69c0ed2512ae0edc4a22ce1007d5380702c6f30c34b63c9f46ac8310e2"
+     "bytes": 15820,
+     "hash": "0e9e6a8e3cf0532bb89fc106947dc0c5c01690366e3391fd8a21ac79e1e3e9b5"
     },
     {
      "use": "card",
      "scale": 2,
-     "width": 640,
-     "height": 640,
-     "file": "bicons/bi-powerstation-640.webp",
-     "bytes": 50184,
-     "hash": "a11e4e573166c830351ba532da33307ab1b68c4a58d4014d7a287b8f40749c68"
+     "width": 345,
+     "height": 345,
+     "file": "bicons/bi-powerstation-345.webp",
+     "bytes": 17732,
+     "hash": "6751dd58179adf109571e7f2671428645341656005b09bed87e37d179af4a333",
+     "capped": 640
     },
     {
      "use": "nativeBuilding",
@@ -3824,8 +4192,8 @@
      "width": 176,
      "height": 176,
      "file": "bicons/bi-powerstation-176.webp",
-     "bytes": 40104,
-     "hash": "cd1094713c0b94dd01192128f8da5be42d101babf30da6f7803dd48e698b0b86"
+     "bytes": 56328,
+     "hash": "ac00503bc08216b1ddbc105e66302b339c325835f09c7a28d5dbf0636a4ab83e"
     },
     {
      "use": "nativeBuilding",
@@ -3833,22 +4201,32 @@
      "width": 236,
      "height": 236,
      "file": "bicons/bi-powerstation-236.webp",
-     "bytes": 68232,
-     "hash": "34b209d22635580b133c073f48c649eae484c297c241353e4620739e9558b29e"
+     "bytes": 97362,
+     "hash": "314d9aa73cac3d8546234b0e3f3fa7935b3e0472deca48ccdead8141f28a150b"
     }
+   ],
+   "masterSize": [
+    366,
+    366
+   ],
+   "sourceBox": [
+    11,
+    12,
+    356,
+    357
    ]
   },
   {
    "id": "bi-railway",
    "category": "bicons",
-   "alpha": false,
-   "source": "bicons/bi-railway.png",
+   "alpha": true,
+   "source": "building-art/queue-style-01/bi-railway.png",
    "sourceSize": [
-    1254,
-    1254
+    345,
+    345
    ],
-   "sourceHash": "228a08151077096154b4af507e7f50b0c8aa5c2355a7d5f89cc4874f4c5deb6a",
-   "settings": "f09b4b3f77883458",
+   "sourceHash": "358fb2cdb5d884a1dd32f7c8defba9db74d27e2aa52374fe0edc8e4c22809e2e",
+   "settings": "f09b4b3f77883458-building-frame64-pad2-i40-c54-a50-native4-sourcebox",
    "files": [
     {
      "use": "icon",
@@ -3856,8 +4234,8 @@
      "width": 48,
      "height": 48,
      "file": "bicons/bi-railway-48.webp",
-     "bytes": 730,
-     "hash": "ca5fd075e8d2d8a6b3e23fb3c2603b9179020027a66b3b8a79bff741f34f8380"
+     "bytes": 856,
+     "hash": "e67a670bad32c3c23450d6e640302ecf5f40ff1ff1331da9ba9acbd2c2408109"
     },
     {
      "use": "icon",
@@ -3865,8 +4243,8 @@
      "width": 96,
      "height": 96,
      "file": "bicons/bi-railway-96.webp",
-     "bytes": 2196,
-     "hash": "a51e035e1200acc01bd3ebc118a931a3045cdfb6f81bc007b3c8344d9f9c00f3"
+     "bytes": 2436,
+     "hash": "e926b61e2f6fcfead6ade971020148e9b4058868bdf4fbcece6d441732b7ef54"
     },
     {
      "use": "card",
@@ -3874,17 +4252,18 @@
      "width": 320,
      "height": 320,
      "file": "bicons/bi-railway-320.webp",
-     "bytes": 17516,
-     "hash": "e8a2294627e27b598e756bee6649bd46073cb27a520d836102627edb68acd0f8"
+     "bytes": 19546,
+     "hash": "b0f7db4ae5b487fb0c1078b23884c68c3854bcccf8a8271ebc277cc5540797c0"
     },
     {
      "use": "card",
      "scale": 2,
-     "width": 640,
-     "height": 640,
-     "file": "bicons/bi-railway-640.webp",
-     "bytes": 63188,
-     "hash": "9aedf2418d859b8122fc94afd7b1d5c5b6e2cc09d0274dcb63c46b891dbe337a"
+     "width": 345,
+     "height": 345,
+     "file": "bicons/bi-railway-345.webp",
+     "bytes": 21802,
+     "hash": "23e1f4be79c632336a70dbb42e5226b8a5f60eed4d625f6f3192b623e72cd4c2",
+     "capped": 640
     },
     {
      "use": "nativeBuilding",
@@ -3892,8 +4271,8 @@
      "width": 176,
      "height": 176,
      "file": "bicons/bi-railway-176.webp",
-     "bytes": 42292,
-     "hash": "1300a6f08d3ad559b3284ffe496b017255f9dae198ce618ad29476b26a7327d9"
+     "bytes": 59260,
+     "hash": "f674a0dfc84def4b01675eb3744194848a7ae7c5a49a0b1668a8457e35bf7775"
     },
     {
      "use": "nativeBuilding",
@@ -3901,9 +4280,19 @@
      "width": 236,
      "height": 236,
      "file": "bicons/bi-railway-236.webp",
-     "bytes": 72094,
-     "hash": "e3a4f57fdb2f5ce09687e8ab40ab4d3807a5ae69b3a90283303a2675c7032aef"
+     "bytes": 102778,
+     "hash": "3adb90288b468dd3774f263abaf100f5f5a395c22886d85d9fded4b43f3b4a05"
     }
+   ],
+   "masterSize": [
+    366,
+    366
+   ],
+   "sourceBox": [
+    11,
+    9,
+    356,
+    354
    ]
   },
   {
@@ -3959,14 +4348,14 @@
   {
    "id": "bi-research_laboratory",
    "category": "bicons",
-   "alpha": false,
-   "source": "bicons/bi-research_laboratory.png",
+   "alpha": true,
+   "source": "building-art/queue-style-01/bi-research_laboratory.png",
    "sourceSize": [
-    1254,
-    1254
+    343,
+    343
    ],
-   "sourceHash": "b04c13b0bc2bab6e8360c3e7cd293a5542e8994dce2b1fdefefba5ddd810c0db",
-   "settings": "3b7065604fa4792d",
+   "sourceHash": "e60a98576cf49b6031ac87fb7202a798a797a506ef796a58a5e464c8d573743b",
+   "settings": "f09b4b3f77883458-building-frame64-pad2-i40-c54-a50-native4-sourcebox",
    "files": [
     {
      "use": "icon",
@@ -3974,8 +4363,8 @@
      "width": 48,
      "height": 48,
      "file": "bicons/bi-research_laboratory-48.webp",
-     "bytes": 1234,
-     "hash": "fcc04c06679099925ac77ab39038856000763f861ac18fc48359bb482508a839"
+     "bytes": 808,
+     "hash": "53f2a887502377d0c57f1de71a76a7f28b06c9c4a142890706c452eb56d623dd"
     },
     {
      "use": "icon",
@@ -3983,8 +4372,8 @@
      "width": 96,
      "height": 96,
      "file": "bicons/bi-research_laboratory-96.webp",
-     "bytes": 3864,
-     "hash": "3832f3405530239110feb0707d1382c8046373793bd3b9f3fa684be0ac8cfc69"
+     "bytes": 2248,
+     "hash": "b398b360e878d95abbf6069abeb89a52a38d6f8f8722d34e449a6cc74f7b3470"
     },
     {
      "use": "card",
@@ -3992,31 +4381,60 @@
      "width": 320,
      "height": 320,
      "file": "bicons/bi-research_laboratory-320.webp",
-     "bytes": 31510,
-     "hash": "429a70956f6d8498fe57e3abec3256d3f3ce31c135dc7576bdf76d748facd614"
+     "bytes": 16382,
+     "hash": "3727a354547e41b164542e5d5be1d64465e0614ea89f4130031e73e6e2095b23"
     },
     {
      "use": "card",
      "scale": 2,
-     "width": 640,
-     "height": 640,
-     "file": "bicons/bi-research_laboratory-640.webp",
-     "bytes": 102874,
-     "hash": "e01a1637d3fd928f86a3f93c530ebab4b4962409c5428b38009dca8a09dba333"
+     "width": 343,
+     "height": 343,
+     "file": "bicons/bi-research_laboratory-343.webp",
+     "bytes": 18512,
+     "hash": "054b06dbe5a30eb4cafc3e6d8f2aa5d3fb592b51ca744ad756f69a91aedb28d8",
+     "capped": 640
+    },
+    {
+     "use": "nativeBuilding",
+     "scale": 1,
+     "width": 176,
+     "height": 176,
+     "file": "bicons/bi-research_laboratory-176.webp",
+     "bytes": 55602,
+     "hash": "3b0a230bd18ddb303a9e614ee55e35bff6ed0513190ebd7367180c8c0beedbe6"
+    },
+    {
+     "use": "nativeBuilding",
+     "scale": 2,
+     "width": 236,
+     "height": 236,
+     "file": "bicons/bi-research_laboratory-236.webp",
+     "bytes": 96100,
+     "hash": "629737e63483023d25d27339462111fe44495b23ea29c36a1747f85542aa04b2"
     }
+   ],
+   "masterSize": [
+    366,
+    366
+   ],
+   "sourceBox": [
+    12,
+    10,
+    355,
+    353
    ]
   },
   {
    "id": "bi-rubberp",
    "category": "bicons",
-   "alpha": false,
-   "source": "bicons/bi-rubberp.png",
+   "alpha": true,
+   "source": "building-art/queue-style-01/bi-rubberp.png",
    "sourceSize": [
-    1254,
-    1254
+    344,
+    344
    ],
-   "sourceHash": "c70c86f450d01bd4e6188f9e718d578bafa3401b98bf91d3193d27b915dd0246",
-   "settings": "f09b4b3f77883458",
+   "sourceHash": "732a2b5a7208c6271ae06c8c216c2d51d54ab74ae1676867a5786d0c428528f1",
+   "settings": "f09b4b3f77883458-building-frame64-pad2-i40-c54-a50-native4-sourcebox",
    "files": [
     {
      "use": "icon",
@@ -4024,8 +4442,8 @@
      "width": 48,
      "height": 48,
      "file": "bicons/bi-rubberp-48.webp",
-     "bytes": 880,
-     "hash": "cecb6491da57288b4635131d7612be77de02df3f50cd77de56c75d1f4c037a8a"
+     "bytes": 756,
+     "hash": "bdfaf2e18e7e551926b50d5d44f54b87634e3b631db17456e1c14e403044b8f2"
     },
     {
      "use": "icon",
@@ -4033,8 +4451,8 @@
      "width": 96,
      "height": 96,
      "file": "bicons/bi-rubberp-96.webp",
-     "bytes": 2712,
-     "hash": "d463b34ec7420353c9467bda0cf338457f8ff7dc51068d94880ded91eee5a820"
+     "bytes": 2620,
+     "hash": "aae22662b043c742cdcb1df29e727e7eec09814062e09edff3a3fcd4ceee58a0"
     },
     {
      "use": "card",
@@ -4042,17 +4460,18 @@
      "width": 320,
      "height": 320,
      "file": "bicons/bi-rubberp-320.webp",
-     "bytes": 25582,
-     "hash": "6c16786bf2c483f499fac120e640afc9f9f546775fc1035befbe72e7da280f53"
+     "bytes": 20620,
+     "hash": "2a71093bc790e4adb80d9946472589ee7492d029285da98219a89760a0b09f66"
     },
     {
      "use": "card",
      "scale": 2,
-     "width": 640,
-     "height": 640,
-     "file": "bicons/bi-rubberp-640.webp",
-     "bytes": 96790,
-     "hash": "ad0342e9eb819d7ba2c9e24155f1cc109a71e4d90d7e63221a09c5d935f0a74b"
+     "width": 344,
+     "height": 344,
+     "file": "bicons/bi-rubberp-344.webp",
+     "bytes": 22730,
+     "hash": "1e4f36a8001875f08da7d34766a053890f5b022c9369719c26a86efe1605ba9b",
+     "capped": 640
     },
     {
      "use": "nativeBuilding",
@@ -4060,8 +4479,8 @@
      "width": 176,
      "height": 176,
      "file": "bicons/bi-rubberp-176.webp",
-     "bytes": 48950,
-     "hash": "30f3c165b72a2845a5e784b606633310ebc81c66837ba4f8aca5302f698d53ed"
+     "bytes": 62548,
+     "hash": "5103cecc92779121b5fb9b3065dda8d05c6d9ef1c9f6a5d78b695ff4662556fb"
     },
     {
      "use": "nativeBuilding",
@@ -4069,22 +4488,32 @@
      "width": 236,
      "height": 236,
      "file": "bicons/bi-rubberp-236.webp",
-     "bytes": 84134,
-     "hash": "987e09b7777887dbb1b4b65a6c2b3ce96b8ecd55d3d651d17457ad9fd9ab3194"
+     "bytes": 108666,
+     "hash": "29677274b0547e5ff31a79f1786630c24dfdedb52225ea96b643fe7e4cbc5a71"
     }
+   ],
+   "masterSize": [
+    366,
+    366
+   ],
+   "sourceBox": [
+    12,
+    11,
+    356,
+    355
    ]
   },
   {
    "id": "bi-sanitation_works",
    "category": "bicons",
-   "alpha": false,
-   "source": "bicons/bi-sanitation_works.png",
+   "alpha": true,
+   "source": "building-art/queue-style-01/bi-sanitation_works.png",
    "sourceSize": [
-    1254,
-    1254
+    348,
+    348
    ],
-   "sourceHash": "879ea5489fdf2609f5f25cd596627290f0996268458ca132ad3c7513e79f8777",
-   "settings": "f09b4b3f77883458",
+   "sourceHash": "f24669dffb091f1ac19cf3bcc877955c9d3d229836e90e7e6cd3393c22b6826e",
+   "settings": "f09b4b3f77883458-building-frame64-pad2-i40-c54-a50-native4-sourcebox",
    "files": [
     {
      "use": "icon",
@@ -4092,8 +4521,8 @@
      "width": 48,
      "height": 48,
      "file": "bicons/bi-sanitation_works-48.webp",
-     "bytes": 792,
-     "hash": "5a1370ea20fb6f5085c9a9872441b4d33f496379c22f1d5aa3f50d063e804f3d"
+     "bytes": 772,
+     "hash": "a9bca13b5593e0d3f0daef970451d0937f5b080a2839ffde238447f5efb59671"
     },
     {
      "use": "icon",
@@ -4101,8 +4530,8 @@
      "width": 96,
      "height": 96,
      "file": "bicons/bi-sanitation_works-96.webp",
-     "bytes": 2206,
-     "hash": "6a1b8897ae0af0fcba873163963d94f261bd595579facf8adaa3695ff07cf1c4"
+     "bytes": 2172,
+     "hash": "b83626839fa411ba544053dabe979cd4beaf510f5e308e7c19c859047df2db0f"
     },
     {
      "use": "card",
@@ -4110,17 +4539,18 @@
      "width": 320,
      "height": 320,
      "file": "bicons/bi-sanitation_works-320.webp",
-     "bytes": 16624,
-     "hash": "07bb01a871c681e018e29056a18938edea710d29bfca3f05ac1c673b82885413"
+     "bytes": 18880,
+     "hash": "04501ad013f6fb944fc1e10672699081803937a28579440242c4b40bd7c2bde5"
     },
     {
      "use": "card",
      "scale": 2,
-     "width": 640,
-     "height": 640,
-     "file": "bicons/bi-sanitation_works-640.webp",
-     "bytes": 61190,
-     "hash": "decc97a700f4d0a5c91c0386e745be349d2fc3dc8539b464cb71e3dd2dff7a80"
+     "width": 348,
+     "height": 348,
+     "file": "bicons/bi-sanitation_works-348.webp",
+     "bytes": 21366,
+     "hash": "d8df3bc621b80b050dec12405924d7e983d49d0eaa0fb2fb86d800b3e46879d7",
+     "capped": 640
     },
     {
      "use": "nativeBuilding",
@@ -4128,8 +4558,8 @@
      "width": 176,
      "height": 176,
      "file": "bicons/bi-sanitation_works-176.webp",
-     "bytes": 42796,
-     "hash": "6399baddebfb146ecde4c53dfccae26f58fbe08f85a03ff059c74114eb58a0f0"
+     "bytes": 59730,
+     "hash": "414bc16bedf9f2c5504713de38651e22cc1669647e6eebc36471428e0be9d465"
     },
     {
      "use": "nativeBuilding",
@@ -4137,22 +4567,32 @@
      "width": 236,
      "height": 236,
      "file": "bicons/bi-sanitation_works-236.webp",
-     "bytes": 72722,
-     "hash": "a9939593f7b5b4c2c46287e2ef8e12f1f41fdf01efdef6e5e0618f9455204349"
+     "bytes": 104612,
+     "hash": "90401ad3b3a327d7d37489ee3736fb5ec2ebb468bd3de973be75861fe8717693"
     }
+   ],
+   "masterSize": [
+    366,
+    366
+   ],
+   "sourceBox": [
+    10,
+    10,
+    358,
+    358
    ]
   },
   {
    "id": "bi-school",
    "category": "bicons",
-   "alpha": false,
-   "source": "bicons/bi-school.png",
+   "alpha": true,
+   "source": "building-art/queue-style-01/bi-school.png",
    "sourceSize": [
-    1254,
-    1254
+    347,
+    347
    ],
-   "sourceHash": "d0375bbd0757677ddd8f18a79ff0cb5ab3dd7b121814c955b4d5b9e7fbdde6b7",
-   "settings": "f09b4b3f77883458",
+   "sourceHash": "b9fe894e003ec1c51e01868082c0951e6d9268a44bc1952765b2784ea8932f74",
+   "settings": "f09b4b3f77883458-building-frame64-pad2-i40-c54-a50-native4-sourcebox",
    "files": [
     {
      "use": "icon",
@@ -4160,8 +4600,8 @@
      "width": 48,
      "height": 48,
      "file": "bicons/bi-school-48.webp",
-     "bytes": 748,
-     "hash": "2c7cc2410f7231852c1d9c530ecc5d8dcc11b16a181e184321a5b8a0c8fbdc31"
+     "bytes": 836,
+     "hash": "54ca731eed222aa66e8cc3a442496d45c88c923104a6831183ae89360f0799ff"
     },
     {
      "use": "icon",
@@ -4169,8 +4609,8 @@
      "width": 96,
      "height": 96,
      "file": "bicons/bi-school-96.webp",
-     "bytes": 1970,
-     "hash": "094eb2df44a3215c3c58667a18cbb4fe450abd20ea87205e286505e94ed6cab9"
+     "bytes": 2504,
+     "hash": "bd02be50ae9061e97b6316b25dd3959c3cf8e3ed0df293b9dc94b9aa174951f6"
     },
     {
      "use": "card",
@@ -4178,17 +4618,18 @@
      "width": 320,
      "height": 320,
      "file": "bicons/bi-school-320.webp",
-     "bytes": 14842,
-     "hash": "1f3392cbec0c4888f91fa76ec82114972ab4db0562017e1fcae855512979a99d"
+     "bytes": 19426,
+     "hash": "083fcea6ce793091d8e6d5cceeccd02e9e7d815549e5c1b9909c45e4b1d5045b"
     },
     {
      "use": "card",
      "scale": 2,
-     "width": 640,
-     "height": 640,
-     "file": "bicons/bi-school-640.webp",
-     "bytes": 55258,
-     "hash": "742a428c3f32544f168c0263a244109e3a98430d7126bb4c91fdfe5e1fcd82b8"
+     "width": 347,
+     "height": 347,
+     "file": "bicons/bi-school-347.webp",
+     "bytes": 22082,
+     "hash": "b935dfdd096bdd35bc63654e69f15cd5041e627c426bf99703cf196affef1451",
+     "capped": 640
     },
     {
      "use": "nativeBuilding",
@@ -4196,8 +4637,8 @@
      "width": 176,
      "height": 176,
      "file": "bicons/bi-school-176.webp",
-     "bytes": 39350,
-     "hash": "c0873c6320a3c58e66bde96dc712f1bd12916c7a490bc6b2997322b53b0adf96"
+     "bytes": 60614,
+     "hash": "6c90bcc8d1e57f59b52208618c156a52608ed3d78d91dd728a4f7ad403630314"
     },
     {
      "use": "nativeBuilding",
@@ -4205,22 +4646,32 @@
      "width": 236,
      "height": 236,
      "file": "bicons/bi-school-236.webp",
-     "bytes": 67318,
-     "hash": "45a38919b01c00d58b8debe7a85398107d5a785ff6119ab59863882804a5cf15"
+     "bytes": 104482,
+     "hash": "c750aef58803c41048757cf63a19303950bb3c80eae2a2ee03cd25f56c2f6744"
     }
+   ],
+   "masterSize": [
+    366,
+    366
+   ],
+   "sourceBox": [
+    10,
+    12,
+    357,
+    359
    ]
   },
   {
    "id": "bi-shipyard",
    "category": "bicons",
-   "alpha": false,
-   "source": "bicons/bi-shipyard.png",
+   "alpha": true,
+   "source": "building-art/queue-style-01/bi-shipyard.png",
    "sourceSize": [
-    1254,
-    1254
+    345,
+    345
    ],
-   "sourceHash": "f34fb6288884e5f4fdc1689d6c0670c70acde5ad97cb3a31a80f27afb08a4923",
-   "settings": "f09b4b3f77883458",
+   "sourceHash": "d8f35c556b16239952f5b4872cc84c942de4e38045c2bb66cbd59855ee6174ef",
+   "settings": "f09b4b3f77883458-building-frame64-pad2-i40-c54-a50-native4-sourcebox",
    "files": [
     {
      "use": "icon",
@@ -4228,8 +4679,8 @@
      "width": 48,
      "height": 48,
      "file": "bicons/bi-shipyard-48.webp",
-     "bytes": 1004,
-     "hash": "9bfefd4d467904d5c89955dc5cea85eaeb4f5d35c337ccf0ad4fb71316e258e1"
+     "bytes": 806,
+     "hash": "9581fc4b32d22200614a2b2ce22cfcd6dad1d5e2dd1c1268a548b882573261a2"
     },
     {
      "use": "icon",
@@ -4237,8 +4688,8 @@
      "width": 96,
      "height": 96,
      "file": "bicons/bi-shipyard-96.webp",
-     "bytes": 2674,
-     "hash": "6dddd5920b42d17d5eaebf445973a46fdf1f4866a8d1febbecc19ab953e50053"
+     "bytes": 2544,
+     "hash": "46123407b8489d6d01683ab7fb173f1cb060cfb0b16c3424d106eb8d037ea438"
     },
     {
      "use": "card",
@@ -4246,17 +4697,18 @@
      "width": 320,
      "height": 320,
      "file": "bicons/bi-shipyard-320.webp",
-     "bytes": 22350,
-     "hash": "4d636c302329bca7f93eba3c4b78b6c574cbfe6abd8abbbae18ac8dcb245051c"
+     "bytes": 19206,
+     "hash": "36c3ebd41dca2a39210ceec72be1da80a04dbb3643174c7a6e5d2268fb91d8b0"
     },
     {
      "use": "card",
      "scale": 2,
-     "width": 640,
-     "height": 640,
-     "file": "bicons/bi-shipyard-640.webp",
-     "bytes": 85174,
-     "hash": "4928e829f8d7ef31eb4274a2b6d4b99a57c1ce00605d513f36eda2f0f2d5dcf6"
+     "width": 345,
+     "height": 345,
+     "file": "bicons/bi-shipyard-345.webp",
+     "bytes": 21458,
+     "hash": "47e64fce29ba39136e6a5f7fceebbe3a3431d6ae6acadb9319871a4d75afdb86",
+     "capped": 640
     },
     {
      "use": "nativeBuilding",
@@ -4264,8 +4716,8 @@
      "width": 176,
      "height": 176,
      "file": "bicons/bi-shipyard-176.webp",
-     "bytes": 44532,
-     "hash": "1564a0f3921abfbe01b23452414d7bae74cd5e7a9b8d1bc675bf5aebbab952cb"
+     "bytes": 58486,
+     "hash": "d9823fc9cd179106d242c065d00382cda4a76e2fab8d1fb87615543d54a850cf"
     },
     {
      "use": "nativeBuilding",
@@ -4273,9 +4725,19 @@
      "width": 236,
      "height": 236,
      "file": "bicons/bi-shipyard-236.webp",
-     "bytes": 76390,
-     "hash": "e77ccc3de1e0dbe63187c656eef2a33e1274385ec480b774c7014d438e91bd33"
+     "bytes": 101762,
+     "hash": "cff7769d9a21f835b9bb767cbabbb33c67f248965abe111c871aacbc49651837"
     }
+   ],
+   "masterSize": [
+    366,
+    366
+   ],
+   "sourceBox": [
+    11,
+    9,
+    356,
+    354
    ]
   },
   {
@@ -4331,14 +4793,14 @@
   {
    "id": "bi-silkp",
    "category": "bicons",
-   "alpha": false,
-   "source": "bicons/bi-silkp.png",
+   "alpha": true,
+   "source": "building-art/queue-style-01/bi-silkp.png",
    "sourceSize": [
-    1254,
-    1254
+    344,
+    344
    ],
-   "sourceHash": "a0f26b30d52113c6f74faff067bcaa1734d0b8bca993839f921c55db478ad16a",
-   "settings": "f09b4b3f77883458",
+   "sourceHash": "eb6449966188eeb4ed2186dbf0c9a58a30eb16c10b67a8dee720d68867cba6c3",
+   "settings": "f09b4b3f77883458-building-frame64-pad2-i40-c54-a50-native4-sourcebox",
    "files": [
     {
      "use": "icon",
@@ -4346,8 +4808,8 @@
      "width": 48,
      "height": 48,
      "file": "bicons/bi-silkp-48.webp",
-     "bytes": 936,
-     "hash": "56ee7c18d8832ffcf39d6c8a35a94be60f2b1d8871db076bd189591eb2151c21"
+     "bytes": 846,
+     "hash": "af89c5945976ca0760f4e4b819ae5fa15c517bc09334d08897d49a2e4563e777"
     },
     {
      "use": "icon",
@@ -4355,8 +4817,8 @@
      "width": 96,
      "height": 96,
      "file": "bicons/bi-silkp-96.webp",
-     "bytes": 2796,
-     "hash": "a7287e78fec9b51e378f27a02eee29c1107004283bac57779405cfb35b6ff432"
+     "bytes": 2442,
+     "hash": "a191f32c249f7dde58dec05515e7dd8384ebf87a1ce12017e59c543dd2b8a530"
     },
     {
      "use": "card",
@@ -4364,17 +4826,18 @@
      "width": 320,
      "height": 320,
      "file": "bicons/bi-silkp-320.webp",
-     "bytes": 19644,
-     "hash": "176535a0fa5b455eb05e4d015e7274dc393d59a4d98463eb8acfb9175a586ba7"
+     "bytes": 20748,
+     "hash": "d69bf04b545b5efd318864eeef74bc9daada34c0181e1cb17bf40aa77d0c74fd"
     },
     {
      "use": "card",
      "scale": 2,
-     "width": 640,
-     "height": 640,
-     "file": "bicons/bi-silkp-640.webp",
-     "bytes": 68648,
-     "hash": "a930824dc2f7858620cc8918cc2fe6cf81b23f3264484752ab8ceba7b9df0333"
+     "width": 344,
+     "height": 344,
+     "file": "bicons/bi-silkp-344.webp",
+     "bytes": 22786,
+     "hash": "fff010b0afea77a6beeb7ac58571c6f89fbf2415ea6d7e772fc62c6ecfba12bb",
+     "capped": 640
     },
     {
      "use": "nativeBuilding",
@@ -4382,8 +4845,8 @@
      "width": 176,
      "height": 176,
      "file": "bicons/bi-silkp-176.webp",
-     "bytes": 45214,
-     "hash": "6439a4e373ca760e2d1a455394a44561d87e9e5b2fae920f54bf5cfa03225b4f"
+     "bytes": 62450,
+     "hash": "14d5303e11bb50f920d228ca5040ae06cc19d48a427c1e793d473efe2c816cda"
     },
     {
      "use": "nativeBuilding",
@@ -4391,22 +4854,32 @@
      "width": 236,
      "height": 236,
      "file": "bicons/bi-silkp-236.webp",
-     "bytes": 76432,
-     "hash": "49875d09305fcd4d87b3d49888f9522bd90561507d94ce94b2ab53e8437a97ef"
+     "bytes": 109428,
+     "hash": "8c1d38c839bb73fa4045ce7b4e9d9e620ea53247f93951828155fa36387b7dcd"
     }
+   ],
+   "masterSize": [
+    366,
+    366
+   ],
+   "sourceBox": [
+    11,
+    12,
+    355,
+    356
    ]
   },
   {
    "id": "bi-silvermine",
    "category": "bicons",
-   "alpha": false,
-   "source": "bicons/bi-silvermine.png",
+   "alpha": true,
+   "source": "building-art/queue-style-01/bi-silvermine.png",
    "sourceSize": [
-    1254,
-    1254
+    343,
+    343
    ],
-   "sourceHash": "244a9b9c42b50d87fac9702e10225a427b7ce0c12a7a8a7424188a2d43cd4562",
-   "settings": "f09b4b3f77883458",
+   "sourceHash": "7d9d71b08dd91426696682643baec00a5aae75bc7048d12e1f98d5f0532f82a1",
+   "settings": "f09b4b3f77883458-building-frame64-pad2-i40-c54-a50-native4-sourcebox",
    "files": [
     {
      "use": "icon",
@@ -4414,8 +4887,8 @@
      "width": 48,
      "height": 48,
      "file": "bicons/bi-silvermine-48.webp",
-     "bytes": 840,
-     "hash": "e400d84e37dfd53643e4db93b4288e9b0bb38e3831cd7fd224eab1d5095413c8"
+     "bytes": 828,
+     "hash": "625899929baff0d786983667278b47d06b7c5de4d5649674e84268224fb2337d"
     },
     {
      "use": "icon",
@@ -4423,8 +4896,8 @@
      "width": 96,
      "height": 96,
      "file": "bicons/bi-silvermine-96.webp",
-     "bytes": 2630,
-     "hash": "4c3764fa47d61425833d124d9d9c7ab5b7b210502ee81f63700ad0952d7da10c"
+     "bytes": 2336,
+     "hash": "936d40e0bd3b3d456901a67932f28f8003811b23ad62035af91434508b63b36d"
     },
     {
      "use": "card",
@@ -4432,17 +4905,18 @@
      "width": 320,
      "height": 320,
      "file": "bicons/bi-silvermine-320.webp",
-     "bytes": 22142,
-     "hash": "4cbfd68802f1f865d4c525b94ade14ee183125275d8be05753561b42e9cd4886"
+     "bytes": 17666,
+     "hash": "6f41f868be80d07b9e546080f9a07b80b01f87337c1252bb47493cacea8b8e98"
     },
     {
      "use": "card",
      "scale": 2,
-     "width": 640,
-     "height": 640,
-     "file": "bicons/bi-silvermine-640.webp",
-     "bytes": 86454,
-     "hash": "62095fead084e49f2d7af6dbaabf41309b4c1c1f8b0f9b68bf3ac459997fe914"
+     "width": 343,
+     "height": 343,
+     "file": "bicons/bi-silvermine-343.webp",
+     "bytes": 19626,
+     "hash": "bc91f0acbe0b60d89b10ba5a9d2b7463302c7149d3ec38e37b1a9cf86e6c715e",
+     "capped": 640
     },
     {
      "use": "nativeBuilding",
@@ -4450,8 +4924,8 @@
      "width": 176,
      "height": 176,
      "file": "bicons/bi-silvermine-176.webp",
-     "bytes": 45806,
-     "hash": "a7590be85d71b634515bef49179ccc41400c718766bdb2161045224a29db21c6"
+     "bytes": 57948,
+     "hash": "52b5117652ee2da5f17330c1a8976296d2901ffc94a86640bda05e1bcf54d2a5"
     },
     {
      "use": "nativeBuilding",
@@ -4459,22 +4933,32 @@
      "width": 236,
      "height": 236,
      "file": "bicons/bi-silvermine-236.webp",
-     "bytes": 78730,
-     "hash": "d46eee6d018a0126ceebea09fac4b2abea2837a28bcae0006786908f4ad4a1e1"
+     "bytes": 100640,
+     "hash": "31aea4d9fa7eb200e3acb24b1a4887f5f51a846706604b3ab40db6201f581c4e"
     }
+   ],
+   "masterSize": [
+    366,
+    366
+   ],
+   "sourceBox": [
+    12,
+    13,
+    355,
+    356
    ]
   },
   {
    "id": "bi-steelworks",
    "category": "bicons",
-   "alpha": false,
-   "source": "bicons/bi-steelworks.png",
+   "alpha": true,
+   "source": "building-art/queue-style-01/bi-steelworks.png",
    "sourceSize": [
-    1254,
-    1254
+    346,
+    346
    ],
-   "sourceHash": "256a143a6fe43b39b956cfd5deefc986078b8fbf261120c4142c18efd621e9fa",
-   "settings": "f09b4b3f77883458",
+   "sourceHash": "5e229d5c585de2f22536048b11bcf9a00670d37d94dad844407e2fddf52fcdcd",
+   "settings": "f09b4b3f77883458-building-frame64-pad2-i40-c54-a50-native4-sourcebox",
    "files": [
     {
      "use": "icon",
@@ -4482,8 +4966,8 @@
      "width": 48,
      "height": 48,
      "file": "bicons/bi-steelworks-48.webp",
-     "bytes": 572,
-     "hash": "4d39f206de9ed38ebdc4f4a43cebdb4e8501a19202328826dc105e928d59fd5f"
+     "bytes": 674,
+     "hash": "df79bd8d1f4f2252c234de5e12e776775aaec73d4281dc9994f8c0367b27074e"
     },
     {
      "use": "icon",
@@ -4491,8 +4975,8 @@
      "width": 96,
      "height": 96,
      "file": "bicons/bi-steelworks-96.webp",
-     "bytes": 1500,
-     "hash": "933fcea42d9645822182588960387635c225331301329dc43c280e0a8fdc95a9"
+     "bytes": 1894,
+     "hash": "b950eae010311f742f579aad16e75ca514c682ae254c284c0a4c104fd9c8824b"
     },
     {
      "use": "card",
@@ -4500,17 +4984,18 @@
      "width": 320,
      "height": 320,
      "file": "bicons/bi-steelworks-320.webp",
-     "bytes": 11318,
-     "hash": "e434c0df89d370e341272f1f7220cb96d41a87d106a9e0c56c584bb925986d5f"
+     "bytes": 15474,
+     "hash": "1ea4ab3f4320e748957a896c6f5bfe8d5193def141dc51f048a17f4fb7167184"
     },
     {
      "use": "card",
      "scale": 2,
-     "width": 640,
-     "height": 640,
-     "file": "bicons/bi-steelworks-640.webp",
-     "bytes": 50474,
-     "hash": "4014dcc484214ddc176b6b48332da605a18a7d1f5f31610f14f79a4949473916"
+     "width": 346,
+     "height": 346,
+     "file": "bicons/bi-steelworks-346.webp",
+     "bytes": 17542,
+     "hash": "ded2791f6279762b0334a145b08a1f122b997d8942be391d6be4d7b6e3413927",
+     "capped": 640
     },
     {
      "use": "nativeBuilding",
@@ -4518,8 +5003,8 @@
      "width": 176,
      "height": 176,
      "file": "bicons/bi-steelworks-176.webp",
-     "bytes": 36214,
-     "hash": "25dac5356af9537e2d41ce308e89912db65286309d02a2050a0199d32dd55a2f"
+     "bytes": 56722,
+     "hash": "1909409af09c2c7a0b4625f28a6335dac3e4b02f8b750ac429845e95981969d0"
     },
     {
      "use": "nativeBuilding",
@@ -4527,22 +5012,32 @@
      "width": 236,
      "height": 236,
      "file": "bicons/bi-steelworks-236.webp",
-     "bytes": 63042,
-     "hash": "fd95b77d339d76e5f8fd5be44799d9dc4f9bd1ba3f19411fd527d543683d31ed"
+     "bytes": 100442,
+     "hash": "09e7899eca04ae18123a1a0fbf5a0584ed7b625e62945a136391ff7e91d8716e"
     }
+   ],
+   "masterSize": [
+    366,
+    366
+   ],
+   "sourceBox": [
+    10,
+    9,
+    356,
+    355
    ]
   },
   {
    "id": "bi-stock",
    "category": "bicons",
-   "alpha": false,
-   "source": "bicons/bi-stock.png",
+   "alpha": true,
+   "source": "building-art/queue-style-01/bi-stock.png",
    "sourceSize": [
-    1254,
-    1254
+    343,
+    343
    ],
-   "sourceHash": "17d3b5389a1e9d8ba1e3c2ec590b5fe84459b7069ff7f67a216d6208e5320b3f",
-   "settings": "f09b4b3f77883458",
+   "sourceHash": "8dd070b47ffcb24e64ded02cef4032238e88ee0d63c21c8bd9b51df64f9d6b11",
+   "settings": "f09b4b3f77883458-building-frame64-pad2-i40-c54-a50-native4-sourcebox",
    "files": [
     {
      "use": "icon",
@@ -4550,8 +5045,8 @@
      "width": 48,
      "height": 48,
      "file": "bicons/bi-stock-48.webp",
-     "bytes": 804,
-     "hash": "e149b3f32b7c7a22ed51b6192547f216301c0759c1202e231f91603313f11680"
+     "bytes": 718,
+     "hash": "1989cdbcee439595181979d36481eb20784e9b2fd8e9a641ea5f0d2ced47c8c0"
     },
     {
      "use": "icon",
@@ -4559,8 +5054,8 @@
      "width": 96,
      "height": 96,
      "file": "bicons/bi-stock-96.webp",
-     "bytes": 2096,
-     "hash": "0d40a04ecf95f69ecbd93ed483163c4ae3929f77bcce7527ed3cd5b6c58b604c"
+     "bytes": 2068,
+     "hash": "e16cec63bc671009983cd884a89cb6efb506423c05fa4570f0659844cd23bf4d"
     },
     {
      "use": "card",
@@ -4568,17 +5063,18 @@
      "width": 320,
      "height": 320,
      "file": "bicons/bi-stock-320.webp",
-     "bytes": 15404,
-     "hash": "70062aae37fe383255aa6982f48960e9f898d7c1adc95956ce493895a5c09f6f"
+     "bytes": 17112,
+     "hash": "9afaed358b502a903c5b1446870b27d4074b57dd0c5ac82b0fd974bf8694c99e"
     },
     {
      "use": "card",
      "scale": 2,
-     "width": 640,
-     "height": 640,
-     "file": "bicons/bi-stock-640.webp",
-     "bytes": 59034,
-     "hash": "b13bedd3dfbc1e671a7768e1bb524b787f8b5e7ff55cba6d26d39fddc3fd4859"
+     "width": 343,
+     "height": 343,
+     "file": "bicons/bi-stock-343.webp",
+     "bytes": 19014,
+     "hash": "16aed73255d59ba3c5c5033a0f154b4edcc1fcc41cf1389181b5ed3917bd8f62",
+     "capped": 640
     },
     {
      "use": "nativeBuilding",
@@ -4586,8 +5082,8 @@
      "width": 176,
      "height": 176,
      "file": "bicons/bi-stock-176.webp",
-     "bytes": 42398,
-     "hash": "c0d852283e35280b9cf1e2d71e7a5c253d0030de0ff6bd6b1cedc8c88841331f"
+     "bytes": 58898,
+     "hash": "1d366b5f9da5610f1c43b57a7e4f3c3ba8f553b03641253c82f2c451a736da4b"
     },
     {
      "use": "nativeBuilding",
@@ -4595,22 +5091,32 @@
      "width": 236,
      "height": 236,
      "file": "bicons/bi-stock-236.webp",
-     "bytes": 71836,
-     "hash": "d355c71fe6ce26c844b373a6bbac426d5533778cf31721d75f155d8987127fe6"
+     "bytes": 102334,
+     "hash": "aec3ba3829f679190617fbcdc3df98104f6bbbc70444ead9215524dfa26546b8"
     }
+   ],
+   "masterSize": [
+    366,
+    366
+   ],
+   "sourceBox": [
+    12,
+    12,
+    355,
+    355
    ]
   },
   {
    "id": "bi-stock_exchange",
    "category": "bicons",
-   "alpha": false,
-   "source": "bicons/bi-stock_exchange.png",
+   "alpha": true,
+   "source": "building-art/queue-style-01/bi-stock_exchange.png",
    "sourceSize": [
-    1254,
-    1254
+    343,
+    343
    ],
-   "sourceHash": "32a35792f36a075a6b194c6ae7476f39f9403c8ce2f40a5f4e0c47f885a12db6",
-   "settings": "f09b4b3f77883458",
+   "sourceHash": "312213b7773b0b3e733fd549527cdb8095efa82dea15229fe965ca0c5c61a61b",
+   "settings": "f09b4b3f77883458-building-frame64-pad2-i40-c54-a50-native4-sourcebox",
    "files": [
     {
      "use": "icon",
@@ -4618,8 +5124,8 @@
      "width": 48,
      "height": 48,
      "file": "bicons/bi-stock_exchange-48.webp",
-     "bytes": 1122,
-     "hash": "b036c39d39139709256928644658da7eb54239177c1b1db2fbd6e5eace6f47da"
+     "bytes": 784,
+     "hash": "1592b199f3b5a097479222a3ccf5d6bbe7f9a58db820be44e640267e47a18301"
     },
     {
      "use": "icon",
@@ -4627,8 +5133,8 @@
      "width": 96,
      "height": 96,
      "file": "bicons/bi-stock_exchange-96.webp",
-     "bytes": 3602,
-     "hash": "ff97af13c0fe2c617ca2e553540a72f4bf514ce1eeee1fd63932b5fcc79cb22a"
+     "bytes": 2168,
+     "hash": "913de110de9a2633bcbe0ef49bce168be2f6c87654c7869a693aaf71617b054b"
     },
     {
      "use": "card",
@@ -4636,17 +5142,18 @@
      "width": 320,
      "height": 320,
      "file": "bicons/bi-stock_exchange-320.webp",
-     "bytes": 32348,
-     "hash": "65bab5891d344317b1e0f82e24d642ebd5f4d5c04a39c84b1486922d56accb6b"
+     "bytes": 19012,
+     "hash": "8cc59c9d26e0b841336c54c21479afdf5a5c671ae21243142dd4e26574ac4ef6"
     },
     {
      "use": "card",
      "scale": 2,
-     "width": 640,
-     "height": 640,
-     "file": "bicons/bi-stock_exchange-640.webp",
-     "bytes": 119556,
-     "hash": "7ef688b52d7302fc57e33b45e3280f8f797474b75b8f803290bfa10b861a1491"
+     "width": 343,
+     "height": 343,
+     "file": "bicons/bi-stock_exchange-343.webp",
+     "bytes": 21456,
+     "hash": "b86c6f0703e916948f667793b32eea71d5c6a42a35af2ef64d9d8b480281945b",
+     "capped": 640
     },
     {
      "use": "nativeBuilding",
@@ -4654,8 +5161,8 @@
      "width": 176,
      "height": 176,
      "file": "bicons/bi-stock_exchange-176.webp",
-     "bytes": 52986,
-     "hash": "1aa07cddabdd241f3f90c3aab5f68630274b8204eced5f963d0ea7a185aeff7a"
+     "bytes": 58112,
+     "hash": "f472f653f3ca6e5dcf57a1f299cc76782e92c2d0cf9117f0afff3ac8f0226acf"
     },
     {
      "use": "nativeBuilding",
@@ -4663,22 +5170,32 @@
      "width": 236,
      "height": 236,
      "file": "bicons/bi-stock_exchange-236.webp",
-     "bytes": 91678,
-     "hash": "a4217076f4815a59e48dea5374d7ab4822904eeb3575683ef65c0dac713947f2"
+     "bytes": 100908,
+     "hash": "93ce095a113a994f17e40ff42352a13baa1868756b5789515d0870e402412896"
     }
+   ],
+   "masterSize": [
+    366,
+    366
+   ],
+   "sourceBox": [
+    12,
+    13,
+    355,
+    356
    ]
   },
   {
    "id": "bi-sugarp",
    "category": "bicons",
-   "alpha": false,
-   "source": "bicons/bi-sugarp.png",
+   "alpha": true,
+   "source": "building-art/queue-style-01/bi-sugarp.png",
    "sourceSize": [
-    1254,
-    1254
+    345,
+    345
    ],
-   "sourceHash": "6176f7d3baee3845f50025d1236c6090f063e8a8eeda96a9e8813df3fc09f595",
-   "settings": "f09b4b3f77883458",
+   "sourceHash": "2f2602b69497ada94acdac4aa481a60e682a622b3c9c87ca11eadccfac74d9a2",
+   "settings": "f09b4b3f77883458-building-frame64-pad2-i40-c54-a50-native4-sourcebox",
    "files": [
     {
      "use": "icon",
@@ -4686,8 +5203,8 @@
      "width": 48,
      "height": 48,
      "file": "bicons/bi-sugarp-48.webp",
-     "bytes": 916,
-     "hash": "8ed54a2a665190eb1976504c843f0e992e888fac02cf47ff30d2762e2fd19d2c"
+     "bytes": 842,
+     "hash": "8fbb9de737784687c6dd7ba11baa2fa21c964072c9e83e563b6b601f165d29ac"
     },
     {
      "use": "icon",
@@ -4695,8 +5212,8 @@
      "width": 96,
      "height": 96,
      "file": "bicons/bi-sugarp-96.webp",
-     "bytes": 2606,
-     "hash": "21f8a1358406dcf6081876a3dfb55aa2dfc3324bb44f4edbef3f96a3334e52da"
+     "bytes": 2476,
+     "hash": "e893f99bb378f671e830d315d2fc31bdc46426e33e552be0f9a5ed57a32c7c9f"
     },
     {
      "use": "card",
@@ -4704,17 +5221,18 @@
      "width": 320,
      "height": 320,
      "file": "bicons/bi-sugarp-320.webp",
-     "bytes": 21136,
-     "hash": "6be91b5927d0ddf3bd24106efacdfc4e2af92848ebed314e02b79c139534958f"
+     "bytes": 20922,
+     "hash": "df625aea3595bcad71c9a44b9344b5c1b74e3f62f233cc023abc23d2b0aeb85b"
     },
     {
      "use": "card",
      "scale": 2,
-     "width": 640,
-     "height": 640,
-     "file": "bicons/bi-sugarp-640.webp",
-     "bytes": 77144,
-     "hash": "7e5b3b2e84bdfee0f849ac0a5729af64f25c3d5ef4f3e0d266b1a588f31bc20e"
+     "width": 345,
+     "height": 345,
+     "file": "bicons/bi-sugarp-345.webp",
+     "bytes": 23420,
+     "hash": "30e569fa2462aa1fb54b9b0ed7e265a41cdbb2a9f4a6daa0a71ea694e6a51fbc",
+     "capped": 640
     },
     {
      "use": "nativeBuilding",
@@ -4722,8 +5240,8 @@
      "width": 176,
      "height": 176,
      "file": "bicons/bi-sugarp-176.webp",
-     "bytes": 46680,
-     "hash": "d57e8ce3f6676986e83b427646427f28209d30831e248a2873652826de058f9e"
+     "bytes": 63564,
+     "hash": "df9c8983ff7927b179adc1b1d25574849234beeb248bee909a034526430aa1e2"
     },
     {
      "use": "nativeBuilding",
@@ -4731,22 +5249,32 @@
      "width": 236,
      "height": 236,
      "file": "bicons/bi-sugarp-236.webp",
-     "bytes": 79414,
-     "hash": "450ac6f359c07c65a7dbe001ff7482f303af1a3f6fc760e8b6cd43aea65e135f"
+     "bytes": 111162,
+     "hash": "ec58db376c3a81933cbb85787a2154ac2c6ad897def41865dff51e012b7f495c"
     }
+   ],
+   "masterSize": [
+    366,
+    366
+   ],
+   "sourceBox": [
+    11,
+    12,
+    356,
+    357
    ]
   },
   {
    "id": "bi-sulfurpit",
    "category": "bicons",
-   "alpha": false,
-   "source": "bicons/bi-sulfurpit.png",
+   "alpha": true,
+   "source": "building-art/queue-style-01/bi-sulfurpit.png",
    "sourceSize": [
-    1254,
-    1254
+    343,
+    343
    ],
-   "sourceHash": "352fb1f914014c8bb362682de4894d9580de5641e5bee21254cc2bdf5441423e",
-   "settings": "f09b4b3f77883458",
+   "sourceHash": "327e85476723c658f93b5f7e3d2263607eb764957c9887e31ec65b5235393b9a",
+   "settings": "f09b4b3f77883458-building-frame64-pad2-i40-c54-a50-native4-sourcebox",
    "files": [
     {
      "use": "icon",
@@ -4754,8 +5282,8 @@
      "width": 48,
      "height": 48,
      "file": "bicons/bi-sulfurpit-48.webp",
-     "bytes": 924,
-     "hash": "49c994c7873cdcf8d70fe5a917e753a044750a4c9617216f270bc1f6154692a9"
+     "bytes": 774,
+     "hash": "61f330aa8752f96b4f71757ac74bd998ae4d1b9d289c56d86089cc6663fe7c16"
     },
     {
      "use": "icon",
@@ -4763,8 +5291,8 @@
      "width": 96,
      "height": 96,
      "file": "bicons/bi-sulfurpit-96.webp",
-     "bytes": 2754,
-     "hash": "61ff2a72a3cd039056b9c05bc63ed144e7e5c2ed0fc905b1e3f412e4ad1713b6"
+     "bytes": 2230,
+     "hash": "9825aaecc36b6d985b77dcc1839396764ce79192045d52d0528ac95b32a10a82"
     },
     {
      "use": "card",
@@ -4772,17 +5300,18 @@
      "width": 320,
      "height": 320,
      "file": "bicons/bi-sulfurpit-320.webp",
-     "bytes": 22702,
-     "hash": "f052b6c4c25bf8e64e96d206636dc16796d3b4866f002f75b24a6a75b484f244"
+     "bytes": 17176,
+     "hash": "4ed86e1a4586d069d7eaf3791627497bd58cee73e5c6c0aaa12f4c7215c3fefb"
     },
     {
      "use": "card",
      "scale": 2,
-     "width": 640,
-     "height": 640,
-     "file": "bicons/bi-sulfurpit-640.webp",
-     "bytes": 85630,
-     "hash": "911e4cd4fcfde2b04f92bb46d8b4f103c19e9511b304d70a145e28231e6447d0"
+     "width": 343,
+     "height": 343,
+     "file": "bicons/bi-sulfurpit-343.webp",
+     "bytes": 19158,
+     "hash": "2a5d87532ec3cb4591c45676e3aefafe9c88c5f27efcb00f0df64aed3feef4bb",
+     "capped": 640
     },
     {
      "use": "nativeBuilding",
@@ -4790,8 +5319,8 @@
      "width": 176,
      "height": 176,
      "file": "bicons/bi-sulfurpit-176.webp",
-     "bytes": 47120,
-     "hash": "80c106b2c1f6bc1c174930ed743b88c8f7b8656877166f4702c898dc75a534e1"
+     "bytes": 61138,
+     "hash": "d1b69b8b121d19123c7ab4b98458e3fb96edfa12f995c8d17c2d4976c31fdcc7"
     },
     {
      "use": "nativeBuilding",
@@ -4799,22 +5328,32 @@
      "width": 236,
      "height": 236,
      "file": "bicons/bi-sulfurpit-236.webp",
-     "bytes": 80046,
-     "hash": "840e714da8d8692a174ccd7bfbc76cdfcf3e5e8e20a58d58209aa5ffa6d2f140"
+     "bytes": 105958,
+     "hash": "dfc98c96949ac0f58d29cd637720174b8e40ecdb76844c0c1cf751f056e756ab"
     }
+   ],
+   "masterSize": [
+    366,
+    366
+   ],
+   "sourceBox": [
+    12,
+    10,
+    355,
+    353
    ]
   },
   {
    "id": "bi-tax_offices",
    "category": "bicons",
-   "alpha": false,
-   "source": "bicons/bi-tax_offices.png",
+   "alpha": true,
+   "source": "building-art/queue-style-01/bi-tax_offices.png",
    "sourceSize": [
-    1254,
-    1254
+    348,
+    348
    ],
-   "sourceHash": "b86e3bbe48af43e8a1528ad14656fa02d3e5b9db0a2264634b922ef8009805d7",
-   "settings": "f09b4b3f77883458",
+   "sourceHash": "c71d4329b8ae0abf5a81bf934549de0b3c22cb011c7e9e39741750603e925b41",
+   "settings": "f09b4b3f77883458-building-frame64-pad2-i40-c54-a50-native4-sourcebox",
    "files": [
     {
      "use": "icon",
@@ -4822,8 +5361,8 @@
      "width": 48,
      "height": 48,
      "file": "bicons/bi-tax_offices-48.webp",
-     "bytes": 884,
-     "hash": "5e5cb8191836baf3d78139ffe8e9faac2e0c328157b8c4dae73e5b212943db3b"
+     "bytes": 758,
+     "hash": "fcc4c668e8862a551bb842ef41b9ea7879a93983e1948ea4f820ce2111a126d6"
     },
     {
      "use": "icon",
@@ -4831,8 +5370,8 @@
      "width": 96,
      "height": 96,
      "file": "bicons/bi-tax_offices-96.webp",
-     "bytes": 2718,
-     "hash": "bee25fb8d3cb9a4556d36c3bbc968e8d9ba4d1e6dbeeb1b3616d55958001ce24"
+     "bytes": 1886,
+     "hash": "252a9d15f1080a19b193cc7fe0f141c9ca2df2b3da02e2bb365d84ba16e61789"
     },
     {
      "use": "card",
@@ -4840,17 +5379,18 @@
      "width": 320,
      "height": 320,
      "file": "bicons/bi-tax_offices-320.webp",
-     "bytes": 25014,
-     "hash": "2e606f0b94a0aeb5b02c20e730998794cfbe2d2e71f2602ef047c5ba41a28960"
+     "bytes": 14980,
+     "hash": "6eb37809920f1824a400c74b8abb34bf7b6f322986c4f76d3bbe19c5223ca62c"
     },
     {
      "use": "card",
      "scale": 2,
-     "width": 640,
-     "height": 640,
-     "file": "bicons/bi-tax_offices-640.webp",
-     "bytes": 101184,
-     "hash": "3a3292b15f5c09b261c58352b6e006da8163a586057526d6587b9fd7e02c3b2e"
+     "width": 348,
+     "height": 348,
+     "file": "bicons/bi-tax_offices-348.webp",
+     "bytes": 16910,
+     "hash": "b6b6905149186493a42876c5bc9149acaeb32f2b8171169985c48c271d0ac8e7",
+     "capped": 640
     },
     {
      "use": "nativeBuilding",
@@ -4858,8 +5398,8 @@
      "width": 176,
      "height": 176,
      "file": "bicons/bi-tax_offices-176.webp",
-     "bytes": 48154,
-     "hash": "a6f31c1d3470e532889d4e5bacde8b9523bf82b2669df55f6818751c6c70189b"
+     "bytes": 53548,
+     "hash": "7333e76b294e0d6b9a7fdb01f91cbb0193486d26acf6877b18033f5d1f597af1"
     },
     {
      "use": "nativeBuilding",
@@ -4867,22 +5407,32 @@
      "width": 236,
      "height": 236,
      "file": "bicons/bi-tax_offices-236.webp",
-     "bytes": 83380,
-     "hash": "bded3773a388beef497fd6c780d1f1c2d1e8187a6d21ec7c37cada345b53450f"
+     "bytes": 94182,
+     "hash": "3b46c87d19d98d1c945e8027dd1fa1a8e09692eea6354a8cc44ace0e495125fa"
     }
+   ],
+   "masterSize": [
+    366,
+    366
+   ],
+   "sourceBox": [
+    9,
+    10,
+    357,
+    358
    ]
   },
   {
    "id": "bi-teap",
    "category": "bicons",
-   "alpha": false,
-   "source": "bicons/bi-teap.png",
+   "alpha": true,
+   "source": "building-art/queue-style-01/bi-teap.png",
    "sourceSize": [
-    1254,
-    1254
+    345,
+    345
    ],
-   "sourceHash": "e2f2d7b73f106ae8d20df51a09182bf07beabcf55e581a039e5f23604ea99b00",
-   "settings": "f09b4b3f77883458",
+   "sourceHash": "faf93eb7ada966e546ae70263f80462fe7c92bbf7b86b946f657f1d4bc2ce6e4",
+   "settings": "f09b4b3f77883458-building-frame64-pad2-i40-c54-a50-native4-sourcebox",
    "files": [
     {
      "use": "icon",
@@ -4890,8 +5440,8 @@
      "width": 48,
      "height": 48,
      "file": "bicons/bi-teap-48.webp",
-     "bytes": 732,
-     "hash": "3261640396374f7a69c3aa0c80331e4a61e93a9f6336ab4bf0f5cc899e7d3737"
+     "bytes": 804,
+     "hash": "cf7e7771f86eb259d30b219849416781e6c35d0ddb4d9eea4ad3c278da00085e"
     },
     {
      "use": "icon",
@@ -4899,8 +5449,8 @@
      "width": 96,
      "height": 96,
      "file": "bicons/bi-teap-96.webp",
-     "bytes": 2262,
-     "hash": "ef850fc9118b8ca39132a174a3ebc39932106383cee9467427b03453cf85cbcd"
+     "bytes": 2618,
+     "hash": "f974510a5f288e278eb828170b8acb8c8a026aa3a3f975e31c3f0943d00021a7"
     },
     {
      "use": "card",
@@ -4908,17 +5458,18 @@
      "width": 320,
      "height": 320,
      "file": "bicons/bi-teap-320.webp",
-     "bytes": 17956,
-     "hash": "29654c9c705aa03deab2eda9d301385ce8fadea339790fc8044fa8ab0bc6e731"
+     "bytes": 23606,
+     "hash": "e6051231dc02f6f2fa97a9b9cd8bbf4e7832d2a199f45f1d1b63b49f33564600"
     },
     {
      "use": "card",
      "scale": 2,
-     "width": 640,
-     "height": 640,
-     "file": "bicons/bi-teap-640.webp",
-     "bytes": 61642,
-     "hash": "527a420862b4a6d41b1d8380fa7b7b9e05b6a713b33223b0421bf5cbb1879459"
+     "width": 345,
+     "height": 345,
+     "file": "bicons/bi-teap-345.webp",
+     "bytes": 26552,
+     "hash": "d6dc70f02448706c851ebbfbeba5110b6f11bce0b23d4a119856cb0b5f8993c0",
+     "capped": 640
     },
     {
      "use": "nativeBuilding",
@@ -4926,8 +5477,8 @@
      "width": 176,
      "height": 176,
      "file": "bicons/bi-teap-176.webp",
-     "bytes": 43390,
-     "hash": "9a73e8fa49cd7cade613314750345401d56cf00f77668e472c10d4af97b49b9d"
+     "bytes": 64212,
+     "hash": "0733341e1a590395d0a231caaeae7bd2f72912f0bce234b2bd57d09ee8c8250e"
     },
     {
      "use": "nativeBuilding",
@@ -4935,22 +5486,32 @@
      "width": 236,
      "height": 236,
      "file": "bicons/bi-teap-236.webp",
-     "bytes": 74310,
-     "hash": "499fd7079527ead9033e95a922872f5de0cdf385c50df7ef011d8c47e2bfa786"
+     "bytes": 114132,
+     "hash": "65008b70ae15e4f709a2421d84767be1329b4bb1304e17a16a495dec19b6d8aa"
     }
+   ],
+   "masterSize": [
+    366,
+    366
+   ],
+   "sourceBox": [
+    10,
+    11,
+    355,
+    356
    ]
   },
   {
    "id": "bi-telegraph_office",
    "category": "bicons",
-   "alpha": false,
-   "source": "bicons/bi-telegraph_office.png",
+   "alpha": true,
+   "source": "building-art/queue-style-01/bi-telegraph_office.png",
    "sourceSize": [
-    1254,
-    1254
+    344,
+    344
    ],
-   "sourceHash": "9982d78da86a120df901232e5b705bdc554fa5008fcb147fea9a5e06ed7f134e",
-   "settings": "f09b4b3f77883458",
+   "sourceHash": "fa82be9521aa40017756261be1f190f6826a5ddacbeb31814fd3d7d71233b7b4",
+   "settings": "f09b4b3f77883458-building-frame64-pad2-i40-c54-a50-native4-sourcebox",
    "files": [
     {
      "use": "icon",
@@ -4958,8 +5519,8 @@
      "width": 48,
      "height": 48,
      "file": "bicons/bi-telegraph_office-48.webp",
-     "bytes": 972,
-     "hash": "b79856073f2a747a2a0cbe560ab96f97d6001009bbd7f1fb173c419f58acd7da"
+     "bytes": 782,
+     "hash": "0708d93979a95dde33812c69031e566b6f065b92c5c145e6c6e42f2f66b06dbe"
     },
     {
      "use": "icon",
@@ -4967,8 +5528,8 @@
      "width": 96,
      "height": 96,
      "file": "bicons/bi-telegraph_office-96.webp",
-     "bytes": 3142,
-     "hash": "d577b6fb54c757014d5c1732b4de7c807b3304634dc2e0bafca1cf18110e8832"
+     "bytes": 2044,
+     "hash": "f0ab929e6f92a23f8e7cc1ea2898048cea16c3a78be93950e1570f2499ddf482"
     },
     {
      "use": "card",
@@ -4976,17 +5537,18 @@
      "width": 320,
      "height": 320,
      "file": "bicons/bi-telegraph_office-320.webp",
-     "bytes": 29744,
-     "hash": "ce1f4d10d8a25f2e2b731f8decc1ba24356edbf621f06a5be3592273516e1ba6"
+     "bytes": 14962,
+     "hash": "c493c7d00af39491b41e075310390a7cb779ce87970d43d490bebc0083161982"
     },
     {
      "use": "card",
      "scale": 2,
-     "width": 640,
-     "height": 640,
-     "file": "bicons/bi-telegraph_office-640.webp",
-     "bytes": 114772,
-     "hash": "fe2c8ce6056c71f97a64729f491c1bf2af97f4a9ff68258fc66fa6f6ea29f6b7"
+     "width": 344,
+     "height": 344,
+     "file": "bicons/bi-telegraph_office-344.webp",
+     "bytes": 17058,
+     "hash": "3294fa6d015c9b7fe1d63a51079957783de33264b6668749bef155f58f80a976",
+     "capped": 640
     },
     {
      "use": "nativeBuilding",
@@ -4994,8 +5556,8 @@
      "width": 176,
      "height": 176,
      "file": "bicons/bi-telegraph_office-176.webp",
-     "bytes": 53118,
-     "hash": "21a114741dfdca375d9399d274711bf0cf2839776ca74e806131c630bfe94b9c"
+     "bytes": 54202,
+     "hash": "5deee65cc05a342641bd0fad817a451ae597098d5ca5f805131717efb1465e34"
     },
     {
      "use": "nativeBuilding",
@@ -5003,22 +5565,32 @@
      "width": 236,
      "height": 236,
      "file": "bicons/bi-telegraph_office-236.webp",
-     "bytes": 91426,
-     "hash": "9f6cb17d5152fdd3b62e0a0d8fb0bec898f8396f18565810d87555c6b13d28ac"
+     "bytes": 94206,
+     "hash": "aa8757adf3c5c636a68f610082822b5a1efb5cd9777e3669f8258ceaca08afb2"
     }
+   ],
+   "masterSize": [
+    366,
+    366
+   ],
+   "sourceBox": [
+    12,
+    12,
+    356,
+    356
    ]
   },
   {
    "id": "bi-telephone_exchange",
    "category": "bicons",
-   "alpha": false,
-   "source": "bicons/bi-telephone_exchange.png",
+   "alpha": true,
+   "source": "building-art/queue-style-01/bi-telephone_exchange.png",
    "sourceSize": [
-    1254,
-    1254
+    343,
+    343
    ],
-   "sourceHash": "c02591bc6e1614e9e82850ad75e0ec0380e558d53d31e9e24beff9fe292c6845",
-   "settings": "f09b4b3f77883458",
+   "sourceHash": "c0ce1df208751767835c9f10ca14a8e12a6e24dee25849d38f97b602fb0f2855",
+   "settings": "f09b4b3f77883458-building-frame64-pad2-i40-c54-a50-native4-sourcebox",
    "files": [
     {
      "use": "icon",
@@ -5026,8 +5598,8 @@
      "width": 48,
      "height": 48,
      "file": "bicons/bi-telephone_exchange-48.webp",
-     "bytes": 920,
-     "hash": "1387f105556a7d599b5877a9a4f67a7ee07b56b39abc359d61d9c29d02f70cce"
+     "bytes": 698,
+     "hash": "58ba398dc65e6dc30d18e383e9273edae4985c59e1b3ed62ca7cfd82ab29d50f"
     },
     {
      "use": "icon",
@@ -5035,8 +5607,8 @@
      "width": 96,
      "height": 96,
      "file": "bicons/bi-telephone_exchange-96.webp",
-     "bytes": 2972,
-     "hash": "23c46dba8a9190ac409d9d7c39d4838a5879f81c912eaa4dfb4799e40730a1fa"
+     "bytes": 2146,
+     "hash": "de1599f7df0d225d62e7b6e63f6e2b42913488cbf8423eaf997bcd0dbc474eae"
     },
     {
      "use": "card",
@@ -5044,17 +5616,18 @@
      "width": 320,
      "height": 320,
      "file": "bicons/bi-telephone_exchange-320.webp",
-     "bytes": 28320,
-     "hash": "0e27374c6c73770d55099f2f55b0fe34f6c4e7ee595cfe729cf0e4850b5acdfa"
+     "bytes": 17116,
+     "hash": "37882e9768b44fc88bc3e78c65d2c29942c6bfa0818afe1d30b340fdb67e3805"
     },
     {
      "use": "card",
      "scale": 2,
-     "width": 640,
-     "height": 640,
-     "file": "bicons/bi-telephone_exchange-640.webp",
-     "bytes": 114092,
-     "hash": "8358283217c18fa611444e3aff9bed1ef7ebc8ffcf44df8e2c5a666e51acab76"
+     "width": 343,
+     "height": 343,
+     "file": "bicons/bi-telephone_exchange-343.webp",
+     "bytes": 18972,
+     "hash": "2f51b9fabaafeedf8669fec4e0167df573e7ef2d5ae991353af8b746e6f0d657",
+     "capped": 640
     },
     {
      "use": "nativeBuilding",
@@ -5062,8 +5635,8 @@
      "width": 176,
      "height": 176,
      "file": "bicons/bi-telephone_exchange-176.webp",
-     "bytes": 51846,
-     "hash": "7f2b17a4503957fe3f0c4fef4c47bc6e871f4f5c7f2ec6a4954902159915ccbb"
+     "bytes": 56462,
+     "hash": "54cf36aee26b25985882ea8ca2fb80b43972b3598e57bd31d2850c3a8e063e7b"
     },
     {
      "use": "nativeBuilding",
@@ -5071,22 +5644,32 @@
      "width": 236,
      "height": 236,
      "file": "bicons/bi-telephone_exchange-236.webp",
-     "bytes": 90212,
-     "hash": "579dda6e25f62d3366f292a04ca4789caf6904dfd8b3495be8241f72ff22e1ee"
+     "bytes": 98352,
+     "hash": "8de6d1f653ffbeba6efe2745a5c67cee4392faa1043fc35b6bae98e2de11cdc0"
     }
+   ],
+   "masterSize": [
+    366,
+    366
+   ],
+   "sourceBox": [
+    12,
+    10,
+    355,
+    353
    ]
   },
   {
    "id": "bi-tenements",
    "category": "bicons",
-   "alpha": false,
-   "source": "bicons/bi-tenements.png",
+   "alpha": true,
+   "source": "building-art/queue-style-01/bi-tenements.png",
    "sourceSize": [
-    1254,
-    1254
+    347,
+    347
    ],
-   "sourceHash": "332ed1b0cdb4438efa7c8310e99fc306e6e8c3515f33e13dc63927b26750381f",
-   "settings": "f09b4b3f77883458",
+   "sourceHash": "99f010a7ad34973c795856ec93206b7c85d6d8958ffa770b99a6fb3c8f453185",
+   "settings": "f09b4b3f77883458-building-frame64-pad2-i40-c54-a50-native4-sourcebox",
    "files": [
     {
      "use": "icon",
@@ -5094,8 +5677,8 @@
      "width": 48,
      "height": 48,
      "file": "bicons/bi-tenements-48.webp",
-     "bytes": 740,
-     "hash": "71d21faf9e631962f2fa643d64889d20407cabaf50df68db87596c5ce4cf819d"
+     "bytes": 776,
+     "hash": "6977253479190a1143eba2d1431942e7558274dd218e5329695464f291c5266b"
     },
     {
      "use": "icon",
@@ -5103,8 +5686,8 @@
      "width": 96,
      "height": 96,
      "file": "bicons/bi-tenements-96.webp",
-     "bytes": 2214,
-     "hash": "3f90c155eb154e0bbf5f4ef6af37f706b26bb0780f914f8b8a45ea904d65c3a9"
+     "bytes": 2196,
+     "hash": "51f354a50a16e04fbbec91d4cefd7921931ebfc7fad0ebcff68ccfdffc47589c"
     },
     {
      "use": "card",
@@ -5112,17 +5695,18 @@
      "width": 320,
      "height": 320,
      "file": "bicons/bi-tenements-320.webp",
-     "bytes": 19286,
-     "hash": "f5facb7605b6d283f37ead3035ca6a65c6dd84548362b7ebe0e2f34d0188c653"
+     "bytes": 18464,
+     "hash": "318243eb092e0e730058a7b7fefc66af479f447bbc802bf8c86834a09e8373db"
     },
     {
      "use": "card",
      "scale": 2,
-     "width": 640,
-     "height": 640,
-     "file": "bicons/bi-tenements-640.webp",
-     "bytes": 76410,
-     "hash": "bd02fe82c8b5f16e423f71fcb1ccff8554cf94778e85c7742eef8ec84bce01ef"
+     "width": 347,
+     "height": 347,
+     "file": "bicons/bi-tenements-347.webp",
+     "bytes": 20670,
+     "hash": "44d07fc28adfeae2249131a673d7773151b9b53559701d20aa5a2179f40ab414",
+     "capped": 640
     },
     {
      "use": "nativeBuilding",
@@ -5130,8 +5714,8 @@
      "width": 176,
      "height": 176,
      "file": "bicons/bi-tenements-176.webp",
-     "bytes": 45622,
-     "hash": "7d732a158195add286e4e3930c0d0b358e80dedfa31ef2444c0975f8f1be4134"
+     "bytes": 58486,
+     "hash": "93e57c17d7a7e57769798313b4011a632cf4b53c3a6f5bbb5e4cadda17020750"
     },
     {
      "use": "nativeBuilding",
@@ -5139,9 +5723,19 @@
      "width": 236,
      "height": 236,
      "file": "bicons/bi-tenements-236.webp",
-     "bytes": 78256,
-     "hash": "047d62fa93ded82fa4cb39f1d76321ad75881a8c674caf21ca2eede894cec714"
+     "bytes": 101910,
+     "hash": "2e1f10baff9017d9be738c497499cae0786b51d71af0abef9c4e1b6c548d392e"
     }
+   ],
+   "masterSize": [
+    366,
+    366
+   ],
+   "sourceBox": [
+    10,
+    12,
+    357,
+    359
    ]
   },
   {
@@ -5197,14 +5791,14 @@
   {
    "id": "bi-timbercamp",
    "category": "bicons",
-   "alpha": false,
-   "source": "bicons/bi-timbercamp.png",
+   "alpha": true,
+   "source": "building-art/queue-style-01/bi-timbercamp.png",
    "sourceSize": [
-    1254,
-    1254
+    344,
+    344
    ],
-   "sourceHash": "dfb6671e37366d50419b2168a18208d7ec4f0750684f33788f3944859c6d66ca",
-   "settings": "f09b4b3f77883458",
+   "sourceHash": "a119045ccea7cd38e22197514df0689b6147b44c4ab1a7e518c78b4515b53b67",
+   "settings": "f09b4b3f77883458-building-frame64-pad2-i40-c54-a50-native4-sourcebox",
    "files": [
     {
      "use": "icon",
@@ -5212,8 +5806,8 @@
      "width": 48,
      "height": 48,
      "file": "bicons/bi-timbercamp-48.webp",
-     "bytes": 844,
-     "hash": "3a407c6bbb5e800269d53cab4878735eab629dfb5bac8b8cc58454f017334ce5"
+     "bytes": 828,
+     "hash": "0d60060c9838f7562ac2b9ea48968a58271ce855a2f7a32edf7e51f4687646dd"
     },
     {
      "use": "icon",
@@ -5221,8 +5815,8 @@
      "width": 96,
      "height": 96,
      "file": "bicons/bi-timbercamp-96.webp",
-     "bytes": 2654,
-     "hash": "017dee8d94eba47b8b80b78c95902edf728b6831f8906ac4180ceb460616d5e9"
+     "bytes": 2454,
+     "hash": "deab38bc88a7471a66cc85510a63446f05f65262bdae51c4e24b7e9cdb647931"
     },
     {
      "use": "card",
@@ -5230,17 +5824,18 @@
      "width": 320,
      "height": 320,
      "file": "bicons/bi-timbercamp-320.webp",
-     "bytes": 23400,
-     "hash": "8f068e973419450914f945794e37f96f85a4d2c88f3a958a29fe333b221df029"
+     "bytes": 21772,
+     "hash": "9045e7287d6afdc644fa908cd343533f977dc2bb7b8b22eaa718cb31b42b565d"
     },
     {
      "use": "card",
      "scale": 2,
-     "width": 640,
-     "height": 640,
-     "file": "bicons/bi-timbercamp-640.webp",
-     "bytes": 90100,
-     "hash": "f28c1c060d77a93378868ca7223993a561e5c23da8e434f5f9becde0b2339373"
+     "width": 344,
+     "height": 344,
+     "file": "bicons/bi-timbercamp-344.webp",
+     "bytes": 23746,
+     "hash": "4f5019912eba5c30c7c1b29c6ee185ac8ce876ba064b95adbcb7906449361bf1",
+     "capped": 640
     },
     {
      "use": "nativeBuilding",
@@ -5248,8 +5843,8 @@
      "width": 176,
      "height": 176,
      "file": "bicons/bi-timbercamp-176.webp",
-     "bytes": 47488,
-     "hash": "9d60a8d40bb0955577c1794729ec3173e79eccc4cfccd81146f4cfe1b0c89901"
+     "bytes": 61812,
+     "hash": "c350e341aadafd1ff810f9cc2991641655dbdfd89130739b0f2a11bf1f81879c"
     },
     {
      "use": "nativeBuilding",
@@ -5257,22 +5852,32 @@
      "width": 236,
      "height": 236,
      "file": "bicons/bi-timbercamp-236.webp",
-     "bytes": 81138,
-     "hash": "989b1c5ba3de0e74fdc5b6515edeb42048664aba0e0193252975acdf431717be"
+     "bytes": 108520,
+     "hash": "fb93f964aca712f5e34d9555714baf866e3312d4b4d748a640db86e148713166"
     }
+   ],
+   "masterSize": [
+    366,
+    366
+   ],
+   "sourceBox": [
+    11,
+    11,
+    355,
+    355
    ]
   },
   {
    "id": "bi-tobaccop",
    "category": "bicons",
-   "alpha": false,
-   "source": "bicons/bi-tobaccop.png",
+   "alpha": true,
+   "source": "building-art/queue-style-01/bi-tobaccop.png",
    "sourceSize": [
-    1254,
-    1254
+    345,
+    345
    ],
-   "sourceHash": "79bb0ca784f81c1750ed18b53ec2e3c41c75323639304883fbecb59409639814",
-   "settings": "f09b4b3f77883458",
+   "sourceHash": "21c415e63c77c1bb05413008c11a1428b39e227acfaf3a7b571215a96e20fe31",
+   "settings": "f09b4b3f77883458-building-frame64-pad2-i40-c54-a50-native4-sourcebox",
    "files": [
     {
      "use": "icon",
@@ -5280,8 +5885,8 @@
      "width": 48,
      "height": 48,
      "file": "bicons/bi-tobaccop-48.webp",
-     "bytes": 770,
-     "hash": "82f9127737ffc08120e3e53cb57e629c1880f8584691280e5eee594bfecd5d33"
+     "bytes": 774,
+     "hash": "e938bedf0fdd3ed47ed9e1cd34c72c08e3e8990c9ee229360ecabfc8de5bd06c"
     },
     {
      "use": "icon",
@@ -5289,8 +5894,8 @@
      "width": 96,
      "height": 96,
      "file": "bicons/bi-tobaccop-96.webp",
-     "bytes": 2176,
-     "hash": "3dbe62c4ad8137534e6ca1ac86ae9cc6c39cad2635c465440f078162f2b555b1"
+     "bytes": 2340,
+     "hash": "2d800660c6d6c90fca4fe2f5f5caeea2b58bc2e2700675aa722afafceae1b054"
     },
     {
      "use": "card",
@@ -5298,17 +5903,18 @@
      "width": 320,
      "height": 320,
      "file": "bicons/bi-tobaccop-320.webp",
-     "bytes": 18720,
-     "hash": "167e5dae5fef2326bc4b0ce682556b209975538249d1c06b84857fd49a91554f"
+     "bytes": 20422,
+     "hash": "7af64a255df8cddc7165f40bccc73e2edf6b50332b64b32f652840f55f79996c"
     },
     {
      "use": "card",
      "scale": 2,
-     "width": 640,
-     "height": 640,
-     "file": "bicons/bi-tobaccop-640.webp",
-     "bytes": 72544,
-     "hash": "e963969b08d96c8697b4b4fd02d070c9c8904ecfe76434ff1b507226dcd441a6"
+     "width": 345,
+     "height": 345,
+     "file": "bicons/bi-tobaccop-345.webp",
+     "bytes": 22860,
+     "hash": "bd5f7ca12b7b103574857c3079e262b1e998665d62c42d0ac09a92a93345efc9",
+     "capped": 640
     },
     {
      "use": "nativeBuilding",
@@ -5316,8 +5922,8 @@
      "width": 176,
      "height": 176,
      "file": "bicons/bi-tobaccop-176.webp",
-     "bytes": 43456,
-     "hash": "17164bbe7e2154f6cc674ddd22e6aeaf086d57443a7bcb405bf6e77dd5559288"
+     "bytes": 58866,
+     "hash": "f22944235f3361b686da743fe36a57b19e1cf3095ddcb6ead1815257667b45ab"
     },
     {
      "use": "nativeBuilding",
@@ -5325,22 +5931,32 @@
      "width": 236,
      "height": 236,
      "file": "bicons/bi-tobaccop-236.webp",
-     "bytes": 73686,
-     "hash": "66f9aad880e03a24b480132c553a5b2109d86331a698dda7eb51e7ea4153dda2"
+     "bytes": 104164,
+     "hash": "233e7059e38cf340cf0fa544578059297520c5aded682d3cedea911b2050742d"
     }
+   ],
+   "masterSize": [
+    366,
+    366
+   ],
+   "sourceBox": [
+    10,
+    11,
+    355,
+    356
    ]
   },
   {
    "id": "bi-toolworks",
    "category": "bicons",
-   "alpha": false,
-   "source": "bicons/bi-toolworks.png",
+   "alpha": true,
+   "source": "building-art/queue-style-01/bi-toolworks.png",
    "sourceSize": [
-    1254,
-    1254
+    343,
+    343
    ],
-   "sourceHash": "5f9b37a0dc3b80157a11c91ebfd9b31e25b76ca3a3e30237c42355ea0237f069",
-   "settings": "f09b4b3f77883458",
+   "sourceHash": "94176a6f18789471fe1bf57b185ea5fd4f3933e30036b5ac501961475ee2b0d1",
+   "settings": "f09b4b3f77883458-building-frame64-pad2-i40-c54-a50-native4-sourcebox",
    "files": [
     {
      "use": "icon",
@@ -5348,8 +5964,8 @@
      "width": 48,
      "height": 48,
      "file": "bicons/bi-toolworks-48.webp",
-     "bytes": 744,
-     "hash": "d04886d2f7b2c431fc8bfa4eff0dba2bae7abaae6b3cc841ef576b551cdee9d5"
+     "bytes": 730,
+     "hash": "fff7afee053002aad0a61323fec1870f3374330fabedc6ed9ba6dc28ac28d12b"
     },
     {
      "use": "icon",
@@ -5357,8 +5973,8 @@
      "width": 96,
      "height": 96,
      "file": "bicons/bi-toolworks-96.webp",
-     "bytes": 1934,
-     "hash": "1ed9ba5e4ce555a964689e1937935848efe3c793b6195f8c698de9d810b2bf72"
+     "bytes": 2062,
+     "hash": "472229f99d1483a3e68e082e6d69d70a3967faf11140e7cfd5e9cc33664524f8"
     },
     {
      "use": "card",
@@ -5366,17 +5982,18 @@
      "width": 320,
      "height": 320,
      "file": "bicons/bi-toolworks-320.webp",
-     "bytes": 14370,
-     "hash": "ebbd777e6751ac7c4f80e34b6c1d45ba3f358042eec172aa38e775424f39268d"
+     "bytes": 13972,
+     "hash": "1cffa6d2941d018cc886c34d9e18d712a84945bffa1eec194094d7da73103e29"
     },
     {
      "use": "card",
      "scale": 2,
-     "width": 640,
-     "height": 640,
-     "file": "bicons/bi-toolworks-640.webp",
-     "bytes": 58750,
-     "hash": "1caf7aac9ad72457ef857c6618b8369f5c26b0ec404f4e6c26ec748ce135e2d4"
+     "width": 343,
+     "height": 343,
+     "file": "bicons/bi-toolworks-343.webp",
+     "bytes": 15338,
+     "hash": "369e7265dc6faeeeef6a6e804e16b2c60e133b6f1e65c874236776891cc364aa",
+     "capped": 640
     },
     {
      "use": "nativeBuilding",
@@ -5384,8 +6001,8 @@
      "width": 176,
      "height": 176,
      "file": "bicons/bi-toolworks-176.webp",
-     "bytes": 39994,
-     "hash": "67df584498e483af642a7172b7705e3e20f51144f80978b4a19de2d1fb32a327"
+     "bytes": 53510,
+     "hash": "d32975e6c351c755d456a704e7e0adbf3c9a250097bd83a6c82d31be69ed4d14"
     },
     {
      "use": "nativeBuilding",
@@ -5393,22 +6010,32 @@
      "width": 236,
      "height": 236,
      "file": "bicons/bi-toolworks-236.webp",
-     "bytes": 68588,
-     "hash": "7cbe42fe219c920f664838f22a14f73d4b30f4dcddf3ffe1bca7784c0b6e7993"
+     "bytes": 94092,
+     "hash": "901fa203305c690a7ac2e61bf7aab7f92975ba58bd9f0098652b2dd36f7b465e"
     }
+   ],
+   "masterSize": [
+    366,
+    366
+   ],
+   "sourceBox": [
+    12,
+    10,
+    355,
+    353
    ]
   },
   {
    "id": "bi-trade_centre",
    "category": "bicons",
-   "alpha": false,
-   "source": "bicons/bi-trade_centre.png",
+   "alpha": true,
+   "source": "building-art/queue-style-01/bi-trade_centre.png",
    "sourceSize": [
-    1254,
-    1254
+    344,
+    344
    ],
-   "sourceHash": "6793581a28626b222433fe0384a9cf0da247d6bb588dd965006d481af5244577",
-   "settings": "f09b4b3f77883458",
+   "sourceHash": "45ab2f04cbe4a0cd808596ff329a56e09ac0d69edc1a298b08b309c9e664f039",
+   "settings": "f09b4b3f77883458-building-frame64-pad2-i40-c54-a50-native4-sourcebox",
    "files": [
     {
      "use": "icon",
@@ -5416,8 +6043,8 @@
      "width": 48,
      "height": 48,
      "file": "bicons/bi-trade_centre-48.webp",
-     "bytes": 1106,
-     "hash": "dd3e69c1bfd2e382e8c0993739933b992359a4c7c100993da29cb22939a11b1e"
+     "bytes": 774,
+     "hash": "106cbe263edbf6f81e14a4fce4c798d0f9af9fc1210fbcb05f0985e1ceb523ad"
     },
     {
      "use": "icon",
@@ -5425,8 +6052,8 @@
      "width": 96,
      "height": 96,
      "file": "bicons/bi-trade_centre-96.webp",
-     "bytes": 3660,
-     "hash": "00f9c8da7edaa93ff9586348f3190f01c4963dc63b12615ae697d8b8df9d26ef"
+     "bytes": 2164,
+     "hash": "2bf64d77a71366f53db40686b3782c6f989696616db2e9caba151374037237f6"
     },
     {
      "use": "card",
@@ -5434,17 +6061,18 @@
      "width": 320,
      "height": 320,
      "file": "bicons/bi-trade_centre-320.webp",
-     "bytes": 35806,
-     "hash": "23761272f22baba810213f1142afa78e25adebe9dc4c64d4d0a549dec2b16782"
+     "bytes": 19624,
+     "hash": "af7d58c69ba4e525fcb00256449ceddde3e1fde7bb8431db3c9fdb4b1f713080"
     },
     {
      "use": "card",
      "scale": 2,
-     "width": 640,
-     "height": 640,
-     "file": "bicons/bi-trade_centre-640.webp",
-     "bytes": 138854,
-     "hash": "400561e8e1df95858cb98a256bf493660a58c087fb94745d781109dec4de113c"
+     "width": 344,
+     "height": 344,
+     "file": "bicons/bi-trade_centre-344.webp",
+     "bytes": 21766,
+     "hash": "bca947084991386235b5faac6aded092575cbefd653550af3ab5bb9da14c8dc3",
+     "capped": 640
     },
     {
      "use": "nativeBuilding",
@@ -5452,8 +6080,8 @@
      "width": 176,
      "height": 176,
      "file": "bicons/bi-trade_centre-176.webp",
-     "bytes": 55450,
-     "hash": "4d6e75e685a3530759676e992398aaf65318ca9f343a42f95817f8f791198ace"
+     "bytes": 59000,
+     "hash": "d082118d6016cf41ef47ef51d07896b96556d5cd5f339c2ac91e31c5988f88a9"
     },
     {
      "use": "nativeBuilding",
@@ -5461,22 +6089,32 @@
      "width": 236,
      "height": 236,
      "file": "bicons/bi-trade_centre-236.webp",
-     "bytes": 95982,
-     "hash": "877a66ecc3dfbff370c7044f797bf03188a36560426c02f0ac78fe0b46936ca6"
+     "bytes": 104376,
+     "hash": "7093466e63c1ae7c8cff69a341f05be60f972e98f8d9bc6b7e245072719009e9"
     }
+   ],
+   "masterSize": [
+    366,
+    366
+   ],
+   "sourceBox": [
+    11,
+    12,
+    355,
+    356
    ]
   },
   {
    "id": "bi-trade_school",
    "category": "bicons",
-   "alpha": false,
-   "source": "bicons/bi-trade_school.png",
+   "alpha": true,
+   "source": "building-art/queue-style-01/bi-trade_school.png",
    "sourceSize": [
-    1254,
-    1254
+    347,
+    347
    ],
-   "sourceHash": "0423ee7329a3c55926e738c914e5e9f4a7145fb0960cc7618aba57d36d3027f9",
-   "settings": "f09b4b3f77883458",
+   "sourceHash": "4185eed5d96126f7d78b83ff622090b06d6f6181955094764009677ee611c23b",
+   "settings": "f09b4b3f77883458-building-frame64-pad2-i40-c54-a50-native4-sourcebox",
    "files": [
     {
      "use": "icon",
@@ -5484,8 +6122,8 @@
      "width": 48,
      "height": 48,
      "file": "bicons/bi-trade_school-48.webp",
-     "bytes": 916,
-     "hash": "f25e32a01db86dd6d572e3e2392608c7bcd4811819cd95ad9b1b630fd0b5fcac"
+     "bytes": 768,
+     "hash": "5de0cd51f3e3e666f4b75f12eeccedbe68bfad6eac1c78643e66b00243b0d8e7"
     },
     {
      "use": "icon",
@@ -5493,8 +6131,8 @@
      "width": 96,
      "height": 96,
      "file": "bicons/bi-trade_school-96.webp",
-     "bytes": 2594,
-     "hash": "b99cb50e2bff636e5986b5bc7e2b268f9aa86edf47cec2d03ffd5c6bb71977c7"
+     "bytes": 2246,
+     "hash": "50ee1626e16518efbd650903fdf784879e3289f52d367df71bd58940b8539a9b"
     },
     {
      "use": "card",
@@ -5502,17 +6140,18 @@
      "width": 320,
      "height": 320,
      "file": "bicons/bi-trade_school-320.webp",
-     "bytes": 19076,
-     "hash": "1dfea31ce7d8a25e56c280664325444b27f6492f89dd9da4355d1b8be5a75a30"
+     "bytes": 17744,
+     "hash": "0507cc12dfe9fd6e7fefeb766eba79e3f2938a600e3811c28c5d0d9a28cc82a0"
     },
     {
      "use": "card",
      "scale": 2,
-     "width": 640,
-     "height": 640,
-     "file": "bicons/bi-trade_school-640.webp",
-     "bytes": 72444,
-     "hash": "39bd1e50e1adb8b90df35bf13a4ff5614f3b52b9d05bd3b2ca262dc176d4b9d5"
+     "width": 347,
+     "height": 347,
+     "file": "bicons/bi-trade_school-347.webp",
+     "bytes": 19866,
+     "hash": "1cd094a91f97d76b610c6d4c96868b3d770d919b933688e9cf51d8f4a5a1cf72",
+     "capped": 640
     },
     {
      "use": "nativeBuilding",
@@ -5520,8 +6159,8 @@
      "width": 176,
      "height": 176,
      "file": "bicons/bi-trade_school-176.webp",
-     "bytes": 44952,
-     "hash": "4e66e402f3fdccf24d24b0aed60f96ae92b7ddc4c141a87aede744aef75c2596"
+     "bytes": 57498,
+     "hash": "1877bed7e15625c2688acbb09e4ab08aba3086f4b2f1aaac92d4535911a4d373"
     },
     {
      "use": "nativeBuilding",
@@ -5529,22 +6168,32 @@
      "width": 236,
      "height": 236,
      "file": "bicons/bi-trade_school-236.webp",
-     "bytes": 76942,
-     "hash": "5cba3d2dbbd01703dd750bee906953ed9a10e3828924adc57d2f29ac45b2f47e"
+     "bytes": 100430,
+     "hash": "0fbc8343a6d3e9a99fd9cb77bb10cc2de1db54fcb5d13265ec284b86b1dce054"
     }
+   ],
+   "masterSize": [
+    366,
+    366
+   ],
+   "sourceBox": [
+    10,
+    12,
+    357,
+    359
    ]
   },
   {
    "id": "bi-tramway",
    "category": "bicons",
-   "alpha": false,
-   "source": "bicons/bi-tramway.png",
+   "alpha": true,
+   "source": "building-art/queue-style-01/bi-tramway.png",
    "sourceSize": [
-    1254,
-    1254
+    346,
+    346
    ],
-   "sourceHash": "a574b223d88a2c9ceabb61fab9809c018a35ec817a971474602d83bce086abf1",
-   "settings": "f09b4b3f77883458",
+   "sourceHash": "c32987e69de2aafb930c43e8a4b96c407fd1962cb9685bd3fae63dc9178d2216",
+   "settings": "f09b4b3f77883458-building-frame64-pad2-i40-c54-a50-native4-sourcebox",
    "files": [
     {
      "use": "icon",
@@ -5552,8 +6201,8 @@
      "width": 48,
      "height": 48,
      "file": "bicons/bi-tramway-48.webp",
-     "bytes": 754,
-     "hash": "fa8888f056b9548d83ae19e9a511d98e8a92e7a1f91fd9880164be68605c7c13"
+     "bytes": 802,
+     "hash": "5783d2567056f589926f8c5e604f32ed7dd5dc4065984950629ad531f5398807"
     },
     {
      "use": "icon",
@@ -5561,8 +6210,8 @@
      "width": 96,
      "height": 96,
      "file": "bicons/bi-tramway-96.webp",
-     "bytes": 2408,
-     "hash": "e6fd0fdbad493d7b80868211fc0edb47affb9953c3f47d73aae0977e70f41b1d"
+     "bytes": 2602,
+     "hash": "1df6b79da6097c16f8836bd0b56dca3b86e9898e5b8862cd364e897f2ba095a1"
     },
     {
      "use": "card",
@@ -5570,17 +6219,18 @@
      "width": 320,
      "height": 320,
      "file": "bicons/bi-tramway-320.webp",
-     "bytes": 20398,
-     "hash": "4cb4a734889c90b90c79de3c91d8a8f265ff8b81cb041d238e1834b7b3c30e6c"
+     "bytes": 22114,
+     "hash": "727ac1364fbd1455708e197f0fd30c3380a5fe6157a5b5a8c9bb7dafb470f208"
     },
     {
      "use": "card",
      "scale": 2,
-     "width": 640,
-     "height": 640,
-     "file": "bicons/bi-tramway-640.webp",
-     "bytes": 77718,
-     "hash": "1ec05b91b5199eaa4a22c321e28f14f4da9e395f43ec201dfff711c63e8170b1"
+     "width": 346,
+     "height": 346,
+     "file": "bicons/bi-tramway-346.webp",
+     "bytes": 24650,
+     "hash": "c12b52084bcffdd3d4d3ce9c728d6489cb1fc5bdd4591f8ed4b239284a6681fe",
+     "capped": 640
     },
     {
      "use": "nativeBuilding",
@@ -5588,8 +6238,8 @@
      "width": 176,
      "height": 176,
      "file": "bicons/bi-tramway-176.webp",
-     "bytes": 44720,
-     "hash": "5c18bc2ba1fc348d2b5bd89b57babbda53eb1ec5ad2b0b16112ae74c02b17174"
+     "bytes": 61758,
+     "hash": "1308dd58b917b5f67985361e3d1cb2f64561b7a55fe940ceba553da4c37506fd"
     },
     {
      "use": "nativeBuilding",
@@ -5597,22 +6247,32 @@
      "width": 236,
      "height": 236,
      "file": "bicons/bi-tramway-236.webp",
-     "bytes": 76586,
-     "hash": "819081b5f88f828f0e774c9518b3f02278d054c7c3975ccebd47b411d80fd390"
+     "bytes": 107704,
+     "hash": "8c4115fd7c19ec557fc3008b6127b779188c6ddcd4fc66649f3be4cf2fc76967"
     }
+   ],
+   "masterSize": [
+    366,
+    366
+   ],
+   "sourceBox": [
+    10,
+    9,
+    356,
+    355
    ]
   },
   {
    "id": "bi-university",
    "category": "bicons",
-   "alpha": false,
-   "source": "bicons/bi-university.png",
+   "alpha": true,
+   "source": "building-art/queue-style-01/bi-university.png",
    "sourceSize": [
-    1254,
-    1254
+    349,
+    349
    ],
-   "sourceHash": "b16b80bebfacbbc7683b12546e8d577272c2d39709c96a654e4231c2363f1f62",
-   "settings": "f09b4b3f77883458",
+   "sourceHash": "578d0c0710ab8a2320d367d05e4788ff60cb40683e4f8ba3ac0954f9140cbd10",
+   "settings": "f09b4b3f77883458-building-frame64-pad2-i40-c54-a50-native4-sourcebox",
    "files": [
     {
      "use": "icon",
@@ -5620,8 +6280,8 @@
      "width": 48,
      "height": 48,
      "file": "bicons/bi-university-48.webp",
-     "bytes": 834,
-     "hash": "5d5f6008c2402c8ea7db0928b36352b5bcb2307f8a2c58e097459a6aaaa49439"
+     "bytes": 816,
+     "hash": "23ea21c61235e6dc89435295acf6fa6edcca938eccc548a64c55f3bd966ab1ba"
     },
     {
      "use": "icon",
@@ -5629,8 +6289,8 @@
      "width": 96,
      "height": 96,
      "file": "bicons/bi-university-96.webp",
-     "bytes": 2206,
-     "hash": "0673d903634abb9b360c14bfcaa8e1dabc489de1bf5ab34e6a717bbf3c3a231a"
+     "bytes": 2438,
+     "hash": "c646ef63d03f5b398cbaeb2d51eb0b2ca89fa4f4ea4946c9d34ae9e5cd877827"
     },
     {
      "use": "card",
@@ -5638,17 +6298,18 @@
      "width": 320,
      "height": 320,
      "file": "bicons/bi-university-320.webp",
-     "bytes": 16882,
-     "hash": "b6a56dcb942f9fe046ad88b789bec14f6d29bafce3c5d9a54171c608991f336f"
+     "bytes": 19652,
+     "hash": "26fa186e9efc0e2fb7ddaf7998ea4c1c499c10cf6c965872c8fe458284dda4f1"
     },
     {
      "use": "card",
      "scale": 2,
-     "width": 640,
-     "height": 640,
-     "file": "bicons/bi-university-640.webp",
-     "bytes": 65358,
-     "hash": "7377fdd8a9fe4207d5812b98653b15d808a001288d16f5ce745bbc4f3cf1842e"
+     "width": 349,
+     "height": 349,
+     "file": "bicons/bi-university-349.webp",
+     "bytes": 22508,
+     "hash": "e3d7c71adde950f84d701332832107edb51eabd635a68b37048674e462719d1d",
+     "capped": 640
     },
     {
      "use": "nativeBuilding",
@@ -5656,8 +6317,8 @@
      "width": 176,
      "height": 176,
      "file": "bicons/bi-university-176.webp",
-     "bytes": 43642,
-     "hash": "51e253118213ec9af0b1623a68faad484a01dec772a26d42e42502362ee4a479"
+     "bytes": 60768,
+     "hash": "57b67c61bf8d56dba13958cbf87adfdf04d97bc5b50486b7897ccede2d6d1014"
     },
     {
      "use": "nativeBuilding",
@@ -5665,22 +6326,32 @@
      "width": 236,
      "height": 236,
      "file": "bicons/bi-university-236.webp",
-     "bytes": 74320,
-     "hash": "4c4d4b2b026d0ed5912e1f65ff2dc74a88eb81b520e0df93f9b9d0189c91499a"
+     "bytes": 106444,
+     "hash": "b339413991573e9f8b7ff53704d171d62c745a8cb0ac231d9d1b80021647c591"
     }
+   ],
+   "masterSize": [
+    366,
+    366
+   ],
+   "sourceBox": [
+    9,
+    9,
+    358,
+    358
    ]
   },
   {
    "id": "bi-urban_centre",
    "category": "bicons",
-   "alpha": false,
-   "source": "bicons/bi-urban_centre.png",
+   "alpha": true,
+   "source": "building-art/queue-style-01/bi-urban_centre.png",
    "sourceSize": [
-    1254,
-    1254
+    347,
+    347
    ],
-   "sourceHash": "b2f91d7cbdd52f4bfe5ef9089c8979e8bc2a190cfa828e976d7729e92d95e264",
-   "settings": "f09b4b3f77883458",
+   "sourceHash": "13b52df5211949d77c066ec99ccf945371ad3dcf292966088404f17cb371cd6b",
+   "settings": "f09b4b3f77883458-building-frame64-pad2-i40-c54-a50-native4-sourcebox",
    "files": [
     {
      "use": "icon",
@@ -5688,8 +6359,8 @@
      "width": 48,
      "height": 48,
      "file": "bicons/bi-urban_centre-48.webp",
-     "bytes": 716,
-     "hash": "80f05a046c40286642d0520baf8da498be6a91e6a31a24968e1c25523a2137de"
+     "bytes": 772,
+     "hash": "ee8f0abd49348f3d86a2b9b9c066ca1cdd435ed8d40c42dc7f3fd3cd740d5a18"
     },
     {
      "use": "icon",
@@ -5697,8 +6368,8 @@
      "width": 96,
      "height": 96,
      "file": "bicons/bi-urban_centre-96.webp",
-     "bytes": 2242,
-     "hash": "b0ecd2f8b9f3d0dc87aac3b5bab67b5b66fdf8d6e408a705cbd0e329001ae9c5"
+     "bytes": 2080,
+     "hash": "c64fc09f2a1f2233d122bfbdb4fbfed1ffa7acfdddc84ff5f54f79c37ece6fca"
     },
     {
      "use": "card",
@@ -5706,17 +6377,18 @@
      "width": 320,
      "height": 320,
      "file": "bicons/bi-urban_centre-320.webp",
-     "bytes": 20352,
-     "hash": "858b48d169926e66b12dffe95cd246689e0caf0e7aa7888c04c6b2e0e3dc4d60"
+     "bytes": 18052,
+     "hash": "031de70326db8d714e98854ca82d150a1bf47c328d5293930bc4fcc8eef71de2"
     },
     {
      "use": "card",
      "scale": 2,
-     "width": 640,
-     "height": 640,
-     "file": "bicons/bi-urban_centre-640.webp",
-     "bytes": 80830,
-     "hash": "e0f698c38461e0873029284af3672067ae7646ed6e308c2da179b514a4ad27a8"
+     "width": 347,
+     "height": 347,
+     "file": "bicons/bi-urban_centre-347.webp",
+     "bytes": 20202,
+     "hash": "61d0f138fb87adbfd164d9b7cb53564b5d91248eb1ec5621bf5f291dc1e44711",
+     "capped": 640
     },
     {
      "use": "nativeBuilding",
@@ -5724,8 +6396,8 @@
      "width": 176,
      "height": 176,
      "file": "bicons/bi-urban_centre-176.webp",
-     "bytes": 42906,
-     "hash": "f8183dd93e14a9bad6abca98efef96747dfc85ec309cf76f796f969287c890c9"
+     "bytes": 58888,
+     "hash": "7d3e6932b731034a3439c6f3ae33dbc4f8181e59f92f8e4492526cfeffb4e269"
     },
     {
      "use": "nativeBuilding",
@@ -5733,22 +6405,32 @@
      "width": 236,
      "height": 236,
      "file": "bicons/bi-urban_centre-236.webp",
-     "bytes": 74244,
-     "hash": "f0bdb7723f31eb94a67f9fb05d6a36a85184454eecb47a71662e65081495fcb4"
+     "bytes": 102614,
+     "hash": "375d56c57609e05159a0a7fd95360d9194612d2ca4b9e9c108daa34621b867be"
     }
+   ],
+   "masterSize": [
+    366,
+    366
+   ],
+   "sourceBox": [
+    10,
+    11,
+    357,
+    358
    ]
   },
   {
    "id": "bi-vineyard",
    "category": "bicons",
-   "alpha": false,
-   "source": "bicons/bi-vineyard.png",
+   "alpha": true,
+   "source": "building-art/queue-style-01/bi-vineyard.png",
    "sourceSize": [
-    1254,
-    1254
+    344,
+    344
    ],
-   "sourceHash": "0fe14e5ae5f148da78f7f727426a1feb8903972c902b40dabfc3073fcec2067c",
-   "settings": "f09b4b3f77883458",
+   "sourceHash": "40a1097749fe5345e57d515ba7c08deac063d5dd449010638bb762604946c2b6",
+   "settings": "f09b4b3f77883458-building-frame64-pad2-i40-c54-a50-native4-sourcebox",
    "files": [
     {
      "use": "icon",
@@ -5756,8 +6438,8 @@
      "width": 48,
      "height": 48,
      "file": "bicons/bi-vineyard-48.webp",
-     "bytes": 782,
-     "hash": "3a64e7ab7b4c2b1c50335619ee2c20f74c7320a49ca67519f39b8f38cf754bc4"
+     "bytes": 828,
+     "hash": "4e45c326c98371350d4aaec164df6146a63cccb82d40df5c3dd22450a18cc768"
     },
     {
      "use": "icon",
@@ -5765,8 +6447,8 @@
      "width": 96,
      "height": 96,
      "file": "bicons/bi-vineyard-96.webp",
-     "bytes": 2338,
-     "hash": "f9b0c7ab5a2ae3da073c776963b56df85636482c40ac73e64c7e6f1eee7c944e"
+     "bytes": 2518,
+     "hash": "396bdb0cd1f01c794a80f93236e96d1622db7aef3d95c13d1f0e5689ac0fd455"
     },
     {
      "use": "card",
@@ -5774,17 +6456,18 @@
      "width": 320,
      "height": 320,
      "file": "bicons/bi-vineyard-320.webp",
-     "bytes": 19426,
-     "hash": "bae64fba87f0ceb38d7193ee126dd1938b402415de274b201f82bc2e30d1c7fe"
+     "bytes": 21376,
+     "hash": "d5317421f62a73529939c2441fae69b052d1d1e0a886b074ed0668849e29f7b1"
     },
     {
      "use": "card",
      "scale": 2,
-     "width": 640,
-     "height": 640,
-     "file": "bicons/bi-vineyard-640.webp",
-     "bytes": 72080,
-     "hash": "9a6014e6a86d68fefd74e91bfcdac66992377f43cedc88d3a06852fc61095831"
+     "width": 344,
+     "height": 344,
+     "file": "bicons/bi-vineyard-344.webp",
+     "bytes": 23734,
+     "hash": "3470adc5fa14a26b0edc10b776f21f6f0f3b334088b8f72ffd31b22e41888ae1",
+     "capped": 640
     },
     {
      "use": "nativeBuilding",
@@ -5792,8 +6475,8 @@
      "width": 176,
      "height": 176,
      "file": "bicons/bi-vineyard-176.webp",
-     "bytes": 46944,
-     "hash": "0e78672248cdd0f60097b58ada4c2c1d409c7f0816450eb81d05e04be924f084"
+     "bytes": 64030,
+     "hash": "736174e16efba64243dcbbd8312d28b1cd56fb6036df7b261421360d6bfe367d"
     },
     {
      "use": "nativeBuilding",
@@ -5801,22 +6484,32 @@
      "width": 236,
      "height": 236,
      "file": "bicons/bi-vineyard-236.webp",
-     "bytes": 79678,
-     "hash": "914037ab8618695f6b8a1895c0b1b2c77784b692235b13a2706a8d173e61e53e"
+     "bytes": 112012,
+     "hash": "bc52962de9aac7d60ba264e9114b8bdfba596926ef6e3a945a9875728c56d655"
     }
+   ],
+   "masterSize": [
+    366,
+    366
+   ],
+   "sourceBox": [
+    11,
+    12,
+    355,
+    356
    ]
   },
   {
    "id": "bi-wagonyard",
    "category": "bicons",
-   "alpha": false,
-   "source": "bicons/bi-wagonyard.png",
+   "alpha": true,
+   "source": "building-art/queue-style-01/bi-wagonyard.png",
    "sourceSize": [
-    1254,
-    1254
+    345,
+    345
    ],
-   "sourceHash": "5c5ee8bd2f38aba3e44d5e173ac1d20dddc8c5a3d75daf0e9140ec9ed2cab4a1",
-   "settings": "f09b4b3f77883458",
+   "sourceHash": "a712c97bf7ec00f007ea72c8d4641a40c454bf24b9c24d06c0f79e107d0a58da",
+   "settings": "f09b4b3f77883458-building-frame64-pad2-i40-c54-a50-native4-sourcebox",
    "files": [
     {
      "use": "icon",
@@ -5824,8 +6517,8 @@
      "width": 48,
      "height": 48,
      "file": "bicons/bi-wagonyard-48.webp",
-     "bytes": 722,
-     "hash": "d1ddeabcb4d18386e3a259f51ad79400f5ed0e47aec632a0b7204580cc63e587"
+     "bytes": 864,
+     "hash": "8ccc87b3fb0e4839ba7b4f9c33600a4b5b85b177a6ed632ac85679fe32b7319a"
     },
     {
      "use": "icon",
@@ -5833,8 +6526,8 @@
      "width": 96,
      "height": 96,
      "file": "bicons/bi-wagonyard-96.webp",
-     "bytes": 2214,
-     "hash": "6f21939014532582e726babadf6f80ca1782767f80887bc4685af6652c6c64b2"
+     "bytes": 2740,
+     "hash": "72938bd802ae74228df05e08f804c9f29271aae7e3727c8c17c4c037efb88737"
     },
     {
      "use": "card",
@@ -5842,17 +6535,18 @@
      "width": 320,
      "height": 320,
      "file": "bicons/bi-wagonyard-320.webp",
-     "bytes": 17794,
-     "hash": "609b7165f9bd97f9109c7c699a8dfe24580ad4dbab4761ddfe99a1dbe156be3a"
+     "bytes": 21614,
+     "hash": "0709ec4ff787c9060461cd2914a0293a7787bd0fe20f44e82d178584cafae3b3"
     },
     {
      "use": "card",
      "scale": 2,
-     "width": 640,
-     "height": 640,
-     "file": "bicons/bi-wagonyard-640.webp",
-     "bytes": 63126,
-     "hash": "9dcd2af0daf6edf2806dc7f6251bbf12be7940769f80189ef75171f693904ea7"
+     "width": 345,
+     "height": 345,
+     "file": "bicons/bi-wagonyard-345.webp",
+     "bytes": 24010,
+     "hash": "f41d821711409596daa98c33facb7785ea406986999f4544dfaed6cddf62dd62",
+     "capped": 640
     },
     {
      "use": "nativeBuilding",
@@ -5860,8 +6554,8 @@
      "width": 176,
      "height": 176,
      "file": "bicons/bi-wagonyard-176.webp",
-     "bytes": 42700,
-     "hash": "d21ef556a52eeea68f4fa9c0534defd7f05086b0e780fb7a06a9ad694eedcaa5"
+     "bytes": 61752,
+     "hash": "99e149768b09b045fd3ce3c8122c4c26bc109de24c336c98c3ee1889c8c65350"
     },
     {
      "use": "nativeBuilding",
@@ -5869,9 +6563,19 @@
      "width": 236,
      "height": 236,
      "file": "bicons/bi-wagonyard-236.webp",
-     "bytes": 72864,
-     "hash": "554dd6c36f4cdcbd4a16aa891a6b726d82854a42f9c3a7a219db40d2dbd36eee"
+     "bytes": 108160,
+     "hash": "3f2e6088aa3fc2970b02530fb36431673baca4933aa5f2e53d0f51f01d5352a7"
     }
+   ],
+   "masterSize": [
+    366,
+    366
+   ],
+   "sourceBox": [
+    11,
+    9,
+    356,
+    354
    ]
   },
   {
@@ -38286,6 +38990,550 @@
      "file": "construction/cq-wheat-72.webp",
      "bytes": 4874,
      "hash": "dd39045a6a6a172420d39ea490ccfe9ee22670bc60ea07be24639a56d4e34514"
+    }
+   ]
+  },
+  {
+   "id": "queue-ui-move-up",
+   "category": "construction",
+   "alpha": true,
+   "source": "construction/queue-atlases/controls-01/move-up.png",
+   "sourceSize": [
+    418,
+    418
+   ],
+   "sourceHash": "93ffbb35b1f16d4143467336053b32dcf45d94023ad7dc9dc7b7f40939cb698b",
+   "settings": "8fc6612faaf3b2bf-trim100",
+   "files": [
+    {
+     "use": "queueIcon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "construction/queue-ui-move-up-48.webp",
+     "bytes": 2884,
+     "hash": "babcf2aba1b687149bff7e4ad4dc0e7e8c8c8b197aa034d1d287b0967de3068e"
+    },
+    {
+     "use": "queueIcon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "construction/queue-ui-move-up-96.webp",
+     "bytes": 8682,
+     "hash": "ea872976beb865a3471e7f33f9b6c101762a57d684e13a1c21a6dc571466505b"
+    }
+   ]
+  },
+  {
+   "id": "queue-ui-move-down",
+   "category": "construction",
+   "alpha": true,
+   "source": "construction/queue-atlases/controls-01/move-down.png",
+   "sourceSize": [
+    418,
+    418
+   ],
+   "sourceHash": "a9882bea617610bdeb5aa0f99a5828b9cf0a8d641f76bf9ef00ccca0f3e782ee",
+   "settings": "8fc6612faaf3b2bf-trim100",
+   "files": [
+    {
+     "use": "queueIcon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "construction/queue-ui-move-down-48.webp",
+     "bytes": 2814,
+     "hash": "1c29ef8b9f7c558cafe3e3718580b957878113e0e46ea01ea4921892e9b7b29c"
+    },
+    {
+     "use": "queueIcon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "construction/queue-ui-move-down-96.webp",
+     "bytes": 8230,
+     "hash": "1e5f5adbb42e1be167e1b0c3451c8b27c91ab484dca5865e6f2ec4516f5984c2"
+    }
+   ]
+  },
+  {
+   "id": "queue-ui-add",
+   "category": "construction",
+   "alpha": true,
+   "source": "construction/queue-atlases/controls-01/add.png",
+   "sourceSize": [
+    418,
+    418
+   ],
+   "sourceHash": "074f6f636e53da094a595d71d9e233253748080d24c77340a07b32b4ef9083a4",
+   "settings": "8fc6612faaf3b2bf-trim100",
+   "files": [
+    {
+     "use": "queueIcon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "construction/queue-ui-add-48.webp",
+     "bytes": 2858,
+     "hash": "a87a6165fb085ccfcb8eaec8422736130c4879156fde6285f287e09c4be9fee0"
+    },
+    {
+     "use": "queueIcon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "construction/queue-ui-add-96.webp",
+     "bytes": 8466,
+     "hash": "6da06f0c1b1ab6d173bc0056a22b6f2db0e691df5391d4a0600996e0ccc9d19f"
+    }
+   ]
+  },
+  {
+   "id": "queue-ui-expand",
+   "category": "construction",
+   "alpha": true,
+   "source": "construction/queue-atlases/controls-01/expand.png",
+   "sourceSize": [
+    418,
+    418
+   ],
+   "sourceHash": "2613225b4510d86b3a907a03ae50fd623951485a31330c7e47761aad34b1af5b",
+   "settings": "8fc6612faaf3b2bf-trim100",
+   "files": [
+    {
+     "use": "queueIcon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "construction/queue-ui-expand-48.webp",
+     "bytes": 2464,
+     "hash": "94a8e4f32c13a1918e5fed578acb3c68c2b6b9c19903978ad7716a0b2a88eaa2"
+    },
+    {
+     "use": "queueIcon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "construction/queue-ui-expand-96.webp",
+     "bytes": 6350,
+     "hash": "83876be603c63c80e54f4261577ec4ab52a9619cddc3342986eb313738c2d925"
+    }
+   ]
+  },
+  {
+   "id": "queue-ui-collapse",
+   "category": "construction",
+   "alpha": true,
+   "source": "construction/queue-atlases/controls-01/collapse.png",
+   "sourceSize": [
+    418,
+    418
+   ],
+   "sourceHash": "fae2cb386d340752f886de7acc7129ce26a74bbeee487ba812b5f142b5e6ed2d",
+   "settings": "8fc6612faaf3b2bf-trim100",
+   "files": [
+    {
+     "use": "queueIcon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "construction/queue-ui-collapse-48.webp",
+     "bytes": 2284,
+     "hash": "51f05f6f9bdd00423b9d918c1126c918906d323c14120c6af4579f8945f7be18"
+    },
+    {
+     "use": "queueIcon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "construction/queue-ui-collapse-96.webp",
+     "bytes": 5390,
+     "hash": "15bf3dfea220f76ccb684c50f8e32fd7c645f47a898fda45f597fb8a593144e3"
+    }
+   ]
+  },
+  {
+   "id": "queue-ui-all",
+   "category": "construction",
+   "alpha": true,
+   "source": "construction/queue-atlases/controls-01/all.png",
+   "sourceSize": [
+    418,
+    418
+   ],
+   "sourceHash": "ca9da189d3cab91db2f4aa7174fa9e56eb6430ea3a0847073819d2e8478f7a13",
+   "settings": "8fc6612faaf3b2bf-trim100",
+   "files": [
+    {
+     "use": "queueIcon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "construction/queue-ui-all-48.webp",
+     "bytes": 4334,
+     "hash": "d09eb3b4c0678a993815f1dc845604b7f7d4c948217234202ba4f7ac446b3cf3"
+    },
+    {
+     "use": "queueIcon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "construction/queue-ui-all-96.webp",
+     "bytes": 14394,
+     "hash": "a1be5a54b526fb9408e904ab66f56361735402226699863f3630712b6b5e4a57"
+    }
+   ]
+  },
+  {
+   "id": "queue-ui-administration",
+   "category": "construction",
+   "alpha": true,
+   "source": "construction/queue-atlases/filters-01/administration.png",
+   "sourceSize": [
+    418,
+    418
+   ],
+   "sourceHash": "a7e6a2e9086eef5c7374d54a09fca8acf585306c7ebcbb60598d9702371ecd3a",
+   "settings": "8fc6612faaf3b2bf-trim100",
+   "files": [
+    {
+     "use": "queueIcon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "construction/queue-ui-administration-48.webp",
+     "bytes": 4408,
+     "hash": "36408890d68e583abc46718fbfb1c1bd84a662dac414b7234a41e5b619674c0c"
+    },
+    {
+     "use": "queueIcon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "construction/queue-ui-administration-96.webp",
+     "bytes": 13888,
+     "hash": "b9dbcc1b42128c4603ab381329e160483805f2c8b58b2f4088e5764520b4141d"
+    }
+   ]
+  },
+  {
+   "id": "queue-ui-agriculture",
+   "category": "construction",
+   "alpha": true,
+   "source": "construction/queue-atlases/filters-01/agriculture.png",
+   "sourceSize": [
+    418,
+    418
+   ],
+   "sourceHash": "50097f88196b121c2e5c000cf3f4feee265cb5fbeaacd0e83797f634e3debb77",
+   "settings": "8fc6612faaf3b2bf-trim100",
+   "files": [
+    {
+     "use": "queueIcon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "construction/queue-ui-agriculture-48.webp",
+     "bytes": 4676,
+     "hash": "2db0294278b7ff2eb78c8df3507fa7c46dd53b367a91a62c6087a3e370e2677f"
+    },
+    {
+     "use": "queueIcon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "construction/queue-ui-agriculture-96.webp",
+     "bytes": 13970,
+     "hash": "d88446bd9ea1ffa0545400e8f7721cc3ecdd71c4e1d9031748f4f62f4ccafc6b"
+    }
+   ]
+  },
+  {
+   "id": "queue-ui-industry",
+   "category": "construction",
+   "alpha": true,
+   "source": "construction/queue-atlases/filters-01/industry.png",
+   "sourceSize": [
+    418,
+    418
+   ],
+   "sourceHash": "25c4ae26b836587c837e0f7333b61fcdc98a13388301b5c92405ce541c564358",
+   "settings": "8fc6612faaf3b2bf-trim100",
+   "files": [
+    {
+     "use": "queueIcon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "construction/queue-ui-industry-48.webp",
+     "bytes": 4382,
+     "hash": "8c4e9a27144922c3bda7cd28c3aa2962bae5da9c5de201486e65bce88160928b"
+    },
+    {
+     "use": "queueIcon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "construction/queue-ui-industry-96.webp",
+     "bytes": 12462,
+     "hash": "8e858dca73571d308944e748c3c3a1b4427722fddeb44d2c3a564174a6b86d98"
+    }
+   ]
+  },
+  {
+   "id": "queue-ui-government",
+   "category": "construction",
+   "alpha": true,
+   "source": "construction/queue-atlases/filters-01/government.png",
+   "sourceSize": [
+    418,
+    418
+   ],
+   "sourceHash": "6ed9de591abbda8ff5395a1f24ed5230fbba6e839633b8137652176d85fb56eb",
+   "settings": "8fc6612faaf3b2bf-trim100",
+   "files": [
+    {
+     "use": "queueIcon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "construction/queue-ui-government-48.webp",
+     "bytes": 5008,
+     "hash": "14e6d142268a584ac84778aa4b3a682aa88032d1a85f05f2ef311dffe2a05296"
+    },
+    {
+     "use": "queueIcon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "construction/queue-ui-government-96.webp",
+     "bytes": 16150,
+     "hash": "f322410716719981019f436bffde68ecf428a9427517c91181e1e3b9dc95dfd6"
+    }
+   ]
+  },
+  {
+   "id": "queue-ui-bricks",
+   "category": "construction",
+   "alpha": true,
+   "source": "construction/queue-atlases/filters-01/bricks.png",
+   "sourceSize": [
+    418,
+    418
+   ],
+   "sourceHash": "1769437e8f35e52a27e3e53a02001db5d6ba9dc52b0c20cb97e6b17f24451853",
+   "settings": "8fc6612faaf3b2bf-trim100",
+   "files": [
+    {
+     "use": "queueIcon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "construction/queue-ui-bricks-48.webp",
+     "bytes": 4690,
+     "hash": "47ad65c954873d85e5eac32e583ed70b47f549b2b0dd1158861686679e534e2a"
+    },
+    {
+     "use": "queueIcon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "construction/queue-ui-bricks-96.webp",
+     "bytes": 14526,
+     "hash": "a481e96ab397a54e84c61c2cc962d4432f7ab94ffd6c22a343346a7198376e80"
+    }
+   ]
+  },
+  {
+   "id": "queue-ui-normal",
+   "category": "construction",
+   "alpha": true,
+   "source": "construction/queue-atlases/surfaces-01/normal.png",
+   "sourceSize": [
+    418,
+    418
+   ],
+   "sourceHash": "a2a218606d26996fd1a6a5bde550ec1f7c47d4013b765367f3c3b75461fbe929",
+   "settings": "697ac9236588186a-trim100",
+   "files": [
+    {
+     "use": "registryPanel",
+     "scale": 1,
+     "width": 192,
+     "height": 71,
+     "file": "construction/queue-ui-normal-192.webp",
+     "bytes": 2494,
+     "hash": "87e094400924cabdfa360013e3ad67f95b4c9de75e681e7083d3ca954d8e4056"
+    },
+    {
+     "use": "registryPanel",
+     "scale": 2,
+     "width": 352,
+     "height": 130,
+     "file": "construction/queue-ui-normal-352.webp",
+     "bytes": 6450,
+     "hash": "eb64f0a7320dfa9665931db28a1fa7d8d450b77fdf507eea8707c121830e90b8"
+    }
+   ]
+  },
+  {
+   "id": "queue-ui-selected",
+   "category": "construction",
+   "alpha": true,
+   "source": "construction/queue-atlases/surfaces-01/selected.png",
+   "sourceSize": [
+    418,
+    418
+   ],
+   "sourceHash": "f03021ce41d28bf26e299cbb1ea9a4f055c7e3a31990618ca52ade457f5cd037",
+   "settings": "697ac9236588186a-trim100",
+   "files": [
+    {
+     "use": "registryPanel",
+     "scale": 1,
+     "width": 192,
+     "height": 71,
+     "file": "construction/queue-ui-selected-192.webp",
+     "bytes": 2422,
+     "hash": "5a8c316a48976d1126d98dc80b3850513d85cb82d34afd3d5c4257a0e36fb26b"
+    },
+    {
+     "use": "registryPanel",
+     "scale": 2,
+     "width": 352,
+     "height": 130,
+     "file": "construction/queue-ui-selected-352.webp",
+     "bytes": 6018,
+     "hash": "ebcea113b403483c513dea32bc211e5aa3d6dfa867caac610d07c69d90bd2876"
+    }
+   ]
+  },
+  {
+   "id": "queue-ui-filters-header",
+   "category": "construction",
+   "alpha": true,
+   "source": "construction/queue-atlases/surfaces-01/filters-header.png",
+   "sourceSize": [
+    418,
+    418
+   ],
+   "sourceHash": "c6ebc38a1ab49872f7d077c0faa70c7c22f95ce574d73581de12d9dbe1e2c737",
+   "settings": "697ac9236588186a-trim100",
+   "files": [
+    {
+     "use": "registryPanel",
+     "scale": 1,
+     "width": 192,
+     "height": 66,
+     "file": "construction/queue-ui-filters-header-192.webp",
+     "bytes": 1608,
+     "hash": "a9b341ffdd85e640e93c64bd4b0a1a8011971978cea82af13488f6598ee28341"
+    },
+    {
+     "use": "registryPanel",
+     "scale": 2,
+     "width": 352,
+     "height": 121,
+     "file": "construction/queue-ui-filters-header-352.webp",
+     "bytes": 3770,
+     "hash": "6eb3fbd0f39901f52bb80cab0d3b2fe01b41b18413473ba9d05cf5a952cd51e2"
+    }
+   ]
+  },
+  {
+   "id": "queue-ui-queue-header",
+   "category": "construction",
+   "alpha": true,
+   "source": "construction/queue-atlases/surfaces-01/queue-header.png",
+   "sourceSize": [
+    418,
+    418
+   ],
+   "sourceHash": "49bee8b812e286b9f5edcbff41ba9fb46d113f18020d5e8a2b5f0b3c597d0de0",
+   "settings": "697ac9236588186a-trim100",
+   "files": [
+    {
+     "use": "registryPanel",
+     "scale": 1,
+     "width": 192,
+     "height": 67,
+     "file": "construction/queue-ui-queue-header-192.webp",
+     "bytes": 1810,
+     "hash": "84f2889588f2cbd319927ef58514f92cabcc0d866fbb1263913316bafb2e0519"
+    },
+    {
+     "use": "registryPanel",
+     "scale": 2,
+     "width": 352,
+     "height": 123,
+     "file": "construction/queue-ui-queue-header-352.webp",
+     "bytes": 4556,
+     "hash": "f205ed1657b453b7c0f69e4a21ce17e927c153672d775bf7d469c99012362d99"
+    }
+   ]
+  },
+  {
+   "id": "queue-ui-investment",
+   "category": "construction",
+   "alpha": true,
+   "source": "construction/queue-atlases/surfaces-01/investment.png",
+   "sourceSize": [
+    418,
+    418
+   ],
+   "sourceHash": "1378b6f1dbb651a232be51701eccbdf13c45e3e50efb536c6f15fb1234bae868",
+   "settings": "697ac9236588186a-trim100",
+   "files": [
+    {
+     "use": "registryPanel",
+     "scale": 1,
+     "width": 192,
+     "height": 67,
+     "file": "construction/queue-ui-investment-192.webp",
+     "bytes": 1480,
+     "hash": "0d0aae1148a02ca7e0d5495619d77aa2a45b2753f188c19ad80b7e5d26524781"
+    },
+    {
+     "use": "registryPanel",
+     "scale": 2,
+     "width": 352,
+     "height": 122,
+     "file": "construction/queue-ui-investment-352.webp",
+     "bytes": 3634,
+     "hash": "dc3d0e9239e89c3792fd6b7f1461ef3c034d33dcf7135750a321c5f03d0b7e24"
+    }
+   ]
+  },
+  {
+   "id": "queue-ui-balance",
+   "category": "construction",
+   "alpha": true,
+   "source": "construction/queue-atlases/queue-01/balance.png",
+   "sourceSize": [
+    418,
+    418
+   ],
+   "sourceHash": "95d3e1b0f8aadce8bc9b08af71d84c0b609f57344adee1dbc153824464faff67",
+   "settings": "8fc6612faaf3b2bf-trim100",
+   "files": [
+    {
+     "use": "queueIcon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "construction/queue-ui-balance-48.webp",
+     "bytes": 4664,
+     "hash": "eed78cd8d04700f78b25a4df2e30dd7340fa4feacac6a4a8fa3266c44e0c2b10"
+    },
+    {
+     "use": "queueIcon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "construction/queue-ui-balance-96.webp",
+     "bytes": 13940,
+     "hash": "0b45d8586b89e79418e0783aec8f6207e5fb96356fd3e53c2ca310234d587a09"
     }
    ]
   }

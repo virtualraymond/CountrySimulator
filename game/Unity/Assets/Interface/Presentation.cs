@@ -369,6 +369,12 @@ namespace Ledger.Player
                         batch.Add("bn-directory-sort-selected",true);
                         batch.Add("bn-filter-normal",true);
                         batch.Add("bn-filter-selected",true);
+                        // Match the size requested by the queue's Art and Painting calls.
+                        foreach(var entry in paintings.Properties())
+                            if(entry.Name.StartsWith("queue-ui-",StringComparison.Ordinal))
+                                batch.Add(entry.Name,entry.Name is not ("queue-ui-bricks" or "queue-ui-expand" or
+                                    "queue-ui-collapse" or "queue-ui-all" or "queue-ui-administration" or
+                                    "queue-ui-agriculture" or "queue-ui-industry"));
                         break;
                     case "market-panel":
                         batch.Add("bn-harvest",true);
@@ -600,7 +606,9 @@ namespace Ledger.Player
 
         internal static Image Art(VisualElement parent,string key,int width,int height,bool gilded=false,bool directoryTile=false)
         {
-            var img=new Image{image=Painting(key,width>42,gilded,directoryTile?176:0),scaleMode=ScaleMode.ScaleToFit,pickingMode=PickingMode.Ignore};
+            var texture=key!=null && key.StartsWith("ig-",StringComparison.Ordinal)?InterestGroupTexture(key):null;
+            if(texture==null)texture=Painting(key,width>42,gilded,directoryTile?176:0);
+            var img=new Image{image=texture,scaleMode=ScaleMode.ScaleToFit,pickingMode=PickingMode.Ignore};
             img.style.width=width;
             img.style.height=height;
             img.style.flexShrink=0;
