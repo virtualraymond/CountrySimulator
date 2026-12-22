@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
 using UnityEngine.UIElements;
+using CensusPurchases=Ledger.Simulation.PopulationViews.CensusPurchases;
 
 namespace Ledger.Player
 {
@@ -236,6 +237,7 @@ namespace Ledger.Player
         {
             public string Profession,ProfessionName,State,StateName;
             public double Heads,Share;
+            public CensusPurchases Buys;
             public double? Radicals,Loyalists,Living,Strength;
             public double? Value(string field)=>field switch{
                 "radicals"=>Radicals,"loyalists"=>Loyalists,"living"=>Living,"strength"=>Strength,
@@ -249,7 +251,7 @@ namespace Ledger.Player
         sealed class CensusMemory
         {
             public readonly System.Collections.Generic.HashSet<string> professions=new(),states=new(),folded=new();
-            public bool allStates=true,allProfessions=true,descending=true;
+            public bool allStates=true,allProfessions=true,descending=true,needs;
             public string search="",sort="population";
         }
 
@@ -272,7 +274,7 @@ namespace Ledger.Player
                 {
                     if(!((double?)job["heads"] is double heads&&heads>0))continue;
                     entries.Add(new CensusEntry{State=sid,StateName=name,Profession=(string)job["id"],
-                        ProfessionName=(string)job["name"],Heads=heads,Share=heads/people,
+                        ProfessionName=(string)job["name"],Heads=heads,Share=heads/people,Buys=job.Annotation<CensusPurchases>(),
                         Radicals=(double?)job["radicals"],Loyalists=(double?)job["loyalists"],
                         Living=(double?)job["living"],Strength=(double?)job["strength"]});
                 }
@@ -388,9 +390,14 @@ namespace Ledger.Player
             var headers=ReportLine(table,38);
             var summary=ReportLine(table,27);
             var total=ReportCopy(summary,"",14,true);
-            total.style.width=Length.Percent(columns[0].width+columns[1].width+columns[2].width+columns[3].width);
+            total.style.width=Length.Percent(44);
             total.name="census-total";total.style.height=27;total.style.color=BarIvory;
             total.style.unityTextAlign=TextAnchor.MiddleLeft;total.style.paddingLeft=8;
+            var toggle=ReportLink(summary,"",null);
+            toggle.name="census-needs-toggle";toggle.style.width=Length.Percent(13);
+            toggle.style.marginLeft=toggle.style.marginRight=toggle.style.marginTop=toggle.style.marginBottom=0;
+            toggle.style.paddingTop=toggle.style.paddingBottom=0;toggle.style.height=26;
+            toggle.style.whiteSpace=WhiteSpace.NoWrap;
             Label SummaryCell(int index,string tip)
             {
                 var cell=ReportCopy(summary,"",13,true);
@@ -403,6 +410,12 @@ namespace Ledger.Player
             var loyalistTotal=SummaryCell(5,"Loyalists in the filtered population");
             var livingMean=SummaryCell(6,"Average standard of living weighted by the filtered population");
             var strengthTotal=SummaryCell(7,"Political strength of the filtered population at the last political update");
+            const string purchaseTip="Actual weekly spending on goods, excluding services. This does not measure how fully needs were met.";
+            var purchaseTotal=ReportCopy(summary,"",13,true);
+            purchaseTotal.name="census-total-purchases";purchaseTotal.style.width=Length.Percent(43);
+            purchaseTotal.pickingMode=PickingMode.Position;purchaseTotal.tooltip=purchaseTip;
+            string MoneyPaid(double? value)=>value is double cost?
+                cost>0&&cost<.01?"<£0.01":"£"+cost.ToString("N2",System.Globalization.CultureInfo.InvariantCulture):"—";
             string MetricText(string field,double? metric)=>metric is double value?field switch{
                 "living"=>value.ToString("0.#"),
                 "strength"=>PoliticalAmount(value),
@@ -422,6 +435,54 @@ namespace Ledger.Player
                 viewport.contentContainer.style.backgroundColor=Color.clear;
             }
             table.Add(list);
+            const int leadingGoods=5;
+            void MakePurchases(VisualElement row)
+            {
+                var purchases=ReportLine(row,32);purchases.style.width=Length.Percent(43);
+                var amount=ReportCopy(purchases,"",12,true);
+                amount.style.width=84;amount.style.whiteSpace=WhiteSpace.NoWrap;amount.pickingMode=PickingMode.Position;
+                var bars=ReportLine(purchases,28);
+                bars.style.flexGrow=1;bars.style.flexBasis=bars.style.minWidth=0;
+                for(int i=0;i<leadingGoods;i++)
+                {
+                    var tile=new VisualElement();bars.Add(tile);
+                    tile.style.backgroundImage=Binding("purchase");
+                    Edge(tile,FineRule,1,3);
+                    tile.style.borderTopColor=BarGold;tile.style.borderBottomColor=Color.black;
+                    tile.style.flexBasis=0;tile.style.minWidth=24;tile.style.height=26;
+                    tile.style.marginRight=2;tile.style.alignItems=Align.Center;
+                    var icon=new Image{scaleMode=ScaleMode.ScaleToFit,pickingMode=PickingMode.Ignore};
+                    icon.style.width=icon.style.height=24;tile.Add(icon);
+                }
+                var more=ReportCopy(bars,"",12);
+                more.style.width=32;more.pickingMode=PickingMode.Position;
+            }
+            void BindPurchases(VisualElement purchases,CensusPurchases buys,string suffix)
+            {
+                purchases.name="census-purchases-"+suffix;
+                var amount=(Label)purchases[0];var bars=purchases[1];
+                amount.name="census-spend-"+suffix;amount.text=MoneyPaid(buys?.Total);
+                int count=buys?.Count??0;
+                var lines=count==0?Array.Empty<string>():new string[count];
+                for(int i=0;i<count;i++)lines[i]=buys[i].Name+" · "+MoneyPaid(buys[i].Value);
+                for(int i=0;i<leadingGoods;i++)
+                {
+                    var tile=bars[i];
+                    bool present=i<count;
+                    tile.style.display=present?DisplayStyle.Flex:DisplayStyle.None;
+                    tile.name=present?"census-buy-"+suffix+"-"+buys[i].Good:"";
+                    tile.tooltip=present?lines[i]:"";
+                    tile.style.flexGrow=present?(float)(100*buys[i].Value/buys.Total):0;
+                    string id=present?buys[i].Good:null;
+                    ((Image)tile[0]).image=present?Painting("g-"+(id=="sulphur"?"sulfur":id)):null;
+                }
+                var more=(Label)bars[leadingGoods];
+                more.style.display=count>leadingGoods?DisplayStyle.Flex:DisplayStyle.None;
+                more.text=count>leadingGoods?"+"+(count-leadingGoods):"";
+                more.tooltip=count>leadingGoods?string.Join("\n",lines,leadingGoods,count-leadingGoods):"";
+                amount.tooltip=buys==null?"Weekly goods purchases unavailable.":purchaseTip+"\nWeek "+buys.Week+
+                    (count==0?" · No goods purchased":"\n"+string.Join("\n",lines));
+            }
             list.makeItem=()=>{
                 var row=new VisualElement();
                 row.style.flexDirection=FlexDirection.Row;row.style.alignItems=Align.Center;
@@ -468,6 +529,17 @@ namespace Ledger.Player
                     cell.text=MetricText(field,entry.Value(field));
                 }
                 row[7].tooltip=entry.Strength.HasValue?strengthTip:"Available after the next political update.";
+                if(memory.needs&&row.childCount==columns.Length)
+                {
+                    for(int i=4;i<columns.Length;i++)row[i].style.display=DisplayStyle.None;
+                    MakePurchases(row);
+                }
+                if(memory.needs)BindPurchases(row[columns.Length],entry.Buys,suffix);
+                else if(row.childCount>columns.Length)
+                {
+                    row.RemoveAt(columns.Length);
+                    for(int i=4;i<columns.Length;i++)row[i].style.display=DisplayStyle.Flex;
+                }
             };
             var headingCells=new System.Collections.Generic.List<(VisualElement cell,string field,string title)>();
             void SortRows()
@@ -509,6 +581,22 @@ namespace Ledger.Player
                     SortRows();
                 });
             }
+            var purchaseHeading=ReportCopy(headers,"Weekly goods purchases · Services excluded",13,true);
+            purchaseHeading.name="census-purchases-heading";purchaseHeading.tooltip=purchaseTip;
+            purchaseHeading.pickingMode=PickingMode.Position;purchaseHeading.style.color=BarGold;
+            purchaseHeading.style.width=Length.Percent(43);purchaseHeading.style.height=36;
+            purchaseHeading.style.backgroundImage=Painting("bn-directory-sort-normal");
+            void ShowColumns()
+            {
+                toggle.text=memory.needs?"‹ Overview":"Needs ›";
+                toggle.tooltip=memory.needs?"Return to population statistics":purchaseTip;
+                var overview=memory.needs?DisplayStyle.None:DisplayStyle.Flex;
+                for(int i=4;i<columns.Length;i++)headingCells[i].cell.style.display=overview;
+                radicalTotal.style.display=loyalistTotal.style.display=livingMean.style.display=strengthTotal.style.display=overview;
+                purchaseHeading.style.display=purchaseTotal.style.display=memory.needs?DisplayStyle.Flex:DisplayStyle.None;
+                reset.SetEnabled(memory.needs||memory.search.Length>0||memory.professions.Count!=professions.Count||memory.states.Count!=states.Count);
+            }
+            toggle.clicked+=()=>{memory.needs=!memory.needs;ShowColumns();list.RefreshItems();};
             var buttons=new System.Collections.Generic.List<(Button tile,Label count,string key,bool job,double unfiltered)>();
             var choices=new System.Collections.Generic.List<(Button all,Button none,bool job)>();
             var byState=new System.Collections.Generic.Dictionary<string,double>();
@@ -528,7 +616,7 @@ namespace Ledger.Player
                 string query=memory.search.Trim();
                 double sum=0;
                 // A missing observation invalidates only its own total.
-                double? radicals=0,loyalists=0,living=0,strength=0;
+                double? radicals=0,loyalists=0,living=0,strength=0,paid=0;
                 foreach(var entry in entries)
                 {
                     if(query.Length!=0&&entry.StateName.IndexOf(query,StringComparison.OrdinalIgnoreCase)<0&&
@@ -548,6 +636,7 @@ namespace Ledger.Player
                     visible.Add(entry);sum+=entry.Heads;
                     radicals+=entry.Radicals;loyalists+=entry.Loyalists;
                     living+=entry.Heads*entry.Living;strength+=entry.Strength;
+                    paid+=entry.Buys?.Total;
                 }
                 foreach(var (tile,count,key,job,unfiltered) in buttons)
                 {
@@ -567,7 +656,8 @@ namespace Ledger.Player
                     Edge(none,n==0?Brass:FineRule,1,2);
                 }
                 clear.SetEnabled(memory.search.Length>0);
-                reset.SetEnabled(memory.search.Length>0||memory.professions.Count!=professions.Count||memory.states.Count!=states.Count);
+                ShowColumns();
+                purchaseTotal.text=MoneyPaid(sum>0?paid:null);
                 empty.style.display=visible.Count==0?DisplayStyle.Flex:DisplayStyle.None;
                 table.style.display=visible.Count==0?DisplayStyle.None:DisplayStyle.Flex;
                 total.text=ReportHeads(sum)+" people · "+visible.Count+(visible.Count==1?" entry":" entries");
@@ -639,6 +729,7 @@ namespace Ledger.Player
             }
             Grid(true);Grid(false);
             reset.clicked+=()=>{
+                memory.needs=false;
                 memory.search="";
                 search.SetValueWithoutNotify("");
                 memory.allProfessions=memory.allStates=true;
