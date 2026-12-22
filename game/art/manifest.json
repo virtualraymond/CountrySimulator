@@ -19,6 +19,14 @@
    96,
    192
   ],
+  "nativeHud": [
+   48,
+   96
+  ],
+  "hudFrame": [
+   64,
+   128
+  ],
   "queueEdge": [
    49,
    98
@@ -103,9 +111,9 @@
   ]
  },
  "totals": {
-  "images": 960,
-  "files": 2608,
-  "bytes": 41529852,
+  "images": 1002,
+  "files": 2692,
+  "bytes": 42031916,
   "firstScreenBytes": 6290818
  },
  "images": [
@@ -9096,7 +9104,7 @@
     383
    ],
    "sourceHash": "e7a1c60e085605a720ee10388877785b5bc944c3d39db0e825c7a5e4eb7de0c8",
-   "settings": "6b52413eefc6886f",
+   "settings": "6b52413eefc6886f-trim16-rgb-alpha100",
    "files": [
     {
      "use": "queueSymbol",
@@ -9104,8 +9112,8 @@
      "width": 48,
      "height": 26,
      "file": "construction/cq-bevel-inset-48.webp",
-     "bytes": 894,
-     "hash": "0c3bbaca7080efcecc7dc80ba08cc6393c75c3aa99d45c0718e04826d127f699"
+     "bytes": 674,
+     "hash": "a0bcee152fe9a0a200896128296edb4516f67f9b7eed7fb7545cfe846546b396"
     },
     {
      "use": "queueSymbol",
@@ -9113,8 +9121,8 @@
      "width": 96,
      "height": 51,
      "file": "construction/cq-bevel-inset-96.webp",
-     "bytes": 2428,
-     "hash": "804b3d41fb7890ce072edb184f1ec1c10d4dcd51dfbdb6f538e82e4897675351"
+     "bytes": 1402,
+     "hash": "441f02b0803e6986a6cf6344b83692862526bcb4c595c7fcaadd1a042abaa0cd"
     }
    ]
   },
@@ -9128,7 +9136,7 @@
     418
    ],
    "sourceHash": "f4bf68db72ff72621086a865c735cd5ee67696ef0a4a6d6a062f200f8ca8bee6",
-   "settings": "6b52413eefc6886f",
+   "settings": "6b52413eefc6886f-trim16-rgb-alpha100",
    "files": [
     {
      "use": "queueSymbol",
@@ -9136,8 +9144,8 @@
      "width": 48,
      "height": 43,
      "file": "construction/cq-check-48.webp",
-     "bytes": 2796,
-     "hash": "4fa19cd88189ac657a1f53d5df0b2fa07a409966b7b2f09ddb940c0ea98df292"
+     "bytes": 1248,
+     "hash": "85b71a28d5dc48a0cdff3cb7c68532020308f103e9b1d9e091a194fd084b66ca"
     },
     {
      "use": "queueSymbol",
@@ -9145,8 +9153,8 @@
      "width": 96,
      "height": 86,
      "file": "construction/cq-check-96.webp",
-     "bytes": 6890,
-     "hash": "9d66df379ea4d19addee8605f55eb1942ce16cef9bab296436ca9aa77e3625dd"
+     "bytes": 2902,
+     "hash": "65209c896c073c63746af832df22df049a42de516602864c526aaf6800e94ef8"
     }
    ]
   },
@@ -9160,7 +9168,7 @@
     450
    ],
    "sourceHash": "3890b8fafa4d803e094f24978c3deb1ae7033d4ddaf59cfaf4b42e8d5a9e8d9c",
-   "settings": "2eae1f11ae4087ac",
+   "settings": "2eae1f11ae4087ac-trim16-rgb-alpha100",
    "files": [
     {
      "use": "queueFitting",
@@ -9168,8 +9176,8 @@
      "width": 96,
      "height": 35,
      "file": "construction/cq-crest-96.webp",
-     "bytes": 5880,
-     "hash": "1866360b53f5a4ff9c92eb50efd9356b211344ceaf8ea71621da443a3d8242be"
+     "bytes": 2840,
+     "hash": "b990b144f5ce5a45cb130dd1055e97126fdaec76161dccac642fd4a488db44f4"
     },
     {
      "use": "queueFitting",
@@ -9177,8 +9185,8 @@
      "width": 192,
      "height": 69,
      "file": "construction/cq-crest-192.webp",
-     "bytes": 18214,
-     "hash": "f80f4ebda3ab48e6ab20b1ec25e1a52362cdb17c9b5785ec9a786de70317aa07"
+     "bytes": 7546,
+     "hash": "0ceed1077212f04c45c6d9d4f31b94631b3a12905754f98e5f74c6487745980c"
     }
    ]
   },
@@ -9192,7 +9200,7 @@
     418
    ],
    "sourceHash": "5b38f260aea99ebe572539ec9b20b9e68ee687dd6c6223346ddbcf6586f97bb2",
-   "settings": "6b52413eefc6886f",
+   "settings": "6b52413eefc6886f-trim16-rgb-alpha100",
    "files": [
     {
      "use": "queueSymbol",
@@ -9200,8 +9208,8 @@
      "width": 48,
      "height": 47,
      "file": "construction/cq-cross-48.webp",
-     "bytes": 3720,
-     "hash": "93212548430f753dcb93fc21bde15c42d3b592fbb1d9d46cc88803a3654c9bf5"
+     "bytes": 1618,
+     "hash": "3da3c13369519ad8df48a3a0a15d9a4389501fe8ff5a37fed8355acc2617803a"
     },
     {
      "use": "queueSymbol",
@@ -9209,8 +9217,8 @@
      "width": 96,
      "height": 94,
      "file": "construction/cq-cross-96.webp",
-     "bytes": 10100,
-     "hash": "c960e1471181db663eddf4b74077cc5cea01566f7f59dacbbce028cb3d7f32d5"
+     "bytes": 3774,
+     "hash": "29a64f1000f60d78b635b805d0e16116a8dc383bba88bd6af86d712b69873f93"
     }
    ]
   },
@@ -9224,7 +9232,7 @@
     396
    ],
    "sourceHash": "01b7a00b4c43c86fb09ca7c3cd5180ae736bd247f7b24c9fd3d7742a12ad35d1",
-   "settings": "2eae1f11ae4087ac",
+   "settings": "2eae1f11ae4087ac-trim16-rgb-alpha100",
    "files": [
     {
      "use": "queueFitting",
@@ -9232,8 +9240,8 @@
      "width": 96,
      "height": 19,
      "file": "construction/cq-divider-96.webp",
-     "bytes": 3306,
-     "hash": "d2b046a4730503549c0b4f2420d97116ac2eb223eaa8bc832a88080f2db8b621"
+     "bytes": 2098,
+     "hash": "0c7631e5f1ab18c1b2404b466c676fed336c0c7cd7b42060dfd1c05bb4df23a0"
     },
     {
      "use": "queueFitting",
@@ -9241,8 +9249,8 @@
      "width": 192,
      "height": 38,
      "file": "construction/cq-divider-192.webp",
-     "bytes": 10480,
-     "hash": "da8993b173ddb5633d833be590f6bec293d872f0547acfb9a5d78ad8c0fc5845"
+     "bytes": 5374,
+     "hash": "cb89582f42fb61e9d0f135dfc1706d197bc124a4aa0fa05e394317c40370aa85"
     }
    ]
   },
@@ -9256,7 +9264,7 @@
     418
    ],
    "sourceHash": "bcab2223fe77cd8b3c9c9f0bb02398ebd1121dd32c8ded09546eff8928737ff9",
-   "settings": "6b52413eefc6886f",
+   "settings": "6b52413eefc6886f-trim16-rgb-alpha100",
    "files": [
     {
      "use": "queueSymbol",
@@ -9264,8 +9272,8 @@
      "width": 48,
      "height": 49,
      "file": "construction/cq-edit-48.webp",
-     "bytes": 4324,
-     "hash": "bbd284b3a54f01571fb56bc79c3fcb50197ab05a9e968abdd11b78e41f8141c6"
+     "bytes": 1898,
+     "hash": "cab1aa7dd0d37e9b3a0145be86b29c1740755defa3fe8bccff1eaa5efb2d94fa"
     },
     {
      "use": "queueSymbol",
@@ -9273,8 +9281,8 @@
      "width": 96,
      "height": 98,
      "file": "construction/cq-edit-96.webp",
-     "bytes": 11792,
-     "hash": "e00524b257e4e09db285a2b25463b689bca3b45e18b48633dca2f9afcab15bde"
+     "bytes": 5158,
+     "hash": "bf805bf53ca10ca2101f10affc44570a0647bc25e7daf511095fd5d6cacf1d0b"
     }
    ]
   },
@@ -9288,7 +9296,7 @@
     383
    ],
    "sourceHash": "0f6209faa1ba08300d0b5ed172113bd44dc967dbdda3a6518201e5b0d055c080",
-   "settings": "6b52413eefc6886f",
+   "settings": "6b52413eefc6886f-trim16-rgb-alpha100",
    "files": [
     {
      "use": "queueSymbol",
@@ -9296,8 +9304,8 @@
      "width": 48,
      "height": 26,
      "file": "construction/cq-face-disabled-48.webp",
-     "bytes": 1438,
-     "hash": "23da8817d910f447973b965b13aa6be62f7c13a07c756a4ee8eef675e9b8b51c"
+     "bytes": 398,
+     "hash": "558f108cc3b31a0354c87282fcdfd19b0ad2bab3080baef720c80f0e44d8584d"
     },
     {
      "use": "queueSymbol",
@@ -9305,8 +9313,8 @@
      "width": 96,
      "height": 51,
      "file": "construction/cq-face-disabled-96.webp",
-     "bytes": 5258,
-     "hash": "4881d836577776338a96c52a882585dc557349997de727543a313012de26db93"
+     "bytes": 1054,
+     "hash": "9ae41faecd1a8a98462688940db1e03eb2a72b18595810ae3275b7b25836407b"
     }
    ]
   },
@@ -9320,7 +9328,7 @@
     323
    ],
    "sourceHash": "dd94f51d2a40fc4d5a7475e94364024dab965bccbf3e773cc2eecc676550c0ed",
-   "settings": "6b52413eefc6886f",
+   "settings": "6b52413eefc6886f-trim16-rgb-alpha100",
    "files": [
     {
      "use": "queueSymbol",
@@ -9328,8 +9336,8 @@
      "width": 48,
      "height": 25,
      "file": "construction/cq-face-hover-48.webp",
-     "bytes": 1574,
-     "hash": "00732b2312a62555a3c5bc0bdab06e88d536d6b422a881fb36d5704fe57fd1fb"
+     "bytes": 488,
+     "hash": "0e5352bee2bb62148eb3345d04d28addf5627160613604e08b2b574dc814814b"
     },
     {
      "use": "queueSymbol",
@@ -9337,8 +9345,8 @@
      "width": 96,
      "height": 50,
      "file": "construction/cq-face-hover-96.webp",
-     "bytes": 5694,
-     "hash": "5a0aa72185b516e012bccd1a7b1394a6aaf6a79b0e20dbe6cd9991282c2f50c9"
+     "bytes": 1238,
+     "hash": "dcc5897f83d7d38cb093186f250db7e8cb6542a753abce82f12e8731017b7a68"
     }
    ]
   },
@@ -9352,7 +9360,7 @@
     323
    ],
    "sourceHash": "3fa5dfabf4ed29d98e2ed8452e751337515fc7faabc71d1b67f18d0dd81be726",
-   "settings": "6b52413eefc6886f",
+   "settings": "6b52413eefc6886f-trim16-rgb-alpha100",
    "files": [
     {
      "use": "queueSymbol",
@@ -9360,8 +9368,8 @@
      "width": 48,
      "height": 25,
      "file": "construction/cq-face-normal-48.webp",
-     "bytes": 1470,
-     "hash": "24a26ba974da8c4a32c5996418c1664ad69a109273ff39adc449f0a29c7958ec"
+     "bytes": 454,
+     "hash": "1cf71e8f637e28ba3a7a91438238d6720b2f3750902f87241fcc4a56b3b99009"
     },
     {
      "use": "queueSymbol",
@@ -9369,8 +9377,8 @@
      "width": 96,
      "height": 50,
      "file": "construction/cq-face-normal-96.webp",
-     "bytes": 5390,
-     "hash": "5bd57761d2cfdc1c3cc88e116842f4d75b65701ca53072cb01fbd9fd1132becf"
+     "bytes": 1126,
+     "hash": "b906d02bce03754a1fa0f7ae9bf3961e62eea20ccaa2180c4e273db5a62be1da"
     }
    ]
   },
@@ -9384,7 +9392,7 @@
     323
    ],
    "sourceHash": "ed08afab5a0a38775de8f450017c136547e6f88839829fb2a33faa899928e8cb",
-   "settings": "6b52413eefc6886f",
+   "settings": "6b52413eefc6886f-trim16-rgb-alpha100",
    "files": [
     {
      "use": "queueSymbol",
@@ -9392,8 +9400,8 @@
      "width": 48,
      "height": 25,
      "file": "construction/cq-face-pressed-48.webp",
-     "bytes": 1470,
-     "hash": "c037f0d063d907f95d9e2b33434c6c06e7f615b1b031d353aa6927fbb1005dde"
+     "bytes": 468,
+     "hash": "54b7c136bf47f9f650fb1f60d9a95d7c722dc4d5d7554527d9670ef5ba0fdc11"
     },
     {
      "use": "queueSymbol",
@@ -9401,8 +9409,8 @@
      "width": 96,
      "height": 50,
      "file": "construction/cq-face-pressed-96.webp",
-     "bytes": 5210,
-     "hash": "9d94c5b7283e731c0c7fb944092572d6b96cfd9b8c02ee43331242eb6f8915f4"
+     "bytes": 1120,
+     "hash": "0ff7808bcc2003fd0197cedc5cad03e8d6c43029e0fe6f213156dcf253f433cb"
     }
    ]
   },
@@ -9416,7 +9424,7 @@
     1254
    ],
    "sourceHash": "12944c69ef245e1a125bef451b3f66350aa1c1782b9a930cb40b5ad168f919eb",
-   "settings": "2eae1f11ae4087ac",
+   "settings": "2eae1f11ae4087ac-trim16-rgb-alpha100",
    "files": [
     {
      "use": "queueFitting",
@@ -9424,8 +9432,8 @@
      "width": 96,
      "height": 100,
      "file": "construction/cq-header-back-glyph-01-96.webp",
-     "bytes": 7130,
-     "hash": "6e139b424f219bbaadeb4a0f1cc43c29fc670b1a8c35a3927e8433e72718ccfe"
+     "bytes": 3652,
+     "hash": "48fa9b78fa4f32ad0c83d744ae3bd7ec791a5a1fdeab1c4badb9a501a6055229"
     },
     {
      "use": "queueFitting",
@@ -9433,8 +9441,8 @@
      "width": 192,
      "height": 200,
      "file": "construction/cq-header-back-glyph-01-192.webp",
-     "bytes": 18382,
-     "hash": "9abe167e939970f17f53922abdc97b9b3e07a3d28a1c83b92fca15e1ce798c90"
+     "bytes": 7582,
+     "hash": "7d7067f98fe9a604d1f0e8762d2f018a760f20f0ff1dbf812d269db096b81cb9"
     }
    ]
   },
@@ -9448,7 +9456,7 @@
     1254
    ],
    "sourceHash": "446bfa264b30635f65bf5ba03d9eea6c695ae0a1c89f6d04709d9db9a347faa7",
-   "settings": "2eae1f11ae4087ac",
+   "settings": "2eae1f11ae4087ac-trim16-rgb-alpha100",
    "files": [
     {
      "use": "queueFitting",
@@ -9456,8 +9464,8 @@
      "width": 96,
      "height": 99,
      "file": "construction/cq-header-button-base-01-96.webp",
-     "bytes": 11000,
-     "hash": "8a40f48b95eb3b050bf2cbf0ad79ae5d24c145b0643970756b9ff529f10d5c88"
+     "bytes": 3334,
+     "hash": "6d041bc74eae1b5fc867eeba6cbae64ea1f2798d9481cf2ef2a51bce7b5aa866"
     },
     {
      "use": "queueFitting",
@@ -9465,8 +9473,8 @@
      "width": 192,
      "height": 199,
      "file": "construction/cq-header-button-base-01-192.webp",
-     "bytes": 38238,
-     "hash": "cfc5720f92fb84e8a08e7ba8c5d5d60414f60ff54bc3c0384f6e5360e1d03459"
+     "bytes": 8370,
+     "hash": "527b23edb5a57d28bb5ff3dc395630b88588b4a0a174983693f5ae3d647a3005"
     }
    ]
   },
@@ -9480,7 +9488,7 @@
     1254
    ],
    "sourceHash": "d617321d0a03db3808317f7b9e03595b7b72085304f01b59f34ad3c02af4fa2a",
-   "settings": "2eae1f11ae4087ac",
+   "settings": "2eae1f11ae4087ac-trim16-rgb-alpha100",
    "files": [
     {
      "use": "queueFitting",
@@ -9488,8 +9496,8 @@
      "width": 96,
      "height": 94,
      "file": "construction/cq-header-close-glyph-01-96.webp",
-     "bytes": 8344,
-     "hash": "5a6ce9f6a9fcda1a0fb8dd34c86780638e80a686d40e93f4f49ee5d995462bc6"
+     "bytes": 3698,
+     "hash": "ce2282d9ff37704c74428e3a8bdf0b3528147cf35b80b332d7fd3de6006cdd6e"
     },
     {
      "use": "queueFitting",
@@ -9497,8 +9505,8 @@
      "width": 192,
      "height": 188,
      "file": "construction/cq-header-close-glyph-01-192.webp",
-     "bytes": 20408,
-     "hash": "2eb6b2bb5ad9a95fd0a3374575ebd98de13c696ec876467ad50f734fcdc6e589"
+     "bytes": 7696,
+     "hash": "d6cce9d7118c3bdf1fe6bb5e0e10dffd52ce295a1e4d60d83eaded4db5a2f5ec"
     }
    ]
   },
@@ -9512,7 +9520,7 @@
     418
    ],
    "sourceHash": "b9febc241da3a5f5cbd2ae5caed2e38797e3a109a4c8865e285dcb330393e9d1",
-   "settings": "6b52413eefc6886f",
+   "settings": "6b52413eefc6886f-trim16-rgb-alpha100",
    "files": [
     {
      "use": "queueSymbol",
@@ -9520,8 +9528,8 @@
      "width": 48,
      "height": 48,
      "file": "construction/cq-infrastructure-48.webp",
-     "bytes": 4742,
-     "hash": "817d542d4d4e73e0622aca563e185a0cc3403ac675af8f313fa1458a425d7032"
+     "bytes": 2218,
+     "hash": "09d2c541a5d5fcdf76d0c079c9e5355514c919bc0bca903c1d36c6b42ed0fc66"
     },
     {
      "use": "queueSymbol",
@@ -9529,8 +9537,8 @@
      "width": 96,
      "height": 96,
      "file": "construction/cq-infrastructure-96.webp",
-     "bytes": 14320,
-     "hash": "98e36ab1ff803cdb776a2194709c83c98c316ab70f8f1bbc372b40680d0e2560"
+     "bytes": 6016,
+     "hash": "957127220067c08d4e96f807d819fc53808ff1008170e04246f8a8b815d51cf6"
     }
    ]
   },
@@ -9544,7 +9552,7 @@
     408
    ],
    "sourceHash": "3f88b26230d0337f8026c4ee806c93506292d19f144d1652fce42f27ec1522e7",
-   "settings": "2eae1f11ae4087ac",
+   "settings": "2eae1f11ae4087ac-trim16-rgb-alpha100",
    "files": [
     {
      "use": "queueFitting",
@@ -9552,8 +9560,8 @@
      "width": 96,
      "height": 55,
      "file": "construction/cq-leaf-left-96.webp",
-     "bytes": 7096,
-     "hash": "179ee015ad601686cdd9376e1785a3e4084b0694542701382a5c000fcaa5d78b"
+     "bytes": 4042,
+     "hash": "79596c933c955d02f24cfbdcd85d1c2bf43f98310ef118e7f5698ca095d914df"
     },
     {
      "use": "queueFitting",
@@ -9561,8 +9569,8 @@
      "width": 192,
      "height": 110,
      "file": "construction/cq-leaf-left-192.webp",
-     "bytes": 22394,
-     "hash": "fb6355574eb4ac2f14d00ff6bf92298dbfabb10f8082ee359704dbde3ee3db6d"
+     "bytes": 10874,
+     "hash": "835acfc8e2f4737ab1f3d3de4c9bb75539aaa48654a5f1e39ee2f5402b906f9e"
     }
    ]
   },
@@ -9576,7 +9584,7 @@
     408
    ],
    "sourceHash": "84588de41452b754eb0ce83a88a32e7fc1116b111fc764a57fa8a6173841f5dc",
-   "settings": "2eae1f11ae4087ac",
+   "settings": "2eae1f11ae4087ac-trim16-rgb-alpha100",
    "files": [
     {
      "use": "queueFitting",
@@ -9584,8 +9592,8 @@
      "width": 96,
      "height": 54,
      "file": "construction/cq-leaf-right-96.webp",
-     "bytes": 6950,
-     "hash": "71714afaa4374ec76bb4a597d5e37905b9d2e975df4d0c4b26d3581e69f9527a"
+     "bytes": 3884,
+     "hash": "0dcc2099cbd66f40ae00747be2bde9a024a8ff065908107576fcf35b81441ea5"
     },
     {
      "use": "queueFitting",
@@ -9593,8 +9601,8 @@
      "width": 192,
      "height": 108,
      "file": "construction/cq-leaf-right-192.webp",
-     "bytes": 21528,
-     "hash": "89c6925fc69f99ec54676cf091720819fb66919af2e5863e5491ca5e9bf012b6"
+     "bytes": 10424,
+     "hash": "4f27c560a5a27ef76a90992c5acff96099a9fba950cd9956c7f937b5ec02052d"
     }
    ]
   },
@@ -9608,7 +9616,7 @@
     396
    ],
    "sourceHash": "10f6e27fe829c015cd18c70968c489522da83dd0da4577c83e3db89ea6668db3",
-   "settings": "2eae1f11ae4087ac",
+   "settings": "2eae1f11ae4087ac-trim16-rgb-alpha100",
    "files": [
     {
      "use": "queueFitting",
@@ -9616,8 +9624,8 @@
      "width": 96,
      "height": 78,
      "file": "construction/cq-lower-left-96.webp",
-     "bytes": 7910,
-     "hash": "1d1c8695081622f220ad95f8d36c51fb232fa4eed5fa01a86d2316e7626dc18d"
+     "bytes": 3272,
+     "hash": "479af41b53f94d1ca3007824ba2654163d710e291791ce93bb522dfe4b0b4f1b"
     },
     {
      "use": "queueFitting",
@@ -9625,8 +9633,8 @@
      "width": 192,
      "height": 156,
      "file": "construction/cq-lower-left-192.webp",
-     "bytes": 25510,
-     "hash": "ea989586da5f1f7da695f65112cd11c98fcf8cac1dc8e5b3a2a27d43733b6049"
+     "bytes": 8760,
+     "hash": "3af64218e1887170fbe8898f5c14a7b79bcfd25b956be629a40fe367e2c755a9"
     }
    ]
   },
@@ -9640,7 +9648,7 @@
     396
    ],
    "sourceHash": "52450438d432d720573d83d14688a819ca141be575789c5b8f81191588f93313",
-   "settings": "2eae1f11ae4087ac",
+   "settings": "2eae1f11ae4087ac-trim16-rgb-alpha100",
    "files": [
     {
      "use": "queueFitting",
@@ -9648,8 +9656,8 @@
      "width": 96,
      "height": 78,
      "file": "construction/cq-lower-right-96.webp",
-     "bytes": 7864,
-     "hash": "98ebbab3cea1e3469f4f47c90f8f11814d1c7bf8ee66b4a7d9eae3d17256101e"
+     "bytes": 3272,
+     "hash": "f9077c25a0e740bcbb2eff9c9d6d6ddced5b1ec403db013dbf3446219059045f"
     },
     {
      "use": "queueFitting",
@@ -9657,8 +9665,8 @@
      "width": 192,
      "height": 155,
      "file": "construction/cq-lower-right-192.webp",
-     "bytes": 25518,
-     "hash": "95013217dc9da8dd9e2238430fb63720b473acf907e09f4afc30ab83831d799f"
+     "bytes": 8730,
+     "hash": "a7caa41c167f9e0c3916f40a21f1d4d8f63c1e2159a2ec3c23220ac5e07f8802"
     }
    ]
   },
@@ -9672,7 +9680,7 @@
     418
    ],
    "sourceHash": "815de4bcfae53699890fa160ea731985b1d408c0ac2e118cdade780f2b7a37aa",
-   "settings": "6b52413eefc6886f",
+   "settings": "6b52413eefc6886f-trim16-rgb-alpha100",
    "files": [
     {
      "use": "queueSymbol",
@@ -9680,8 +9688,8 @@
      "width": 48,
      "height": 21,
      "file": "construction/cq-measure-48.webp",
-     "bytes": 2058,
-     "hash": "86877caec6a153fed8c0dd417b5d4140102fd24e0f0be45fa60b4896c7b79bd6"
+     "bytes": 1102,
+     "hash": "d6dfbddf1182acd4c4460b8865295e66d21135b8ac4f2aadb78dd5e8b1fbc7c8"
     },
     {
      "use": "queueSymbol",
@@ -9689,8 +9697,8 @@
      "width": 96,
      "height": 43,
      "file": "construction/cq-measure-96.webp",
-     "bytes": 5714,
-     "hash": "69bdf6f728be05b2b82344a53e83e0028b8a418767b9bdf9d207c4a97e8cd0c0"
+     "bytes": 2648,
+     "hash": "ad4e72b1126891b65c871eae5e3275154cbf5c3e40fe36d0aa5e5a87a7d56b1b"
     }
    ]
   },
@@ -9704,7 +9712,7 @@
     418
    ],
    "sourceHash": "b90a4c936318eaa7f714328c3fb41764541e1d6e4882b601866c1e5e3d3c3a91",
-   "settings": "6b52413eefc6886f",
+   "settings": "6b52413eefc6886f-trim16-rgb-alpha100",
    "files": [
     {
      "use": "queueSymbol",
@@ -9712,8 +9720,8 @@
      "width": 48,
      "height": 49,
      "file": "construction/cq-plus-48.webp",
-     "bytes": 2652,
-     "hash": "a3e234af6f1eac9b1ad6770f855698134b21fe4b3ba2be1af3513e32832b35cc"
+     "bytes": 1254,
+     "hash": "8db90665eff1d2255a692577eedec3f95a761f7dda42f731f09634ea7a03fb04"
     },
     {
      "use": "queueSymbol",
@@ -9721,8 +9729,8 @@
      "width": 96,
      "height": 97,
      "file": "construction/cq-plus-96.webp",
-     "bytes": 7930,
-     "hash": "0fdc92ced38b68c7beca7453eae73a02d5e46cd19cb3119c561f59144cf6c43d"
+     "bytes": 2610,
+     "hash": "a96536007e3df9ee3914dcf955b36306d9d830194c939fbaf9573c1e511261a1"
     }
    ]
   },
@@ -9736,7 +9744,7 @@
     418
    ],
    "sourceHash": "d896eea49ad2398396fa80634e18e3ee72f91600813b6faefa6b256ac50fe637",
-   "settings": "6b52413eefc6886f",
+   "settings": "6b52413eefc6886f-trim16-rgb-alpha100",
    "files": [
     {
      "use": "queueSymbol",
@@ -9744,8 +9752,8 @@
      "width": 48,
      "height": 64,
      "file": "construction/cq-productivity-48.webp",
-     "bytes": 4574,
-     "hash": "26c2c4c00b6ea39f181d89770803f3eeda9e77b55536bdaa8a34b13934aef3b1"
+     "bytes": 2040,
+     "hash": "145f802b36360fd0fa1e7341aaf19eb66bd3abe1657df6508fb05cf02bc54647"
     },
     {
      "use": "queueSymbol",
@@ -9753,8 +9761,8 @@
      "width": 96,
      "height": 128,
      "file": "construction/cq-productivity-96.webp",
-     "bytes": 14468,
-     "hash": "b103d06ad75e49096a1d5bd14edc9ac7cf0b4135905d3e0cc96adb58ecd623d0"
+     "bytes": 5260,
+     "hash": "b80ee7854b912280719bb7f642917356f8bb02f9ef0a1171afb16b3f3ccf50f4"
     }
    ]
   },
@@ -9768,7 +9776,7 @@
     1254
    ],
    "sourceHash": "9bc7ee86f644d130f8111d63e7006a9e32842c6e8d6e567ac425dc04f9d1b5aa",
-   "settings": "6b52413eefc6886f",
+   "settings": "6b52413eefc6886f-trim16-rgb-alpha100",
    "files": [
     {
      "use": "queueSymbol",
@@ -9776,8 +9784,8 @@
      "width": 48,
      "height": 48,
      "file": "construction/cq-queue-control-cancel-x-01-48.webp",
-     "bytes": 2634,
-     "hash": "2fdaa24c9a2c19e814f85185e3dc8d347ee8e33b870e32686ff10e17c053893d"
+     "bytes": 1882,
+     "hash": "5b29cf23256e32c2c2e4c823585c412ce76cbf4994130f9ce5cc660b95772dc5"
     },
     {
      "use": "queueSymbol",
@@ -9785,8 +9793,8 @@
      "width": 96,
      "height": 95,
      "file": "construction/cq-queue-control-cancel-x-01-96.webp",
-     "bytes": 8168,
-     "hash": "47a1636339be713110d1778a6cb0c39a5c70718166c7d3b8b5fa4459a6515503"
+     "bytes": 3760,
+     "hash": "29e53d9cad2d09b3206d6b197260ec2123c000f40c6e1cac1c7ebdcc15642b66"
     }
    ]
   },
@@ -9800,7 +9808,7 @@
     1254
    ],
    "sourceHash": "9ddf1afbb86422f5a82398ff6775d2d0cd08ad1f7521b31a696989c5ae86907b",
-   "settings": "6b52413eefc6886f",
+   "settings": "6b52413eefc6886f-trim16-rgb-alpha100",
    "files": [
     {
      "use": "queueSymbol",
@@ -9808,8 +9816,8 @@
      "width": 48,
      "height": 48,
      "file": "construction/cq-queue-control-navy-face-01-48.webp",
-     "bytes": 2614,
-     "hash": "fd13764c576f4df16a26887c93ccee8d4163eb721779c587b0428edce33ad150"
+     "bytes": 908,
+     "hash": "9c5023c8f95ac3016b79f8b1c1dc4eb01c6e3040d0b3ea7e489e614e90c56c99"
     },
     {
      "use": "queueSymbol",
@@ -9817,8 +9825,8 @@
      "width": 96,
      "height": 97,
      "file": "construction/cq-queue-control-navy-face-01-96.webp",
-     "bytes": 8298,
-     "hash": "bcd210c25fe1ad7ea50c56776bae5e30ca57dfd34cf80e4f23df71c70679aaec"
+     "bytes": 2054,
+     "hash": "d8c013db1d502cfef0fea3286904198c89313a90241d47a081c351eb38cb5543"
     }
    ]
   },
@@ -9832,7 +9840,7 @@
     1254
    ],
    "sourceHash": "f572f202c50025f7412b50db4c226f2035deb1c472e4d96c83ec96922d80d653",
-   "settings": "6b52413eefc6886f",
+   "settings": "6b52413eefc6886f-trim16-rgb-alpha100",
    "files": [
     {
      "use": "queueSymbol",
@@ -9840,8 +9848,8 @@
      "width": 48,
      "height": 47,
      "file": "construction/cq-queue-control-rim-01-48.webp",
-     "bytes": 1630,
-     "hash": "c88ebef1b2a8e5985698d30585b253aa431e25ed066ac18d321ca678a006f7bf"
+     "bytes": 1684,
+     "hash": "59b38cb80c8417b5b4fe5f08bfbe34f61993f4a4167b32bef22d6a0445480bc6"
     },
     {
      "use": "queueSymbol",
@@ -9849,8 +9857,8 @@
      "width": 96,
      "height": 95,
      "file": "construction/cq-queue-control-rim-01-96.webp",
-     "bytes": 4530,
-     "hash": "f6ef85c5cbb49767dff4f6199e330c8fb3cae639823c9849e14ce58b71cb6c55"
+     "bytes": 3712,
+     "hash": "cde260fc9df9fd0e9617f292e413ac44c385abd2b64587afaa85a4b69e6e2e2a"
     }
    ]
   },
@@ -9864,7 +9872,7 @@
     408
    ],
    "sourceHash": "7d8d0b38889ac6382758c576abf72a90c6f58fda7ce3bae5c301f3200448fd46",
-   "settings": "2eae1f11ae4087ac",
+   "settings": "2eae1f11ae4087ac-trim16-rgb-alpha100",
    "files": [
     {
      "use": "queueFitting",
@@ -9872,8 +9880,8 @@
      "width": 96,
      "height": 26,
      "file": "construction/cq-rail-96.webp",
-     "bytes": 4844,
-     "hash": "f82f9736d8ffce4e299b86a3894a863f04bfb6ae6759473887c76a4ef4175e5f"
+     "bytes": 1520,
+     "hash": "94ca6b9474961f2841912428785d3a65dfe69f6f12dbd31c9335ee542d90149e"
     },
     {
      "use": "queueFitting",
@@ -9881,8 +9889,8 @@
      "width": 192,
      "height": 51,
      "file": "construction/cq-rail-192.webp",
-     "bytes": 15436,
-     "hash": "2656fdfab5c471e54271cb0764e71156d27288e5c2193f2b0802187d3cc05453"
+     "bytes": 3636,
+     "hash": "688020827e62245de0e9c7c4fda67edb72416ccb8f8085b2df912b31968b02d6"
     }
    ]
   },
@@ -9896,7 +9904,7 @@
     380
    ],
    "sourceHash": "787fe8748c77a19e7d8d12344c0e20a17b33d9044bce86723aa34c07e3a7abc2",
-   "settings": "6b52413eefc6886f",
+   "settings": "6b52413eefc6886f-trim16-rgb-alpha100",
    "files": [
     {
      "use": "queueSymbol",
@@ -9904,8 +9912,8 @@
      "width": 48,
      "height": 26,
      "file": "construction/cq-rim-disabled-48.webp",
-     "bytes": 1044,
-     "hash": "b941191fb707c2d3f1c558a01309469dcf359763f360465407434cec60fca5c9"
+     "bytes": 596,
+     "hash": "dbc2f17181ab69f2374de6c7b33dfeed8c3dc5a2136db09a576f6b14d388f4d2"
     },
     {
      "use": "queueSymbol",
@@ -9913,8 +9921,8 @@
      "width": 96,
      "height": 52,
      "file": "construction/cq-rim-disabled-96.webp",
-     "bytes": 3032,
-     "hash": "e71809aea9138b631772c60c89eb586460cdd4b75e996235ec6b0bca28526461"
+     "bytes": 1272,
+     "hash": "00e4bf54d45811978f142acf05b18039d7d5e696663f660266912791ce195c8c"
     }
    ]
   },
@@ -9928,7 +9936,7 @@
     380
    ],
    "sourceHash": "0924617648be58807e25c926006338f153965a95f3590923fd75d666caa71898",
-   "settings": "6b52413eefc6886f",
+   "settings": "6b52413eefc6886f-trim16-rgb-alpha100",
    "files": [
     {
      "use": "queueSymbol",
@@ -9936,8 +9944,8 @@
      "width": 48,
      "height": 27,
      "file": "construction/cq-rim-focus-48.webp",
-     "bytes": 1472,
-     "hash": "ced2fd3e03bff5d0d7a5b6d829042d11c9749f63f70717f7fb5bba72ffcaeb2d"
+     "bytes": 886,
+     "hash": "596d018fe2682bd1585f80108adbf3ec023db3f6c470df13759b136224ea8cae"
     },
     {
      "use": "queueSymbol",
@@ -9945,8 +9953,8 @@
      "width": 96,
      "height": 54,
      "file": "construction/cq-rim-focus-96.webp",
-     "bytes": 4162,
-     "hash": "c452f1538f58a2fa44aaa40865eee38f5d12b073549f34dbf7916f0bedb5c851"
+     "bytes": 2100,
+     "hash": "23698942b6394155e013727573a28fe2decbabca75313c63907ed33bf8f5a81a"
     }
    ]
   },
@@ -9960,7 +9968,7 @@
     380
    ],
    "sourceHash": "138e0e672cf1d839f3ffaf9281796355ab72ba3199f19ee3629610e79d7a53a1",
-   "settings": "6b52413eefc6886f",
+   "settings": "6b52413eefc6886f-trim16-rgb-alpha100",
    "files": [
     {
      "use": "queueSymbol",
@@ -9968,8 +9976,8 @@
      "width": 48,
      "height": 26,
      "file": "construction/cq-rim-normal-48.webp",
-     "bytes": 1316,
-     "hash": "a41d240edaaf113f309b9d1b1b2945a1b27c1f9c35ddbed20fdf2b80004d0d1d"
+     "bytes": 800,
+     "hash": "4430e749c42a6ea98cf08ecdc1f509a2d10eea41145618d62d2d597106c3ca38"
     },
     {
      "use": "queueSymbol",
@@ -9977,8 +9985,8 @@
      "width": 96,
      "height": 52,
      "file": "construction/cq-rim-normal-96.webp",
-     "bytes": 3766,
-     "hash": "be90070abcee223d0ff858e3a8471ca24abb906a3b4df53c4c9fcbcb0a805430"
+     "bytes": 1716,
+     "hash": "87151051fbc242b2924f15aea2cb005e0b7cb7531d1632afa620beb17bdf9783"
     }
    ]
   },
@@ -9992,7 +10000,7 @@
     383
    ],
    "sourceHash": "2a18daf62cb5e5fb7ce99caef4311112006157cfb7a04af6cc5b055b76050058",
-   "settings": "6b52413eefc6886f",
+   "settings": "6b52413eefc6886f-trim16-rgb-alpha100",
    "files": [
     {
      "use": "queueSymbol",
@@ -10000,8 +10008,8 @@
      "width": 48,
      "height": 26,
      "file": "construction/cq-rim-selected-48.webp",
-     "bytes": 1234,
-     "hash": "86dddee010f39523442062c5a0dc76ea5452638e3ddb91296e6cbd16dd939ac6"
+     "bytes": 682,
+     "hash": "e819154ba8f6173c904d872f39ec358e58bd0f585754039a431e4fbf8adbb8d9"
     },
     {
      "use": "queueSymbol",
@@ -10009,8 +10017,8 @@
      "width": 96,
      "height": 51,
      "file": "construction/cq-rim-selected-96.webp",
-     "bytes": 3646,
-     "hash": "e0d25d581f2693c9a619f3028dcd857387ac72433be74fb3c389b91c505b32b3"
+     "bytes": 1548,
+     "hash": "430d627958f328d1eea06b82a0cd9922fa13ff72c082f2e691b6b41214890298"
     }
    ]
   },
@@ -10024,7 +10032,7 @@
     418
    ],
    "sourceHash": "98b9d6aebaad1251e936b5842aaf6c730badc6f9f83c2a7dd07ae743213a7932",
-   "settings": "6b52413eefc6886f",
+   "settings": "6b52413eefc6886f-trim16-rgb-alpha100",
    "files": [
     {
      "use": "queueSymbol",
@@ -10032,8 +10040,8 @@
      "width": 48,
      "height": 37,
      "file": "construction/cq-sprout-48.webp",
-     "bytes": 2890,
-     "hash": "402026abeb55bc254b1d6a1c926ed6aabc22f03d940062cb90173a54746a66cc"
+     "bytes": 1460,
+     "hash": "e1848d4eab34cf75db200cdcf158c7ba2a778cbbd696810a51a709b62316bb3d"
     },
     {
      "use": "queueSymbol",
@@ -10041,8 +10049,8 @@
      "width": 96,
      "height": 73,
      "file": "construction/cq-sprout-96.webp",
-     "bytes": 7866,
-     "hash": "aa1f0e9357df5cc458ed1b9741b8beb35e996df1e10b4066a01076d460e13d3f"
+     "bytes": 3714,
+     "hash": "eedff53fcc401401aafbba2fc25ed56d6754a80715e766bc41157d98bec2938c"
     }
    ]
   },
@@ -10056,7 +10064,7 @@
     450
    ],
    "sourceHash": "301d7015170790003b2c99faf9d9edcf21a5578315610307ed152ba5dc398131",
-   "settings": "2eae1f11ae4087ac",
+   "settings": "2eae1f11ae4087ac-trim16-rgb-alpha100",
    "files": [
     {
      "use": "queueFitting",
@@ -10064,8 +10072,8 @@
      "width": 96,
      "height": 82,
      "file": "construction/cq-upper-left-96.webp",
-     "bytes": 9416,
-     "hash": "1eacbaeaaf74d9c80c7bbcf786fa65c8d78a31e778d8a45b1f6082b0c0aac7aa"
+     "bytes": 3336,
+     "hash": "a50af059cdb8dbeb60b9d13c83713cf96df9963fcb112dd3c5d7dc90a53016cf"
     },
     {
      "use": "queueFitting",
@@ -10073,8 +10081,8 @@
      "width": 192,
      "height": 165,
      "file": "construction/cq-upper-left-192.webp",
-     "bytes": 31096,
-     "hash": "0f144352bce19d04203b50bff960d6783f45028779806ea0b1c4ee2581fa6b55"
+     "bytes": 9074,
+     "hash": "6ab6150a99c846fe79d3bae46a2c9b3977e7a9883fdfbd99d9d4957f22ba36d5"
     }
    ]
   },
@@ -10088,7 +10096,7 @@
     450
    ],
    "sourceHash": "91b0f1be938a38490dc248f64893e622d4c24a51a8381adbff166aff261cf0dd",
-   "settings": "2eae1f11ae4087ac",
+   "settings": "2eae1f11ae4087ac-trim16-rgb-alpha100",
    "files": [
     {
      "use": "queueFitting",
@@ -10096,8 +10104,8 @@
      "width": 96,
      "height": 82,
      "file": "construction/cq-upper-right-96.webp",
-     "bytes": 9448,
-     "hash": "c61ba48d97e0d6730b0d3b40031542aa25865bfe3d86f285ceeb4d49cc33fbe8"
+     "bytes": 3326,
+     "hash": "b8b488cf9f2a2cb4e9102b6fde78e903ca75e6fd0905023f1c3d34e9b33f700d"
     },
     {
      "use": "queueFitting",
@@ -10105,8 +10113,8 @@
      "width": 192,
      "height": 165,
      "file": "construction/cq-upper-right-192.webp",
-     "bytes": 31426,
-     "hash": "f9dfd07f15f974d97620757b528ce724489671fabf998b0605bbf863b86d3164"
+     "bytes": 9244,
+     "hash": "4e2680ccf056b0a9adc6da8c9a395f080284f31303ceba49a3fddbebbb2e99c0"
     }
    ]
   },
@@ -10120,7 +10128,7 @@
     418
    ],
    "sourceHash": "d9aa4fa729c575f84f5fdaa7c68115c143a243419e72a262a3002fe47305c45e",
-   "settings": "6b52413eefc6886f",
+   "settings": "6b52413eefc6886f-trim16-rgb-alpha100",
    "files": [
     {
      "use": "queueSymbol",
@@ -10128,8 +10136,8 @@
      "width": 48,
      "height": 66,
      "file": "construction/cq-wheat-48.webp",
-     "bytes": 5214,
-     "hash": "671266c440f3393102fd3d5c613eb4c7d40681b32923e518a798134bae953dd5"
+     "bytes": 2782,
+     "hash": "5c08a12be8720836efad277a1a1a5e26dff0403c58fd55aa0aa902430a2c5004"
     },
     {
      "use": "queueSymbol",
@@ -10137,8 +10145,8 @@
      "width": 96,
      "height": 131,
      "file": "construction/cq-wheat-96.webp",
-     "bytes": 18162,
-     "hash": "c8a8c0a7bb18361a4a3c58384cf9d010c91cf152b7fa9c587087f8593748288e"
+     "bytes": 7302,
+     "hash": "a8e9400e0deb9491d3daecc94a136447a69facf7a9b8b2862ea52d93aed71a66"
     }
    ]
   },
@@ -15953,6 +15961,1350 @@
     }
    ],
    "marketGood": true
+  },
+  {
+   "id": "hud-alert",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/alert.png",
+   "sourceSize": [
+    436,
+    433
+   ],
+   "sourceHash": "2265bd5ebbd97cdfd6d3178441b20da7d800b6c7895edbc7657bdd7b8ffc4d06",
+   "settings": "8aed1b82a1b4100a-trim1-lossless",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 48,
+     "height": 55,
+     "file": "hud/hud-alert-48.webp",
+     "bytes": 5304,
+     "hash": "100cf9ca37bccc51a548775d1ad92e258e2e61048ee019457fd1f2e7d940ffb5"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 96,
+     "height": 110,
+     "file": "hud/hud-alert-96.webp",
+     "bytes": 16304,
+     "hash": "d5aa2d98266b5b7a2348aded80c3abab2780f91a4d537ecda56b86ee02d543eb"
+    }
+   ]
+  },
+  {
+   "id": "hud-authority",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/authority.png",
+   "sourceSize": [
+    369,
+    415
+   ],
+   "sourceHash": "07b77648b412515b9ca5c4059a7976330a4ae30170ff019de01f09f36e018f74",
+   "settings": "8aed1b82a1b4100a-trim1-lossless",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 48,
+     "height": 54,
+     "file": "hud/hud-authority-48.webp",
+     "bytes": 5164,
+     "hash": "e0f81696bb6c3802014d0c55cbbf082d97ad1dcdcd1ce70a6ad8104a7668bff8"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 96,
+     "height": 108,
+     "file": "hud/hud-authority-96.webp",
+     "bytes": 16330,
+     "hash": "75106147bff6b99b7132973e3a95f83e961a8366f40a5758a9303c9b8e56524e"
+    }
+   ]
+  },
+  {
+   "id": "hud-briefcase",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/briefcase.png",
+   "sourceSize": [
+    426,
+    403
+   ],
+   "sourceHash": "3dc01af28645e98d4858f55011e0c6ec16a0725381134ca547b7be44f2dcee08",
+   "settings": "8aed1b82a1b4100a-trim1-lossless",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 48,
+     "height": 44,
+     "file": "hud/hud-briefcase-48.webp",
+     "bytes": 4450,
+     "hash": "48335c52f1c7d7c195d2755a96db9e1cdd39ce43512d7c600d2d1e693c6ec595"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 96,
+     "height": 88,
+     "file": "hud/hud-briefcase-96.webp",
+     "bytes": 14576,
+     "hash": "127bb1459fc8a79d6d29e0b80246383c489c61ef15ea5406d440237ed19ef6de"
+    }
+   ]
+  },
+  {
+   "id": "hud-budget",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/budget.png",
+   "sourceSize": [
+    408,
+    397
+   ],
+   "sourceHash": "f7853a880ac45785e9fd08bc686636d7c0031460f8d13693f2a68b69ffebf686",
+   "settings": "8aed1b82a1b4100a-trim1-lossless",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 48,
+     "height": 35,
+     "file": "hud/hud-budget-48.webp",
+     "bytes": 3758,
+     "hash": "b8be4f79e3f0ea0fa62739a503f17d7230d44fc6442d4fc9e02de5ed0fd6a0c5"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 96,
+     "height": 70,
+     "file": "hud/hud-budget-96.webp",
+     "bytes": 11814,
+     "hash": "506eefe9fa7d4a3f97a2d4f3a8fa007f2d9bd4d0953e4db3870ada99940dfbfa"
+    }
+   ]
+  },
+  {
+   "id": "hud-bureaucracy",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/bureaucracy.png",
+   "sourceSize": [
+    439,
+    415
+   ],
+   "sourceHash": "ec61ecb375f57d2528e70fad0f743014cb6b52804f67fe204346afd66494c59e",
+   "settings": "8aed1b82a1b4100a-trim1-lossless",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 48,
+     "height": 50,
+     "file": "hud/hud-bureaucracy-48.webp",
+     "bytes": 5004,
+     "hash": "572ca85a6aefd98d85e37f69337125afa0da1041a50c34f4a92b5246d4fc2aa8"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 96,
+     "height": 100,
+     "file": "hud/hud-bureaucracy-96.webp",
+     "bytes": 15608,
+     "hash": "e9a530c7e3a66106968fc04f776617bc5104e7fbaeb701b75968d572af9b4060"
+    }
+   ]
+  },
+  {
+   "id": "hud-construction-crane",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/construction-crane.png",
+   "sourceSize": [
+    402,
+    439
+   ],
+   "sourceHash": "a794dc5d80b40000b1e147a1c8dfadadb127e2457dedfe3819ed6cf90f3a47a4",
+   "settings": "8aed1b82a1b4100a-trim1-lossless",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 48,
+     "height": 42,
+     "file": "hud/hud-construction-crane-48.webp",
+     "bytes": 4106,
+     "hash": "4cce3c608314db023a6cba6a11ed819384620ec550b6dd51085e738b027fd847"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 96,
+     "height": 83,
+     "file": "hud/hud-construction-crane-96.webp",
+     "bytes": 12196,
+     "hash": "9b7245b9f8a04a2d1b6440bee325b8f5ba48304af79c62eb8e3f8731083aa94b"
+    }
+   ]
+  },
+  {
+   "id": "hud-diplomacy-lens",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/diplomacy-lens.png",
+   "sourceSize": [
+    383,
+    436
+   ],
+   "sourceHash": "b2e50df6b9cd3f54935b6f73452141ff300a4b9477a90f4615b5dba51dfd3595",
+   "settings": "8aed1b82a1b4100a-trim1-lossless",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "hud/hud-diplomacy-lens-48.webp",
+     "bytes": 4674,
+     "hash": "825ff66c9b49177ceff8553ab4a1d76a6ab5d2e8b816b62bc3b5ad30bc185829"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 96,
+     "height": 95,
+     "file": "hud/hud-diplomacy-lens-96.webp",
+     "bytes": 14706,
+     "hash": "8384d3b2e6d74e5e2d73adab5aa345f3e222f503745a488f8bbd344253297188"
+    }
+   ]
+  },
+  {
+   "id": "hud-disabled",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/frames/disabled.png",
+   "sourceSize": [
+    423,
+    442
+   ],
+   "sourceHash": "29feb3586718f26c0e5b49c555635b04a94e55ad16775fe0b073e79e3975ec32",
+   "settings": "78a3e183da666f3a-trim1-lossless",
+   "files": [
+    {
+     "use": "hudFrame",
+     "scale": 1,
+     "width": 64,
+     "height": 65,
+     "file": "hud/hud-disabled-64.webp",
+     "bytes": 5644,
+     "hash": "4c1385334f7245a08f8cba6ba781f3086bd457a8652840c1827b67c365c5bef1"
+    },
+    {
+     "use": "hudFrame",
+     "scale": 2,
+     "width": 128,
+     "height": 130,
+     "file": "hud/hud-disabled-128.webp",
+     "bytes": 18894,
+     "hash": "ec691d7136e3eef95431ad174209be6c1b663a254b2337cd5bc380f3de2576e3"
+    }
+   ]
+  },
+  {
+   "id": "hud-gdp",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/gdp.png",
+   "sourceSize": [
+    446,
+    404
+   ],
+   "sourceHash": "108d5832feb1696e0ed59b053ee6cbc38f9e36905fec6131bf72bc26b9dca298",
+   "settings": "8aed1b82a1b4100a-trim1-lossless",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "hud/hud-gdp-48.webp",
+     "bytes": 4460,
+     "hash": "a755ea80706953ae884c4fc482542e43847a5f1676b089843105078db4ff841f"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 96,
+     "height": 97,
+     "file": "hud/hud-gdp-96.webp",
+     "bytes": 13880,
+     "hash": "9d4be85bad2e27abc78868fa027c7b10f0f2b2df0831072714359e391921b11e"
+    }
+   ]
+  },
+  {
+   "id": "hud-globe",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/globe.png",
+   "sourceSize": [
+    445,
+    403
+   ],
+   "sourceHash": "bc0022cae87d2e19359266eab3e5639cda5351e8a8bc04b36b4138fe61cc2622",
+   "settings": "8aed1b82a1b4100a-trim1-lossless",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 48,
+     "height": 64,
+     "file": "hud/hud-globe-48.webp",
+     "bytes": 6534,
+     "hash": "dd2fdc2a1be8dd952f3ac894498b2dd2dc4ee82675eb88a6c5ff0626230377e1"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 96,
+     "height": 128,
+     "file": "hud/hud-globe-96.webp",
+     "bytes": 21666,
+     "hash": "9a5fae5e2171f89a8f7d9ec5aa1c97ee4b570428b830392d08552e27f0144e04"
+    }
+   ]
+  },
+  {
+   "id": "hud-government",
+   "category": "hud",
+   "alpha": true,
+   "source": "_original/campaign-hud/navigation/left-navigation-government-02.png",
+   "sourceSize": [
+    1448,
+    1086
+   ],
+   "sourceHash": "63078ad7cdf1b96c4441bb0603a08963d09075850f9e280dab28c8c92ac9cab2",
+   "settings": "8aed1b82a1b4100a-trim1-lossless",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 48,
+     "height": 36,
+     "file": "hud/hud-government-48.webp",
+     "bytes": 3174,
+     "hash": "cd0d0e2790c6482c3848e5b30afd434f6836bf9eab354f0de50d289190e5729f"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 96,
+     "height": 71,
+     "file": "hud/hud-government-96.webp",
+     "bytes": 8574,
+     "hash": "a799b0343b4859799378290a565fb91cd60b0777d90d08c82e1ad2f7948c3e03"
+    }
+   ]
+  },
+  {
+   "id": "hud-hover",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/frames/hover.png",
+   "sourceSize": [
+    419,
+    442
+   ],
+   "sourceHash": "b66f13dcc273b335f3f9e147824a958f48d765fd24d900e3c529dd65522031fc",
+   "settings": "78a3e183da666f3a-trim1-lossless",
+   "files": [
+    {
+     "use": "hudFrame",
+     "scale": 1,
+     "width": 64,
+     "height": 65,
+     "file": "hud/hud-hover-64.webp",
+     "bytes": 6404,
+     "hash": "9fdaf730487a249fca282b319ba963255e708e82d63a02c75a6464233733e398"
+    },
+    {
+     "use": "hudFrame",
+     "scale": 2,
+     "width": 128,
+     "height": 130,
+     "file": "hud/hud-hover-128.webp",
+     "bytes": 21618,
+     "hash": "e3e574b49e99fc6b187ea5eb72cb4e0ddd50480ce9eca187cbd968f1042ac6bb"
+    }
+   ]
+  },
+  {
+   "id": "hud-idle",
+   "category": "hud",
+   "alpha": true,
+   "source": "_original/campaign-hud/navigation/left-navigation-idle-rim-01.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "7422f1fb85b6d98a8ea70055b2ad78700d9856cf521a70ebbe0f502b432f27d4",
+   "settings": "78a3e183da666f3a-trim1-lossless",
+   "files": [
+    {
+     "use": "hudFrame",
+     "scale": 1,
+     "width": 64,
+     "height": 65,
+     "file": "hud/hud-idle-64.webp",
+     "bytes": 5734,
+     "hash": "5b481d50a74c42199452180e6a293f7ebece136fcd8128445eae7fa79642b648"
+    },
+    {
+     "use": "hudFrame",
+     "scale": 2,
+     "width": 128,
+     "height": 130,
+     "file": "hud/hud-idle-128.webp",
+     "bytes": 18918,
+     "hash": "1e9edcab3e43ff032c0bd681549223c2b527db8d2a578c17e45dd3ce12bfe2d8"
+    }
+   ]
+  },
+  {
+   "id": "hud-industry",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/industry.png",
+   "sourceSize": [
+    404,
+    397
+   ],
+   "sourceHash": "35c4573beeb15195f6b39387d39bd680a03860de13c52ca593848e8da51fbabd",
+   "settings": "8aed1b82a1b4100a-trim1-lossless",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 48,
+     "height": 50,
+     "file": "hud/hud-industry-48.webp",
+     "bytes": 4738,
+     "hash": "e6ff4b0b09d307287ca5e7e63e45c527aceb08f00fdbe8a48b6cd6b5743dc5a3"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 96,
+     "height": 101,
+     "file": "hud/hud-industry-96.webp",
+     "bytes": 14816,
+     "hash": "a2fbf6a6bd8f21bc0073acfc963a9f17c3e54d6e45b84deb039c484ce1e1f3ab"
+    }
+   ]
+  },
+  {
+   "id": "hud-influence",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/influence.png",
+   "sourceSize": [
+    446,
+    415
+   ],
+   "sourceHash": "d0563be96e2a5209fad17e5626e30d6ebdab439a0d4ebf3f0744d4f356a48d07",
+   "settings": "8aed1b82a1b4100a-trim1-lossless",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 48,
+     "height": 54,
+     "file": "hud/hud-influence-48.webp",
+     "bytes": 4082,
+     "hash": "884bbeba1ef994f49705847cb13496f1528fc8895eaacbffaae1159586503ca1"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 96,
+     "height": 108,
+     "file": "hud/hud-influence-96.webp",
+     "bytes": 12142,
+     "hash": "25c85ee1cc9e166aaa57a29bf8ea3f8eab8337a8e20e7eee2c2145215cdf1298"
+    }
+   ]
+  },
+  {
+   "id": "hud-innovation",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/innovation.png",
+   "sourceSize": [
+    402,
+    423
+   ],
+   "sourceHash": "fbb2b48b3588c64b8d9470d3a3e92cab18fb3997994ef4f812b2a245717b302f",
+   "settings": "8aed1b82a1b4100a-trim1-lossless",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 48,
+     "height": 79,
+     "file": "hud/hud-innovation-48.webp",
+     "bytes": 6876,
+     "hash": "5fa26fde90b7417fb29572e4fb8f3424da5fd44f225e12192d3f4aefd078d456"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 96,
+     "height": 159,
+     "file": "hud/hud-innovation-96.webp",
+     "bytes": 21842,
+     "hash": "6151a874bbbf269a0d310015f53033e41a8dfedeafaaebd59bab7bf3344be037"
+    }
+   ]
+  },
+  {
+   "id": "hud-journal",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/journal.png",
+   "sourceSize": [
+    383,
+    403
+   ],
+   "sourceHash": "c20b66699c4420d35deeb8e9ebaf0f8c7dd86fef759061a108a3275c43375abd",
+   "settings": "8aed1b82a1b4100a-trim1-lossless",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 48,
+     "height": 62,
+     "file": "hud/hud-journal-48.webp",
+     "bytes": 6398,
+     "hash": "6c8fcfcde647450f7dc4d2c6af47c7a90afc51dffbfc8d9eec35c7c7e55741cb"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 96,
+     "height": 123,
+     "file": "hud/hud-journal-96.webp",
+     "bytes": 21264,
+     "hash": "5ffd39ed50a64a52d76846e612dc3e6bb7d102a1451a6ead4efb057c588b7714"
+    }
+   ]
+  },
+  {
+   "id": "hud-justice-lens",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/justice-lens.png",
+   "sourceSize": [
+    445,
+    415
+   ],
+   "sourceHash": "903078e03ac8490382e00b1abd9f736b36663d70b7046ef31657ca5c47bf8876",
+   "settings": "8aed1b82a1b4100a-trim1-lossless",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 48,
+     "height": 49,
+     "file": "hud/hud-justice-lens-48.webp",
+     "bytes": 4538,
+     "hash": "c1040da28b3e66f11c75bb7d11979b8ea1a3200fa18ac4f397700c139c4a0dd8"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 96,
+     "height": 99,
+     "file": "hud/hud-justice-lens-96.webp",
+     "bytes": 15126,
+     "hash": "281f48ba961bc2e65f67c1f62e997622f9eb3a833614f3a69f2c23f282d8224e"
+    }
+   ]
+  },
+  {
+   "id": "hud-lens",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/frames/lens.png",
+   "sourceSize": [
+    412,
+    477
+   ],
+   "sourceHash": "149a41a21924bf1096b56b0a9fff3f62eb932e53a14eb7c35995b754d2de8515",
+   "settings": "78a3e183da666f3a-trim1-lossless",
+   "files": [
+    {
+     "use": "hudFrame",
+     "scale": 1,
+     "width": 64,
+     "height": 70,
+     "file": "hud/hud-lens-64.webp",
+     "bytes": 6836,
+     "hash": "de2c2d2d59f937f996a5db4eea802f651e74e227e7bfdc16dc9b5ba3087bcdbf"
+    },
+    {
+     "use": "hudFrame",
+     "scale": 2,
+     "width": 128,
+     "height": 140,
+     "file": "hud/hud-lens-128.webp",
+     "bytes": 20852,
+     "hash": "7040cec1998640b7bc31b7140117dd345dc80b5fbf4840da78312507759c9008"
+    }
+   ]
+  },
+  {
+   "id": "hud-literacy",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/literacy.png",
+   "sourceSize": [
+    439,
+    435
+   ],
+   "sourceHash": "ba0faba89e9320801081caefd98eae369e742fc776a5a39a08226732effc3b37",
+   "settings": "8aed1b82a1b4100a-trim1-lossless",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 48,
+     "height": 33,
+     "file": "hud/hud-literacy-48.webp",
+     "bytes": 3466,
+     "hash": "b5bf3e058e39755580d1352a4cfa8957f74f0d9c75ee2758e34d7ef48518ee83"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 96,
+     "height": 65,
+     "file": "hud/hud-literacy-96.webp",
+     "bytes": 10914,
+     "hash": "346f30a83bc21e886a8427ef612264bf64d6c2ec8b9b9454ba6b05a9fa7561c6"
+    }
+   ]
+  },
+  {
+   "id": "hud-loyalists",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/loyalists.png",
+   "sourceSize": [
+    402,
+    398
+   ],
+   "sourceHash": "0af363bf4609e3b57eddf4e05c4c6f2d69bd8b282aaed802e23c5f1268599e1c",
+   "settings": "8aed1b82a1b4100a-trim1-lossless",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 48,
+     "height": 42,
+     "file": "hud/hud-loyalists-48.webp",
+     "bytes": 3812,
+     "hash": "7eaabc6720690c2299bb029f1089677c72409a8f9805d6df10f3bd4e42fd1e7f"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 96,
+     "height": 85,
+     "file": "hud/hud-loyalists-96.webp",
+     "bytes": 11924,
+     "hash": "955996b89f2874f3d223bd0eb6a119269d8e4e7a1e3773691d6eff6f409feb20"
+    }
+   ]
+  },
+  {
+   "id": "hud-map-globe",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/map-globe.png",
+   "sourceSize": [
+    445,
+    436
+   ],
+   "sourceHash": "d6a55d2fb622c4d133474e0fbe939ea6f3dc18ad225236bc57e85e162b9f5a2d",
+   "settings": "8aed1b82a1b4100a-trim1-lossless",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "hud/hud-map-globe-48.webp",
+     "bytes": 4830,
+     "hash": "5957de078de766e872151c0ee997c4ee76d9d52599e351f13fc98b1de5addba0"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "hud/hud-map-globe-96.webp",
+     "bytes": 16074,
+     "hash": "adbd74f44b2d92dd2044622d718a4a0b66581560e0da95f0c948437480ae0fb3"
+    }
+   ]
+  },
+  {
+   "id": "hud-map-sign",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/map-sign.png",
+   "sourceSize": [
+    383,
+    415
+   ],
+   "sourceHash": "727bd2e6785b36f661967f0ca11c2fb9d10fc940b089c70e429fd700d3f486bf",
+   "settings": "8aed1b82a1b4100a-trim1-lossless",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 48,
+     "height": 64,
+     "file": "hud/hud-map-sign-48.webp",
+     "bytes": 4312,
+     "hash": "852480088d0d0acb8257384bf767887b128479d5b986a43f730bb8b4b67ff473"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 96,
+     "height": 129,
+     "file": "hud/hud-map-sign-96.webp",
+     "bytes": 13050,
+     "hash": "e32a62f5a87d76dae674b8bef7784d7ec616e379acf20b26e00723b332ff5e84"
+    }
+   ]
+  },
+  {
+   "id": "hud-market",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/market.png",
+   "sourceSize": [
+    442,
+    397
+   ],
+   "sourceHash": "3ac0f3ee849a99aaea4405688620c0b535f256faf7c2a3554d7e199468eafc0a",
+   "settings": "8aed1b82a1b4100a-trim1-lossless",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 48,
+     "height": 46,
+     "file": "hud/hud-market-48.webp",
+     "bytes": 4336,
+     "hash": "aa4f660bf642d7b8951f44607b31f3c1a3742c5c76df7315190ed271375bc064"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 96,
+     "height": 91,
+     "file": "hud/hud-market-96.webp",
+     "bytes": 14558,
+     "hash": "2be2b24580c78cf81c694771cc3e4c9622d31dac0083364415e3cddc5f25e322"
+    }
+   ]
+  },
+  {
+   "id": "hud-meter",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/frames/meter.png",
+   "sourceSize": [
+    423,
+    335
+   ],
+   "sourceHash": "e6d52e776dab6ac9eaa00087a17e64cc170fdc0f8a9cd0fc0775e740a4792abc",
+   "settings": "78a3e183da666f3a-trim1-lossless",
+   "files": [
+    {
+     "use": "hudFrame",
+     "scale": 1,
+     "width": 64,
+     "height": 19,
+     "file": "hud/hud-meter-64.webp",
+     "bytes": 1780,
+     "hash": "4a37c4aef7a5feb90fd97da37213ee2cf2392c80da498bcd110002db722e488a"
+    },
+    {
+     "use": "hudFrame",
+     "scale": 2,
+     "width": 128,
+     "height": 38,
+     "file": "hud/hud-meter-128.webp",
+     "bytes": 6278,
+     "hash": "f5fd42cdb7dff5e46b1799aba3db1581c9a353bdd6c376181edd978f1c597fe3"
+    }
+   ]
+  },
+  {
+   "id": "hud-outliner-row",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/frames/outliner-row.png",
+   "sourceSize": [
+    419,
+    335
+   ],
+   "sourceHash": "e54ad697bb0b87d9cc44dedcf04fb4d89f760bd312c98c6784f62a200d91c4f0",
+   "settings": "78a3e183da666f3a-trim1-lossless",
+   "files": [
+    {
+     "use": "hudFrame",
+     "scale": 1,
+     "width": 64,
+     "height": 27,
+     "file": "hud/hud-outliner-row-64.webp",
+     "bytes": 2276,
+     "hash": "febc36779b53f6059ff670951bd329774b5e72164048c1ea0ffae556011b6ff5"
+    },
+    {
+     "use": "hudFrame",
+     "scale": 2,
+     "width": 128,
+     "height": 54,
+     "file": "hud/hud-outliner-row-128.webp",
+     "bytes": 8218,
+     "hash": "cd563ecbe34d16e49e6496583503147b6d5d8bc568badf8e26af90f9e20aded5"
+    }
+   ]
+  },
+  {
+   "id": "hud-pause",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/pause.png",
+   "sourceSize": [
+    408,
+    383
+   ],
+   "sourceHash": "b9d494698cd1368072b05df08ee0a3ad28ce8747e3660ebe33f63b27354a5ba9",
+   "settings": "8aed1b82a1b4100a-trim1-lossless",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 48,
+     "height": 59,
+     "file": "hud/hud-pause-48.webp",
+     "bytes": 5230,
+     "hash": "c93f4f9f1ea0cea9f5b97ae7f2d19957f978dc95a869f34e5a465e36b9c176f5"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 96,
+     "height": 117,
+     "file": "hud/hud-pause-96.webp",
+     "bytes": 18494,
+     "hash": "130c55f1aab607938280d0b2b897122d98de75bb0c5ec8017f838a1cf0348e35"
+    }
+   ]
+  },
+  {
+   "id": "hud-play",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/play.png",
+   "sourceSize": [
+    402,
+    383
+   ],
+   "sourceHash": "96a6ee05b1b0dafb1f376fc434f10c77dea9e13e9fb27718d198c719374be91d",
+   "settings": "8aed1b82a1b4100a-trim1-lossless",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 48,
+     "height": 57,
+     "file": "hud/hud-play-48.webp",
+     "bytes": 4506,
+     "hash": "cafdf415fae235a66694ea4dcd0ab08bb51d97c25b90d7b96c2333460aaa7f5b"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 96,
+     "height": 113,
+     "file": "hud/hud-play-96.webp",
+     "bytes": 14856,
+     "hash": "3810d34a3a41a94c4347f900dd87142433b45c26d01646f4f63e5c86617f5f6c"
+    }
+   ]
+  },
+  {
+   "id": "hud-population",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/population.png",
+   "sourceSize": [
+    442,
+    451
+   ],
+   "sourceHash": "d79a52610a900af17d0c765fafb597f3ae9aa02ff157c0c7ec4091acee2ce66b",
+   "settings": "8aed1b82a1b4100a-trim1-lossless",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "hud/hud-population-48.webp",
+     "bytes": 4910,
+     "hash": "ef86014a0d53b44c7430e9b53eaa30f47bad080934895fbca3b14d816add9b1d"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "hud/hud-population-96.webp",
+     "bytes": 15296,
+     "hash": "d49545345274eb03bf4dbcd242f31ded280e67fd1c2f514742d2c53c811895b6"
+    }
+   ]
+  },
+  {
+   "id": "hud-population-pair",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/population-pair.png",
+   "sourceSize": [
+    446,
+    435
+   ],
+   "sourceHash": "eac4e14b5c96feb724c1ef9b97304d992eef589bba412a90c7f105618176da53",
+   "settings": "8aed1b82a1b4100a-trim1-lossless",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 48,
+     "height": 56,
+     "file": "hud/hud-population-pair-48.webp",
+     "bytes": 5802,
+     "hash": "57ce66ba75be7401f050a5c9a4cbb7a2088a41ff513a85d7c6a13ef50fffb702"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 96,
+     "height": 113,
+     "file": "hud/hud-population-pair-96.webp",
+     "bytes": 17726,
+     "hash": "750033f896a34f23e9daeb3530933b9ab880e0f9af035835c12e3ef170fb8535"
+    }
+   ]
+  },
+  {
+   "id": "hud-prestige",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/prestige.png",
+   "sourceSize": [
+    436,
+    398
+   ],
+   "sourceHash": "5c574ede57b6bf213c475755345ab5c26dc130b448b5ed40127e2b9de2541b1a",
+   "settings": "8aed1b82a1b4100a-trim1-lossless",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 48,
+     "height": 40,
+     "file": "hud/hud-prestige-48.webp",
+     "bytes": 5122,
+     "hash": "c98ad58b42bf9cd9b7d7ef47f86632f91336df11a7434e5e918207579d254ed0"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 96,
+     "height": 79,
+     "file": "hud/hud-prestige-96.webp",
+     "bytes": 15180,
+     "hash": "c4644108bd06f0adb3552302537c35efbed2fdbb204234689bbadb40e6d4c45c"
+    }
+   ]
+  },
+  {
+   "id": "hud-production-lens",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/production-lens.png",
+   "sourceSize": [
+    426,
+    415
+   ],
+   "sourceHash": "5d05c03aba533145f1a8982103de2e1fea0458a2bc0195a02cc1ece2be6b26e7",
+   "settings": "8aed1b82a1b4100a-trim1-lossless",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 48,
+     "height": 50,
+     "file": "hud/hud-production-lens-48.webp",
+     "bytes": 5358,
+     "hash": "bffc8544f6ee4e2c0725c3f69ff2b880c124de93569d329af96d6939e7b91d4d"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 96,
+     "height": 101,
+     "file": "hud/hud-production-lens-96.webp",
+     "bytes": 15208,
+     "hash": "d6c1d2273f4555a74a9ec95ba6196c14d9f8a4cbbba3cb4876d6baebc0058f78"
+    }
+   ]
+  },
+  {
+   "id": "hud-radicals",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/radicals.png",
+   "sourceSize": [
+    416,
+    398
+   ],
+   "sourceHash": "83cd058dc870b9756b1ca0a385463cae92d5814fede7c251346980e1373e217a",
+   "settings": "8aed1b82a1b4100a-trim1-lossless",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 48,
+     "height": 59,
+     "file": "hud/hud-radicals-48.webp",
+     "bytes": 5414,
+     "hash": "5ffe846aae935f9d7aa32927d01ab61962bed0c38dea3cd739f66e03b51d6df5"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 96,
+     "height": 117,
+     "file": "hud/hud-radicals-96.webp",
+     "bytes": 16434,
+     "hash": "ec7192972b99868faf012e756fd6f1ddb0f7f7f1e97e58ea8202336e0aaebcc0"
+    }
+   ]
+  },
+  {
+   "id": "hud-rank",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/frames/rank.png",
+   "sourceSize": [
+    419,
+    477
+   ],
+   "sourceHash": "309a20c2c84797bb4d2975385788b4982f0b50f595d89be0e7db9ebee9e6a167",
+   "settings": "78a3e183da666f3a-trim1-lossless",
+   "files": [
+    {
+     "use": "hudFrame",
+     "scale": 1,
+     "width": 64,
+     "height": 72,
+     "file": "hud/hud-rank-64.webp",
+     "bytes": 7278,
+     "hash": "93dbba4c7818c9c11b1a84a4faf0277dc175c0a3a622a717cb5c3f486d8c79c6"
+    },
+    {
+     "use": "hudFrame",
+     "scale": 2,
+     "width": 128,
+     "height": 145,
+     "file": "hud/hud-rank-128.webp",
+     "bytes": 24354,
+     "hash": "e8f67f2b353e278ec7bdd7a972dc4e973a32072d439cabd7993b832d5c2a2dd0"
+    }
+   ]
+  },
+  {
+   "id": "hud-research",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/research.png",
+   "sourceSize": [
+    408,
+    451
+   ],
+   "sourceHash": "facd439fc897be41b3b09a3b61e9c7f97f390603382234d994a7ddab0299edf2",
+   "settings": "8aed1b82a1b4100a-trim1-lossless",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 48,
+     "height": 55,
+     "file": "hud/hud-research-48.webp",
+     "bytes": 4486,
+     "hash": "1c0cf1b87e2e0ef11ecfc1760444168660a7592d13d6172530dab9bb1d4f2538"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 96,
+     "height": 110,
+     "file": "hud/hud-research-96.webp",
+     "bytes": 13364,
+     "hash": "a02e17870229908e939288d747ed473ff3ba6943d174f35c2f9c40ae893eec9b"
+    }
+   ]
+  },
+  {
+   "id": "hud-selected",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/frames/selected.png",
+   "sourceSize": [
+    412,
+    442
+   ],
+   "sourceHash": "8ba89b0134c71dc319b513a51e46d8135a582a6db20fbb01f483725eac3253a7",
+   "settings": "78a3e183da666f3a-trim1-lossless",
+   "files": [
+    {
+     "use": "hudFrame",
+     "scale": 1,
+     "width": 64,
+     "height": 61,
+     "file": "hud/hud-selected-64.webp",
+     "bytes": 6322,
+     "hash": "59e1a1a7d3a305685f12f2b4511841c124928131623477dbf1c4ce27fd1033d3"
+    },
+    {
+     "use": "hudFrame",
+     "scale": 2,
+     "width": 128,
+     "height": 121,
+     "file": "hud/hud-selected-128.webp",
+     "bytes": 19992,
+     "hash": "d4db7f784dda2e6322022bdfe518954836ea74db7d1f14a357c7b09b14865e7e"
+    }
+   ]
+  },
+  {
+   "id": "hud-standard-of-living",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/standard-of-living.png",
+   "sourceSize": [
+    369,
+    435
+   ],
+   "sourceHash": "b62e19368fbf9027a9ca7ce879adfb79f90a603f287141642cf5ce865728ff53",
+   "settings": "8aed1b82a1b4100a-trim1-lossless",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 48,
+     "height": 60,
+     "file": "hud/hud-standard-of-living-48.webp",
+     "bytes": 4864,
+     "hash": "42a62fe4fede1e58ed7aae6a302e851f64557bf517090078ea72e7070bd1be09"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 96,
+     "height": 121,
+     "file": "hud/hud-standard-of-living-96.webp",
+     "bytes": 15120,
+     "hash": "470f320e86e7664f8ea33995b4b036ad2b886cf3d1d720f0a3413e7c4e0f6c91"
+    }
+   ]
+  },
+  {
+   "id": "hud-sun",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/sun.png",
+   "sourceSize": [
+    444,
+    383
+   ],
+   "sourceHash": "fdd417712c68933c0e0123c320c3b29def4bcdd3872a0ae9380cc5d371a04092",
+   "settings": "8aed1b82a1b4100a-trim1-lossless",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "hud/hud-sun-48.webp",
+     "bytes": 4216,
+     "hash": "a4b04c339a68a3a37c5ba8bc1e89f8b524768fe25814a58abd90ffa5ec145fc9"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 96,
+     "height": 97,
+     "file": "hud/hud-sun-96.webp",
+     "bytes": 12990,
+     "hash": "c2697e64987e808dd2f6af1e799fa262611fdae8cb864e5e35fb2f392081b533"
+    }
+   ]
+  },
+  {
+   "id": "hud-supply-ships",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/supply-ships.png",
+   "sourceSize": [
+    439,
+    404
+   ],
+   "sourceHash": "36d8f7ff6b44ac5cc7bd0986bb1cd1197a5efa20b68c8a030428aedc3baaaacf",
+   "settings": "8aed1b82a1b4100a-trim1-lossless",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 48,
+     "height": 47,
+     "file": "hud/hud-supply-ships-48.webp",
+     "bytes": 4586,
+     "hash": "ee38a8ee09ea67128ee9dec82770c631ceca00fe6300dc48476a5db20349ef8e"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 96,
+     "height": 95,
+     "file": "hud/hud-supply-ships-96.webp",
+     "bytes": 14818,
+     "hash": "e3e91eb68fd896f779f3c141da506123f121bbc1ca5699e1d9c7bbb25cab9187"
+    }
+   ]
+  },
+  {
+   "id": "hud-tooltip",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/frames/tooltip.png",
+   "sourceSize": [
+    412,
+    335
+   ],
+   "sourceHash": "01e42eb03b9c845cf4e5734adcb87b33b67c83b51ae7ccd6964546e255b75f46",
+   "settings": "78a3e183da666f3a-trim1-lossless",
+   "files": [
+    {
+     "use": "hudFrame",
+     "scale": 1,
+     "width": 64,
+     "height": 34,
+     "file": "hud/hud-tooltip-64.webp",
+     "bytes": 2708,
+     "hash": "ef8a4c651e43218b48e6cfd03672133fc0ef3fc22fd2b7176a949ffef1c61d47"
+    },
+    {
+     "use": "hudFrame",
+     "scale": 2,
+     "width": 128,
+     "height": 67,
+     "file": "hud/hud-tooltip-128.webp",
+     "bytes": 9540,
+     "hash": "d61a8e59c87c475856f70d97bcbfaa8f1774a0588af9cf176fdabee1bde95ebd"
+    }
+   ]
+  },
+  {
+   "id": "hud-treasury",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/treasury.png",
+   "sourceSize": [
+    369,
+    404
+   ],
+   "sourceHash": "3d31d5042cc1b9bc76e98549ee5cb431ba3a9a8a0f5513b60df4848850612016",
+   "settings": "8aed1b82a1b4100a-trim1-lossless",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 48,
+     "height": 59,
+     "file": "hud/hud-treasury-48.webp",
+     "bytes": 5222,
+     "hash": "2b2c98e2bfd04bf345e42054a28f594d68878dbbd1509cb31039d421ba90ed3b"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 96,
+     "height": 118,
+     "file": "hud/hud-treasury-96.webp",
+     "bytes": 15660,
+     "hash": "afb066854c163691cfd3dd77543b5102b6b49ea6d2fe3830e635413c075229f0"
+    }
+   ]
+  },
+  {
+   "id": "hud-utility",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/frames/utility.png",
+   "sourceSize": [
+    423,
+    477
+   ],
+   "sourceHash": "c6afc635d2d44b2d1f2f3da2878cf4627a4603833ff533fc1dbc17f72cbee408",
+   "settings": "78a3e183da666f3a-trim1-lossless",
+   "files": [
+    {
+     "use": "hudFrame",
+     "scale": 1,
+     "width": 64,
+     "height": 67,
+     "file": "hud/hud-utility-64.webp",
+     "bytes": 5956,
+     "hash": "70f9e511dc83d89e0d7977f55e7a0fd320610ec49aa8998a85075b4a3cd119e7"
+    },
+    {
+     "use": "hudFrame",
+     "scale": 2,
+     "width": 128,
+     "height": 134,
+     "file": "hud/hud-utility-128.webp",
+     "bytes": 20012,
+     "hash": "20ac576d614e36e928d6ceb0675c7263fd1ea7292fb7f834b9aaa6f6ce422e7d"
+    }
+   ]
   },
   {
    "id": "law-banking-central_bank",

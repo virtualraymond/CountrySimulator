@@ -5,6 +5,17 @@ using Newtonsoft.Json.Linq;
 
 namespace Ledger.Simulation
 {
+    public readonly struct GoodsRequest
+    {
+        public readonly string Good,State;
+        public readonly int Tab;
+        public readonly bool Partners;
+        public GoodsRequest(string good,string state,int tab,bool partners)
+        {
+            Good=good??""; State=state??""; Tab=tab; Partners=partners;
+        }
+    }
+
     public sealed partial class IndustryViews
     {
         readonly Queue<(int week,double[] output,float[] sites)> history=new Queue<(int,double[],float[])>();
@@ -43,14 +54,24 @@ namespace Ledger.Simulation
             if (history.Count>52) history.Dequeue();
         }
 
-        public void Read(NativeWorld w,int n,string panel,JObject view,bool selectedGoodOnly=false)
+        public void Read(NativeWorld w,int n,string panel,JObject view,bool selectedGoodOnly=false,GoodsRequest? goodsRequest=null)
         {
             if (panel==null || !panel.StartsWith("ui/",StringComparison.Ordinal)) return;
             var parts=panel.Substring(3).Split(new[]{'|'},2);
             string route=parts[0], id=parts.Length==2?parts[1]:"";
             if (route=="registry") { IndustryDirectory.Read(w,n,view); return; }
             if (route is not ("state" or "good" or "site")) return;
-            new Projection(this,w,n).Fill(view,route,id,selectedGoodOnly);
+            var projection=new Projection(this,w,n);
+            if (route=="good" && goodsRequest is GoodsRequest request)
+            {
+                selectedGoodOnly=true;
+                var selection=id.Split('|');
+                if ((uint)request.Tab>3) view["goodsFallback"]="tab";
+                else if (selection.Length>2 || request.Good!=selection[0] || request.State!=(selection.Length>1?selection[1]:""))
+                    view["goodsFallback"]="selection";
+                else projection.Request=request;
+            }
+            projection.Fill(view,route,id,selectedGoodOnly);
         }
 
         static double D(JToken row,string key,double fallback=0) => (double?)row?[key]??fallback;
@@ -109,6 +130,7 @@ namespace Ledger.Simulation
                 return defaults.TryGetValue((string)b["type"],out var def)?def:null;
             }
 
+            internal GoodsRequest? Request;
             public void Fill(JObject view,string route,string id,bool selectedGoodOnly)
             {
                 if (route=="site")
@@ -230,6 +252,10 @@ namespace Ledger.Simulation
                 }
                 view["commodities"]=Commodities(cap,route=="good",target<0?cap:target,
                     selectedGoodOnly && route=="good" ? id.Split('|')[0] : null,selectedGoodOnly && route=="state");
+                if (Request is GoodsRequest request && view["commodities"].FirstOrDefault(x=>x["hasOrders"]!=null) is JToken focused)
+                    view["goodsReport"]=new JObject {
+                        ["good"]=focused["id"],["requested"]=request.Good,["state"]=request.State,
+                        ["tab"]=request.Tab,["partners"]=request.Partners,["complete"]=true };
             }
 
             JObject Process(JToken b)

@@ -175,6 +175,7 @@ namespace Ledger.Player
                 string world = entry?.Map switch
                 {
                     "earth1836" => "Earth 1836",
+                    "americas" => "Americas",
                     "aurelith" => "Aurelith",
                     _ => entry?.Map ?? "Unknown world"
                 };

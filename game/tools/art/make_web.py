@@ -38,6 +38,9 @@ DEFAULT_OUT = os.path.join(GAME, "art")
 USES = {
     "queueSymbol": (48, 96),
     "queueFitting": (96, 192),
+    # Unity stages the first width >=96 and the largest. The two coincide here.
+    "nativeHud": (48, 96),
+    "hudFrame": (64, 128),
     "queueEdge": (49, 98),
     "queueProgress": (1015, 2030),  # Queue tracks are exported at half and full native width.
     "nativeAction": (48, 96),  # Complete button surfaces, loaded on demand by building panels.
@@ -58,6 +61,7 @@ USES = {
 }
 # Category folder in the masters -> uses made for it.
 PROFILES = {
+    "hud": ["nativeHud"],
     "construction": ["queueProgress"],
     "buildingactions": ["nativeAction"],
     "registry": ["registryPanel"],
@@ -281,6 +285,8 @@ def main(argv=None):
     # The approved 1836 layers live alongside the catalogued masters. Read
     # their originals directly so a full export also retains them.
     layers = [
+        {"category": "hud", "name": "hud-idle", "master": "_original/campaign-hud/navigation/left-navigation-idle-rim-01.png"},
+        {"category": "hud", "name": "hud-government", "master": "_original/campaign-hud/navigation/left-navigation-government-02.png"},
         {"category": "politics", "name": "ru-usa-1836", "master": "_original/politics/usa-1836/president.png"},
         {"category": "politics", "name": "ui-politics-brass-bezel", "master": "_original/politics/sentiment/brass-bezel.png"},
         {"category": "uiic", "name": "ui-politics-negotiation", "master": "_original/politics/negotiation/glyph.png"},
@@ -300,6 +306,19 @@ def main(argv=None):
             queue_layers[name] = profile
             layers.append({"category": "construction", "name": name,
                            "master": f"_original/construction/{folder}/{stem}.png"})
+    # Only mounted HUD art ships. Unused sheet crops stay in the master library.
+    hud_layers = {
+        "icons": ("alert authority briefcase budget bureaucracy construction-crane "
+                  "diplomacy-lens gdp globe industry influence innovation journal "
+                  "justice-lens literacy loyalists map-globe map-sign market pause play "
+                  "population population-pair prestige production-lens radicals research "
+                  "standard-of-living sun supply-ships treasury"),
+        "frames": "disabled hover lens meter outliner-row rank selected tooltip utility",
+    }
+    for folder, names in hud_layers.items():
+        for stem in names.split():
+            layers.append({"category": "hud", "name": "hud-" + stem,
+                           "master": f"campaign-hud/{folder}/{stem}.png"})
     population_uses = {}
     for folder, use, names in POPULATION_LAYERS:
         for stem in names.split():
@@ -360,12 +379,16 @@ def main(argv=None):
             uses = ["queueEdge"]
         if name in queue_layers:
             uses = [queue_layers[name]]
+        if cat == "hud" and (name == "hud-idle" or rec["master"].startswith("campaign-hud/frames/")):
+            uses = ["hudFrame"]
         key = settings_key(cat, uses) + ("-center1" if market else "-action2" if cat == "buildingactions" else "")
         if registry:
             uses = [registry[1]]
             key = settings_key(cat, uses) + "-registry-trim8-centered"
-        if cat == "population":
+        if cat in ("hud", "population"):
             key += "-trim1-lossless"
+        if name in queue_layers:
+            key += "-trim16-rgb-alpha100"
         if not args.force and prev and prev.get("sourceHash") == src_hash and prev.get("settings") == key \
                 and outputs_present(prev, out_dir):
             images.append(prev)
@@ -385,16 +408,23 @@ def main(argv=None):
                 sys.exit(f"Empty queue layer: {name}")
             x, y, right, bottom = bounds
             img = img.crop((max(0, x-2), max(0, y-2), min(mw, right+2), min(mh, bottom+2)))
-        if registry:
+        if cat == "hud":
+            # Grid cells have uneven transparent gutters and occasional faint
+            # generation noise. Fit the visible shape, preserving wide frames.
+            bounds = img.getchannel("A").point([0]*64 + [255]*192).getbbox()
+            if not bounds:
+                raise ValueError("Empty HUD master: " + name)
+            img = img.crop(bounds)
+        elif registry:
             img = registry_crop(img, name)
-        if cat == "population":
+        elif cat == "population":
             img = population_crop(img, uses[0])
         files = []
         os.makedirs(os.path.join(out_dir, cat), exist_ok=True)
         for use in uses:
             for scale, want in enumerate(sizes(cat, use), 1):
                 width = min(want, img.width if name in queue_layers else mw)
-                data, height = encode(img, width, has_alpha, cat in ("population", "registry") or use in ("nativeBuilding", "nativeAction", "queueProgress", "queueEdge", "queueSymbol", "queueFitting"), market, use == "nativeAction")
+                data, height = encode(img, width, has_alpha, cat in ("hud", "population", "registry") or use in ("nativeBuilding", "nativeAction", "queueProgress", "queueEdge"), market, use == "nativeAction")
                 rel = f"{cat}/{name}-{width}.webp"
                 # The same width can serve two uses (never happens with today's table,
                 # but a capped size could collide): write once, list under both.

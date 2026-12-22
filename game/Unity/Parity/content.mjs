@@ -9,10 +9,14 @@ import { join, resolve } from 'node:path';
 import { parseSave, checkEnvelope } from '../../saves/envelope.js';
 
 const dir = resolve(process.argv[2]);
+const selection = process.argv[3]?.match(/^--map=(americas|earth1836|aurelith)$/)?.[1];
+if (process.argv.length > 4 || (process.argv[3] && !selection))
+  throw Error('Expected content directory and optional --map=americas, --map=earth1836 or --map=aurelith');
+const flags = selection ? ['--campaign-preview', '--seed-map=' + selection] : [];
 const opts = { cwd: import.meta.dirname, stdio: 'inherit' };
-execFileSync(process.execPath, ['../Tools/content.mjs', dir, '--simulation-only', '--interface-check'], opts);
+execFileSync(process.execPath, ['../Tools/content.mjs', dir, '--simulation-only', '--interface-check', ...flags], opts);
 execFileSync('dotnet', ['run', '-c', 'Release', '--', dir], opts);
-for (let i = 1; i <= 9; i++) {
+if (!selection) for (let i = 1; i <= 9; i++) {
   const file = join(dir, 'ch' + i + '.json');
   const source = parseSave(await readFile(file, 'utf8'));
   const result = parseSave(await readFile(file + '.roundtrip', 'utf8'));
@@ -20,11 +24,12 @@ for (let i = 1; i <= 9; i++) {
   deepStrictEqual(result, source);
   console.log('Chapter', i, 'matched');
 }
-import { MAPS } from '../../ui/session.js';
+import { MAPS } from '../Tools/campaigns.mjs';
 import { DIFFS, playable, setupCommand } from '../../ui/screens/setup.js';
 import { loadTables } from '../../data/load.js';
 
 for (const map of MAPS) {
+  if (selection && map.id !== selection) continue;
   const { tables: t, hash } = await loadTables([map.tables, map.map].map(p => new URL('../../' + p, import.meta.url)));
   const expected = playable(t.nations.rows).map(r => {
     const nation = r.id;
@@ -43,7 +48,7 @@ for (const map of MAPS) {
   });
   deepStrictEqual(JSON.parse(await readFile(join(dir, map.id + '.setup'), 'utf8')), expected);
   const nation = expected[0].nation;
-  const sim = createSim({tables:t, tablesHash:hash, seed:'Port_42', network:map.id === 'earth1836'});
+  const sim = createSim({tables:t, tablesHash:hash, seed:'Port_42', network:map.id === 'earth1836' || map.id === 'americas'});
   sim.inbox.push({...setupCommand('hard', nation), seq:0});
   const reference = JSON.parse(JSON.stringify(makeEnvelope(sim, {nation, gameVersion:GAME_VERSION})));
   const campaign = parseSave(await readFile(join(dir, map.id + '.newgame'), 'utf8'));
@@ -56,6 +61,18 @@ for (const map of MAPS) {
     throw Error(path + ' shape differs');
   }
   compare(reference,parseSave(await readFile(join(dir,map.id+'.initial'),'utf8')),map.id+' initial');
-  compare(reference, campaign, map.id+' checkpoint');
+  if (selection) {
+    // A fresh native session applies opening orders and consumes random draws.
+    // Compare that checkpoint to its reload, keeping the JS comparison pre-setup.
+    const restored = parseSave(await readFile(join(dir,map.id+'.reloaded'),'utf8'));
+    checkEnvelope(restored);
+    for (const save of [campaign, restored]) {
+      deepStrictEqual(save.nation, nation);
+      deepStrictEqual(save.tablesHash, hash);
+      deepStrictEqual(save.state.trade.network, reference.state.trade.network);
+    }
+    for (const field of ['week','startYear']) deepStrictEqual(restored.state[field], campaign.state[field]);
+    deepStrictEqual(restored.rng, campaign.rng);
+  } else compare(reference, campaign, map.id+' checkpoint');
   console.log(map.id, expected.length, 'playable nations and full opening matched');
 }

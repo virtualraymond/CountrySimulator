@@ -957,7 +957,7 @@ namespace Ledger.Player
             }
             var panel = Panel();
             var t = setup.Tables;
-            string layoutRoute=Environment.GetCommandLineArgs().Contains("-ledgerLayoutCheck")?
+            string layoutRoute=GoodsLayoutCheck?
                 Environment.GetEnvironmentVariable("LEDGER_UI_ROUTE"):null;
             var states = view["states"].Values<string>().ToList();
             string Name(string table,string id) => (string)t.Find(table,id)?["name"] ?? id;
@@ -1253,6 +1253,10 @@ namespace Ledger.Player
                 panel.Add(body);
                 void Change(int at)
                 {
+                    if(route=="good" && view["goodsReport"] is JObject report && (int)report["tab"]!=at){
+                        NavigateReport(route,selection,0,retained,at);
+                        return;
+                    }
                     retained.tab=at;
                     body.Clear();
                     for(int i=0;i<bar.childCount;i++)ReportTab((Button)bar[i],i==at);
@@ -1307,7 +1311,7 @@ namespace Ledger.Player
                 sub.style.marginTop=1;
                 sub.style.marginBottom=2;
                 sub.style.unityTextAlign=TextAnchor.MiddleCenter;
-                if(route=="state"&&setup.Map=="earth1836"){
+                if(route=="state"&&setup.UsesEarthAtlas){
                     var locate=Small(head,"Locate",()=>FocusState(states[index]));
                     locate.name="state-locate";
                     locate.tooltip="Centre the map on this state";
@@ -2352,7 +2356,10 @@ namespace Ledger.Player
             var good=goods.FirstOrDefault(g=>Id(g)==parts[0])??goods[0];
             string localState=layoutRoute=="good-context"?cap:parts.Length>1&&states.Contains(parts[1])?parts[1]:null;
             // An opening quote or existing building level does not imply a weekly flow report.
-            bool awaitingReport=(int?)view["week"]==0 && good["orders"]==null;
+            var projection=view["goodsReport"] as JObject;
+            bool narrow=projection!=null;
+            if(narrow)retained.tab=(int)projection["tab"];
+            bool awaitingReport=(int?)view["week"]==0 && !(narrow?(bool)good["hasOrders"]:good["orders"]!=null);
             bool HasOrders(JToken row)=>!awaitingReport || (double)row["supply"]!=0 || (double)row["demand"]!=0;
             string LocalFlow(double value)=>awaitingReport && value==0?"—":Qty(value);
             string BalanceText(double value,bool localRow)
@@ -2362,21 +2369,18 @@ namespace Ledger.Player
                 return localRow && value>0?"+"+Units(value):Units(value);
             }
             string BalanceTip(double value)=>$"Sell orders minus buy orders including traders: {value:R} units";
-            var products=good["uses"].Where(u=>(string)u["side"]=="outputs").ToList();
-            var primary=products.GroupBy(p=>(string)p["type"]).OrderByDescending(group=>group.Sum(p=>(int)p["sites"])).Select(group=>group.First()).FirstOrDefault();
-            if(primary!=null)panel.RegisterCallback<PointerDownEvent>(evt=>{
+            var products=narrow?null:good["uses"].Where(u=>(string)u["side"]=="outputs").ToList();
+            var primary=products?.GroupBy(p=>(string)p["type"]).OrderByDescending(group=>group.Sum(p=>(int)p["sites"])).Select(group=>group.First()).FirstOrDefault();
+            string actionType=narrow?(string)good["actionType"]:(string)primary?["type"];
+            if(actionType!=null)panel.RegisterCallback<PointerDownEvent>(evt=>{
                 if(evt.button!=1)return;
                 evt.StopPropagation();
-                var type=(string)primary["type"];
-                if((int)primary["sites"]>0)OpenBuildingType(type);
-                else Plan(type);
+                if((narrow?(int)good["actionSites"]:(int)primary["sites"])>0)OpenBuildingType(actionType);
+                else Plan(actionType);
             });
             Plate("g-"+Id(good),"in the "+country+" Market",goods.Select(Good).ToList(),goods.IndexOf(good),
                 i=>Navigate("good",Id(goods[i])),()=>Pin("good",Id(good),Good(good)));
-            Tabs(new[]{"World overview","Market","Local Prices","Applications"},layoutRoute switch {
-                "good-world"=>0,"good-local"=>2,"good-applications"=>3,_=>1},(body,tab)=>{
-                var world=good["world"];
-                double made=(double)world["made"], total=(double)world["total"];
+            Tabs(new[]{"World overview","Market","Local Prices","Applications"},GoodsDefaultTab(layoutRoute),(body,tab)=>{
                 if(tab==2){
                     var marketQuote=Text(body,$"Market Price   £{(double)good["price"]:N2}"+(awaitingReport?"   ·   Weekly flows pending":""),16,true);
                     marketQuote.style.unityTextAlign=TextAnchor.MiddleCenter;
@@ -2616,6 +2620,8 @@ namespace Ledger.Player
                     },("name","Need",false));
                     return;
                 }
+                var world=good["world"];
+                double made=(double)world["made"], total=(double)world["total"];
                 if(tab==1&&localState!=null){
                     var here=good["local"][localState];
                     Text(body,"In "+State(localState)+"   ·   "+here["levels"]+" maker levels",16,true);
@@ -2624,7 +2630,15 @@ namespace Ledger.Player
                     Cell(line,$"Made {LocalFlow((double)here["made"])}  ·  Used {LocalFlow((double)here["used"])} per week");
                     string cheapest=null,dearest=null;
                     double lowest=double.PositiveInfinity,highest=0;
-                    foreach(var sid in states){
+                    if(narrow){
+                        cheapest=(string)good["low"];
+                        dearest=(string)good["high"];
+                        if(cheapest!=null){
+                            lowest=(double)good["lowPrice"];
+                            highest=(double)good["highPrice"];
+                        }
+                    }
+                    else foreach(var sid in states){
                         double localPrice=(double)good["local"][sid]["price"];
                         if(!(localPrice>0))continue;
                         if(localPrice<lowest){lowest=localPrice;cheapest=sid;}
@@ -2896,7 +2910,7 @@ namespace Ledger.Player
                 Small(actions,"Embargo",()=>Open("trade","orders:"+Id(good)));
                 Small(actions,"Ban exports",()=>Submit("override",new {kind="export_ban",good=Id(good),weeks=26},Good(good)+" · 26 week export ban")).SetEnabled(!session.Ended);
                 Small(actions,"Guarantee supply",()=>Submit("override",new {kind="guarantee",state=cap,good=Id(good),weeks=26},Good(good)+" · 26 week guarantee in "+State(cap))).SetEnabled(!session.Ended);
-                if((string)good["maker"] is string maker && states.Any(s=>(bool?)good["local"][s]["host"]==true))
+                if((string)good["maker"] is string maker && (narrow?(bool)good["host"]:states.Any(s=>(bool?)good["local"][s]["host"]==true)))
                     Small(body,"Build "+Name("buildings",maker),()=>DirectBuild(maker)).SetEnabled(!session.Ended);
                 var partners=Fold(body,"Best partners for this good");
                 ShowPrices("sell","Sell to",true,partners);
@@ -2944,7 +2958,7 @@ namespace Ledger.Player
                                 link.style.minHeight=32;
                                 link.style.fontSize=12;
                             }else Cell(line,label);
-                            if(sold&&kind=="building"&&type!="plots"&&products.Any(x=>(string)x["type"]==type&&!x["needs"].HasValues))
+                            if(sold&&kind=="building"&&type!="plots"&&(narrow?good["producers"].Values<string>().Contains(type):products.Any(x=>(string)x["type"]==type&&!x["needs"].HasValues)))
                                 BuildSeal(line,type,null,"Build "+label,22);
                             var qty=Cell(line,"≈"+Qty((double)entry["amount"]),55,true);
                             qty.tooltip=((double)entry["amount"]).ToString("N3")+" units";

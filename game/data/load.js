@@ -114,6 +114,8 @@ export async function loadTables(sources = [DEFAULT_TABLES_URL], { check } = {})
       // Keep map provenance on the runtime table, outside the hashed raw data.
       if (name === 'nations' && toDirUrl(src).href === new URL('./earth1836/', import.meta.url).href)
         tables[name].mapId = 'earth1836';
+      else if (name === 'nations' && toDirUrl(src).href === new URL('./americas/', import.meta.url).href)
+        tables[name].mapId = 'americas';
       allRaw[name] = json;
     }
     info.push({ url: toDirUrl(src).href, names: s.names, hash: s.hash });

@@ -172,7 +172,9 @@ partial class NavigationDesk
             }
             catch(Exception e){failure=e;}
         },readOnlyReport:(name is "buildings" or "workforce") && state==null && reload==null,
-            omitHouseholds:name=="population" && state==null && reload==null);
+            omitHouseholds:name=="population",
+            budgetOverview:name=="budget" && reload==null &&
+                (state is "overview" or "budget" or "states" or "assets" or "debt"));
     }
 
     void Click(string route)
