@@ -75,10 +75,10 @@
   ]
  },
  "totals": {
-  "images": 878,
-  "files": 2444,
-  "bytes": 37474998,
-  "firstScreenBytes": 6288372
+  "images": 879,
+  "files": 2446,
+  "bytes": 37477444,
+  "firstScreenBytes": 6290818
  },
  "images": [
   {
@@ -32778,6 +32778,38 @@
      "file": "uiic/ui-ic-wrench-64.webp",
      "bytes": 1982,
      "hash": "97844fc40880bed2ad2e8b6f987b1c503959688b20e36bda0c606eb8651a67b3"
+    }
+   ]
+  },
+  {
+   "id": "ui-politics-negotiation",
+   "category": "uiic",
+   "alpha": true,
+   "source": "_original/politics/negotiation/glyph.png",
+   "sourceSize": [
+    1244,
+    1227
+   ],
+   "sourceHash": "ead7a7b884cb54f09d736b06a079e52167e2bf8bee429996c8c4c96a264fa68c",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-politics-negotiation-32.webp",
+     "bytes": 888,
+     "hash": "c61a6a7ce4d9837d8bd5bfda24e70eae16798de6ba9c75a3c6df7d8ec12186ec"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 63,
+     "file": "uiic/ui-politics-negotiation-64.webp",
+     "bytes": 1558,
+     "hash": "5081d51752cccf8b91d71d12b44be3228f2172d2e9d7dccc1cf18b74b079a315"
     }
    ]
   },
