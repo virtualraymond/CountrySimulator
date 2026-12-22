@@ -199,6 +199,7 @@ Reader leads show up to two same-root filename mentions in source or configurati
 | G | `Unity/NativeServiceChecks/check.mjs` | Run NativeServiceChecks | `Unity/NativeServiceChecks/Program.cs` |
 | G | `Unity/NativeSessionChecks/check.mjs` | settle, issue | via `tools/verify.mjs` --native NativeSessionChecks |
 | G | `Unity/NativeSessionChecks/panels.mjs` | --interface-check | Review |
+| G | `Unity/NativeSessionChecks/queue.mjs` | --source, --session, --measure | Review |
 | G | `Unity/NativeSwitchChecks/check.mjs` | Run NativeSwitchChecks | via `tools/verify.mjs` --native NativeSwitchChecks |
 | G | `Unity/NativeTreasuryChecks/check.mjs` | Run NativeTreasuryChecks | via `tools/verify.mjs` --native NativeTreasuryChecks |
 | G | `Unity/NativeWageChecks/check.mjs` | --no-build | via `tools/verify.mjs` --native NativeWageChecks |
