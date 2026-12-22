@@ -9,7 +9,7 @@ Follow the [capture, allocation and trace interpretation workflow](../../../docs
 
 ## Whole player capture
 
-Read the [campaign instructions](../../../docs/ledger/workflows/unity-tick-trace.md#whole-player-workflow) and `Unity/MethodProfiler/PLAYER.md` in the guarded game folder. Use the [saved capture](../../../docs/ledger/runs/Method-profiling/README.md#whole-player-capture) before considering another launch.
+Read the [campaign instructions](../../../docs/ledger/workflows/unity-tick-trace.md#whole-player-workflow) and `Unity/MethodProfiler/PLAYER.md` in the private game folder. Use the [saved capture](../../../docs/ledger/runs/Method-profiling/README.md#whole-player-capture) before considering another launch.
 
 1. After clearance, stage a fresh campaign preview with `python -B Unity/MethodProfiler/player_stage.py "$project"`. Build the Release player in the Stages slot using the guide.
 2. Under a scheduled profiling hold, run `& Unity/MethodProfiler/player_launch.ps1 $project tour $capture -PlayerRoot $short`. Choose `manual` instead of `tour` for free play. Quit normally to flush the recording.

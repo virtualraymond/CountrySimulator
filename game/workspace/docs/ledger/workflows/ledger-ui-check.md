@@ -2,7 +2,7 @@
 
 Raymond authorizes autonomous UI implementation and validation throughout the current Victoria 3 parity effort. The coordinator decides and coordinates in-game UI checks. Gameplay and simulation permissions remain unchanged. Outside this effort Raymond handles UI testing unless he explicitly delegates specific checks.
 
-Apply the following instructions only within the authorized scope. Start with [UI progress and remaining items](../reference/ui/verification.md). Reuse passing evidence only for unaffected behavior. Check uncovered actions and affected regressions first. After each check, update `workspace/docs/ledger/reference/ui/verification.md` in the guarded game folder, submit through the guard and synchronize the desktop copy with the tested revision, scope, result and remaining items. Keep unresolved fixes, visual-only evidence and untested controls separate. Move only verified outcomes to the completed section.
+Apply the following instructions only within the authorized scope. Start with [UI progress and remaining items](../reference/ui/verification.md). Reuse passing evidence only for unaffected behavior. Check uncovered actions and affected regressions first. After each check, update `workspace/docs/ledger/reference/ui/verification.md` in the private game folder, submit and synchronize the desktop copy with the tested revision, scope, result and remaining items. Keep unresolved fixes, visual-only evidence and untested controls separate. Move only verified outcomes to the completed section.
 
 Prefer [Real Earth](../SETUP.md#test-map-selection) for representative UI evidence when the map is optional. Preserve requested maps and the scenarios needed to reproduce each assigned state. This preference does not authorize extra gameplay.
 
@@ -63,7 +63,7 @@ Approval validates the whole assignment and records a separate decision bound to
 
 Missing captures, temporary waits, untested actions and UI defects do not qualify. Continue independent work and resume dependent checks when available. Track missing gameplay mechanics separately in `mechanical_dependencies`.
 
-Run these commands from the desktop workspace with the full session ID. Before UI implementation each implementing session runs `python -B .codex/archive_check.py ui-start SESSION_ID "scope"`. Use `python -B .codex/archive_check.py ui-status SESSION_ID` to check the exact registered scope, including automatic registration from the guarded task or unique STATUS claim. Repeating the same scope is safe. Verify it before starting another.
+Run these commands from the desktop workspace with the full session ID. Before UI implementation each implementing session runs `python -B .codex/archive_check.py ui-start SESSION_ID "scope"`. Use `python -B .codex/archive_check.py ui-status SESSION_ID` to check the exact registered scope, including automatic registration from the private task or unique STATUS claim. Repeating the same scope is safe. Verify it before starting another.
 
 After `ui-start` and before dividing the work, the coordinator maps Raymond’s original request to the full inventory of assigned screens and states for each responsible UI session. Include tabs, detail views, filters, expanded and collapsed panels, populated and empty results, disabled and selected controls, hover, focus and return paths where applicable. A small art, search or layout task cannot replace this inventory. Register it with `python -B .codex/archive_check.py ui-assign SESSION_ID PATH.json`. For example, this file registers two Construction states.
 
@@ -87,7 +87,7 @@ Save evidence in a thread-specific temporary folder. Verify using Python with Pi
 ```json
 {
   "scope": "exact registered scope",
-  "checkout": "absolute guarded game folder that produced the captures",
+  "checkout": "absolute private game folder that produced the captures",
   "revision": "full 40-character tested commit SHA",
   "assignment_states": [{"screen": "Buildings", "state": "USA opening, expanded"}],
   "screens": [{
