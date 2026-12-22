@@ -1,6 +1,6 @@
 # Unity UI progress and remaining items
 
-Raymond authorizes autonomous UI implementation and validation throughout the current Victoria 3 parity effort. The coordinator decides and coordinates in-game UI checks. Gameplay and simulation permissions remain unchanged. Outside this effort Raymond handles UI testing unless he explicitly delegates specific checks. Follow `ledger-ui-check` from registration through verification.
+Raymond authorizes autonomous UI implementation and validation throughout the current Victoria 3 parity effort. The assignment owner schedules and runs authorized in-game UI checks and reviews the evidence. Gameplay and simulation permissions remain unchanged. Outside this effort Raymond handles UI testing unless he explicitly delegates specific checks. Follow `ledger-ui-check` from registration through verification.
 
 For authorized checks, stay within the approved scope. Start with the remaining fixes, then choose an uncovered action. Move an item to verified only when the observed result supports it. Keep partial results and the untested part together. Reuse unrelated evidence only when the action, its readers and the shared refresh path are unchanged. Retest affected actions after a change or a new failure report. For affected screens compare current 3840 × 2160 Unity captures with matching reference states and verify player actions and visible results separately. Fix and recheck each UI discrepancy. Track missing mechanics separately.
 
@@ -65,7 +65,7 @@ The paused USA [opening](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a
 
 ## Review standard and validations 31–35
 
-Keep all 128 coordinator pairs. Follow the [evidence categories](../../workflows/ledger-ui-check.md#evidence-categories) for exact counterparts and documented **Ledger-specific** designs. Unobserved counterparts remain exact obligations. The following checks provide partial evidence only.
+Keep all 128 original pairs. Follow the [evidence categories](../../workflows/ledger-ui-check.md#evidence-categories) for exact counterparts and documented **Ledger-specific** designs. Unobserved counterparts remain exact obligations. The following checks provide partial evidence only.
 
 **Local HUD reference** · [Paused Russia, 31 July 1866](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Documents/Paradox%20Interactive/Victoria%203/screenshots/2025_10_27_1.png) · 3840 × 2160. The original shows the top bar, Location Finder with `h` entered, Market and interest groups. In the outliner (x 3210–3830, y 930–1150), Right of Assembly is in Implementation with 34% success, 10% stall and four setback slots. The dedicated Politics panel, hover and cancellation states are absent. This image does not establish an 1836 USA match or confirm that mods were disabled.
 
