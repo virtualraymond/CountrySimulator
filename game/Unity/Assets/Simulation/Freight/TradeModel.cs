@@ -92,7 +92,7 @@ namespace Ledger.Simulation
             return total>0 ? Math.Max(0,1-c.Cover*c.Sales*curve.ReserveRatio(p/anchor)/total) : 0;
         }
 
-        static double Release(in Cell c,in PriceCurve curve,double v)
+        internal static double Release(in Cell c,in PriceCurve curve,double v)
         {
             if(c.Sea!=0)return c.Sea>0 ? Math.Max(0,c.Flow+(c.Slope>0?(v-c.Price)/c.Slope:0)) : 0;
             if(v<c.Replace*(1-Eps))return 0;
@@ -116,7 +116,7 @@ namespace Ledger.Simulation
             return Math.Max(0,need+(Reserve(c,curve,x)+lag*Math.Max(0,need)-c.Stock)/Weeks);
         }
 
-        static double Size(in Cell c,in PriceCurve curve,double x,double lag)
+        internal static double Size(in Cell c,in PriceCurve curve,double x,double lag)
         {
             if(c.Sea!=0)return Math.Max(0,c.Flow+(c.Slope>0?.25*(c.Price-x)/c.Slope:0));
             return Size(c,Reserve(c,curve,x),lag);
@@ -130,7 +130,7 @@ namespace Ledger.Simulation
 
         static double Near(double x,double low) => low!=0 ? Math.Max(0,1-(x-low)/(Tier*Math.Abs(low))) : 1;
 
-        static void Settle(ref Cell c,in PriceCurve curve,double cost)
+        internal static void Settle(ref Cell c,in PriceCurve curve,double cost)
         {
             c.Parity=cost<double.PositiveInfinity ? Math.Max(cost,c.Base*PriceCurve.Floor) : double.PositiveInfinity;
             c.Replace=c.Sea==0 && c.Parity<double.PositiveInfinity &&

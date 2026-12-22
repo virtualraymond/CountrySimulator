@@ -21,6 +21,10 @@ namespace Ledger.Simulation
         // Imported lots remain first with their original save fields. New
         // shipments have a fixed schema and stay typed until capture.
         internal List<ShipmentLedger.Shipment> Dispatched;
+        internal ShipmentList Shipments;
+        internal Infrastructure Infra;
+        internal TradeBlocks Blocks;
+        internal PoolPlanner.Buffers PoolBuffers;
         internal NativeMigration.OriginBook Origins;
         // Once all panel readers have consumed weekly work, cached marker
         // references must not keep their parent containers and annotations alive.

@@ -21,21 +21,17 @@ namespace Ledger.Simulation
             NativeTrade.Expire(w,reasons,scratch);
             if (w.State["continent"]?["overseas"] is JObject) NativeTrade.Overseas(w,reasons,scratch);
             Land(w,reasons,scratch);
+            PoolPlanner.Retire(w);
             scratch["inventory"] = NativeTraders.Inventory(w,true);
-            var pricing=NativeRoutes.Book(w);
-            NativeRoutes.Run(w,reasons,scratch,pricing);
-            scratch.Remove("openingPacket");
             if (!end) yield return "routes";
-            var p = new Planner(w,reasons,scratch,pricing,searched:true);
-            if (end) yield return "shipments";
-            p.Prepare();
-            if (!end) yield return "needs";
-            p.Book();
+            PoolPlanner.Run(w,reasons,scratch);
+            scratch.Remove("openingPacket");
+            if (end) yield return "shipments"; else yield return "needs";
             if (end) NativeServices.MonthEnd(w,reasons,scratch);
         }
 
         public static void Dispatch(NativeWorld w,JArray reasons,JObject scratch) =>
-            NativeDispatch.Run(w,reasons,scratch);
+            FlatDispatch.Run(w,reasons,scratch);
 
         internal static void Land(NativeWorld w,JArray reasons,JObject scratch)
         {
@@ -47,21 +43,9 @@ namespace Ledger.Simulation
             double[] A(JToken marker) => w.Column<double>(marker);
             var transit=A(s["stocks"]["inTransit"]);
             var cargo=w.Dispatched;
-            var cells=w.RouteBuffers==null ? null : w.RouteBuffers.Freight??=new Planner.Cells();
-            var routes=cells?.Arrivals??new Dictionary<string,TradeRow>();
-            routes.Clear();
             bool delivering=lots.Count>0 || cargo?.Count>0;
-            foreach (var r in TradeRows.Get(w))
-            {
-                int weeks=r.SeedWeeks;
-                r.Arrived = weeks>0 ? r.Seed ?? 0 : 0;
-                if (weeks>0) r.SeedWeeks=weeks-1;
-                if(delivering)routes[r.Key]=r;
-            }
             void Deliver(int g,int dst,int n,double q,string key)
             {
-                if(q>0 && key!=null && routes.TryGetValue(key,out var route))
-                    route.Arrived = route.Arrived+q;
                 if (dst<0)
                 {
                     if (q>0) NativeTrade.SellTo(w,reasons,scratch,~dst,g,q,n);
@@ -93,7 +77,6 @@ namespace Ledger.Simulation
                 }
                 cargo.RemoveRange(keep,cargo.Count-keep);
             }
-            routes.Clear();
             // Detach survivors before reinsertion so long voyages do not copy their lots each week.
             if(remaining.Count!=lots.Count)
             {

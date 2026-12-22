@@ -154,6 +154,10 @@ function emptyRec(p) { return !Object.keys(p.in).length && !Object.keys(p.out).l
 const ourGood = (g) => V3G[g] ?? g;
 const sumGood = (side) => { const r = {}; for (const [g, q] of Object.entries(side)) { const o = ourGood(g); r[o] = (r[o] ?? 0) + q; } return r; };
 
+const INFRA = { 'port.sailing_quays': 3, 'port.industrial_port': 4, 'port.modern_port': 5,
+  'railway.iron_rails': 20, 'railway.steel_rails': 25, 'railway.steam_trains_principle_transport_3': 30,
+  'railway.electric_trains': 30, 'railway.electric_trains_principle_transport_3': 40,
+  'railway.diesel_trains': 40, 'railway.diesel_trains_principle_transport_3': 55 };
 export function build({ legacy = read('tools/methods-legacy.json'), goods = read('data/tables/goods.json'), services = read('data/tables/services.json'),
   profs = read('data/tables/professions.json'), techs = read('data/tables/techs.json'), buildings = read('data/tables/buildings.json'),
   prev = read('tools/methods-prev.json'), v3 = loadV3() } = {}) {
@@ -318,6 +322,8 @@ export function build({ legacy = read('tools/methods-legacy.json'), goods = read
     for (const xid of EXTRA_TECHNIQUES[b] ?? []) { const r = prev.methods.find((x) => x.id === xid); techRows.push({ ...r, group: 'technique', order: techRows.length + 1 }); ids.add(xid); }
     if (!techRows.length) throw new Error(`${b}: no technique left`);
     replacements(techRows, v3);
+    // Victoria 3's state infrastructure per level (11_private_infrastructure.txt).
+    for (const r of techRows) if (INFRA[r.id]) r.infra = INFRA[r.id];
     out.methods.push(...techRows);
 
     // ---- step groups

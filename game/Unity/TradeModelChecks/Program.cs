@@ -6,6 +6,7 @@ using Ledger.Simulation;
 using Ledger.Simulation.Markets;
 using Newtonsoft.Json.Linq;
 
+if(args.Length>3 && args[0]=="flat")return FlatCampaign.Run(args);
 if(args.Length>1 && args[0]=="vectors")return TradeVectors.Run(args[1]);
 if(args.Length>0 && args[0]=="run")return TradeCampaign.Run(args);
 if(args.Length>4 && args[0]=="reload")return TradeCampaign.Reload(args);

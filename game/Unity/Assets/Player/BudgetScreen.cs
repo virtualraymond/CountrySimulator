@@ -426,7 +426,9 @@ namespace Ledger.Player
                         }
                     }
                 }
-                Item("Tariffs","",(double)f["taxWeek"][5],1,e=>ReportLink(e,"Set tariffs in Trade",()=>Open("trade")),tip:"Tariffs are set per good in Trade");
+                double tolls=(double?)f["roadTolls"]??0;
+                Item("Tariffs and road tolls","",(double)f["taxWeek"][5],1,e=>ReportLink(e,"Set tariffs in Trade",()=>Open("trade")),
+                    tip:$"Tariffs {Money((double)f["taxWeek"][5]-tolls)}, road tolls {Money(tolls)}. Tariffs are set per good in Trade");
                 Item("Stamp duties and licence fees","",(double)books["levy"],1,tip:"Collected this week from share and building stamp duties and licence fees on buildings.");
                 Item("Minting","",(double)books["mint"],1,null,"mint:"+nation);
                 if((bool?)books["levies"]?["on"]!=true)return;

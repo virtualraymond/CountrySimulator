@@ -145,7 +145,7 @@ namespace Ledger.Simulation
             var taxWeek=Slice(w,flows["taxWeek"],n,6); var spendWeek=Slice(w,flows["spendWeek"],n,18);
             var duty=Slice(w,f["duty"],n,Count(w,"nGoods")); var level=Slice(w,f["level"],n,18);
             var fiscal=JObject.FromObject(new {cap=1+.25*N(w,"publicSpending",n),open=Enumerable.Range(0,5).Select(i=>TaxOpen(w,n,i)),
-                autoBudget=V(w,(s["ai"] as JObject)?["autoBudget"],n),taxWeek,spendWeek,on=Slice(w,f["on"],n,5),
+                autoBudget=V(w,(s["ai"] as JObject)?["autoBudget"],n),taxWeek,spendWeek,roadTolls=flows["roadTolls"] is JObject ? V(w,flows["roadTolls"],n) : 0,on=Slice(w,f["on"],n,5),
                 rate=Slice(w,f["rate"],n,5),band=Slice(w,f["band"],n,3),duty,level});
             foreach(string k in new[]{"works","worksPaused","worksAutoPause","forced","pace"}) fiscal[k]=V(w,f[k],n);
             view["fiscal"]=fiscal;

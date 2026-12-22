@@ -280,7 +280,7 @@ namespace Ledger.Simulation
                 }
             bool finance=state["fin"] is JObject, defaultBases=markets["base"]==null;
             var seeds=scratch.Annotation<NativeTraders.FreightOrders>()?.Seeds;
-            var routes=TradeRows.Get(w);
+            TradeRows routes=null;
             Func<int,double> seed=tag => seeds!=null && tag<seeds.Length ? seeds[tag] :
                 routes!=null && tag<routes.Count ? routes[tag].SeedFlow : 0;
             var curves=FlowPlanning.Prices(c.Tables);

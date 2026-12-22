@@ -1,0 +1,125 @@
+using System;
+using System.Collections.Generic;
+using Newtonsoft.Json.Linq;
+
+namespace Ledger.Simulation
+{
+    // One infrastructure number and one fee per state. Goods leaving and goods
+    // entering use it; states in between are not used.
+    internal sealed class Infrastructure
+    {
+        internal const double Fee=.24, PerInfra=1, Rise=.5, Fall=.25;
+        internal double[] Basic,Rail,Port;   // supply by source
+        internal double[] Supply,Used;       // bulk units a week
+        internal double[] Half;              // this week's fee per bulk at this state
+        internal double[] Refused;           // best earnings per bulk turned away
+
+        internal static double BasicFor(double people,bool coastal,bool capital,bool townPlanning)
+        {
+            double rate=townPlanning ? 3 : 2;
+            double limit=40+(coastal?10:0)+(capital?20:0)+(townPlanning?20:0);
+            return 3+Math.Min(limit,rate*people/100000)*(1+(coastal?.05:0)+(capital?.10:0));
+        }
+
+        internal static Infrastructure Read(NativeWorld w)
+        {
+            var t=NativeData.Tables(w.Data);
+            var s=w.State;
+            int S=Scalar.Integer(s["dims"]["nStates"]), N=Scalar.Integer(s["dims"]["nNations"]);
+            var infra=w.Infra;
+            if(infra==null || infra.Basic.Length!=S)
+                w.Infra=infra=new Infrastructure { Basic=new double[S],Rail=new double[S],Port=new double[S],
+                    Supply=new double[S],Used=new double[S],Half=new double[S],Refused=new double[S] };
+            Array.Clear(infra.Rail,0,S); Array.Clear(infra.Port,0,S);
+            Array.Clear(infra.Used,0,S); Array.Clear(infra.Refused,0,S);
+            var owner=w.Column<int>(s["states"]["nation"]);
+            var people=w.Column<double>(s["households"]["pop"]);
+            int ages=people.Length/S;
+            var tech=s["nations"]["tech"] is JObject known ? w.Column(known) : null;
+            int planning=t.Has("techs") ? t["techs"].IndexOf("S-AD8") : -1;
+            var capital=new int[N];
+            for(int n=0;n<N;n++)capital[n]=t["states"].IndexOf((string)t["nations"][n]["capital"]??"");
+            for(int i=0;i<S;i++)
+            {
+                double pop=0;
+                // Household population is counted in thousands.
+                for(int k=i*ages;k<(i+1)*ages;k++)pop+=people[k]*1000;
+                var zone=t["states"][i]["seaZone"];
+                int n=owner[i];
+                bool owned=(uint)n<(uint)N;
+                infra.Basic[i]=BasicFor(pop,zone!=null && zone.Type!=JTokenType.Null,owned && capital[n]==i,
+                    owned && planning>=0 && tech!=null &&
+                    Convert.ToDouble(tech.GetValue(n*t["techs"].Count+planning))==1);
+            }
+            var perLevel=Levels(t);
+            var bonus=NativeRoutes.RailBonus(w,N);
+            var transport=NativeRoutes.Transport(w);
+            foreach(var (state,b) in transport.Ports)
+                infra.Port[state]+=NativeRoutes.Open(b)*PerLevel(perLevel,b,"port");
+            foreach(var (state,b) in transport.Railways)
+            {
+                int n=owner[state];
+                infra.Rail[state]+=NativeRoutes.Open(b)*PerLevel(perLevel,b,"railway")*(1+((uint)n<(uint)N ? bonus[n] : 0));
+            }
+            var saved=s["infra"]?["half"] is JObject h ? w.Column<double>(h) : null;
+            for(int i=0;i<S;i++)
+            {
+                infra.Basic[i]*=PerInfra; infra.Rail[i]*=PerInfra; infra.Port[i]*=PerInfra;
+                infra.Supply[i]=infra.Basic[i]+infra.Rail[i]+infra.Port[i];
+                infra.Half[i]=saved!=null && saved.Length==S ? saved[i] : Fee/2;
+            }
+            return infra;
+        }
+
+        static readonly System.Runtime.CompilerServices.ConditionalWeakTable<GameTables,Dictionary<string,double>> levels=new();
+        static Dictionary<string,double> Levels(GameTables t) => levels.GetValue(t,tables=>
+        {
+            var all=new Dictionary<string,double>();
+            foreach(var row in tables.Rows("methods"))
+                if(row["infra"]!=null)
+                {
+                    all[(string)row["id"]]=(double)row["infra"];
+                    // The first technique stands for a building with no method of its own.
+                    if((int?)row["order"]==1)all[(string)row["building"]]=(double)row["infra"];
+                }
+            return all;
+        });
+        static double PerLevel(Dictionary<string,double> all,JToken building,string type) =>
+            building["method"]?.Type==JTokenType.String && all.TryGetValue(Scalar.Text(building["method"]),out double v) ? v :
+                all.TryGetValue(type,out double first) ? first : 0;
+
+        // Ends below zero are overseas and use no space here.
+        internal bool Fits(int src,int dst,double bulk) =>
+            (src<0 || Used[src]+bulk<=Supply[src]+1e-9) && (dst<0 || Used[dst]+bulk<=Supply[dst]+1e-9);
+
+        internal void Take(int src,int dst,double bulk)
+        {
+            if(src>=0)Used[src]+=bulk;
+            if(dst>=0)Used[dst]+=bulk;
+        }
+
+        // A fee rises after cargo was turned away. Otherwise it falls back in
+        // proportion to the free share, so a full state holds it.
+        internal void SetNextFee()
+        {
+            for(int s=0;s<Half.Length;s++)
+            {
+                if(Refused[s]>0)Half[s]+=Rise*Refused[s];
+                else Half[s]+=Fall*(Supply[s]>0 ? Math.Max(0,1-Used[s]/Supply[s]) : 1)*(Fee/2-Half[s]);
+            }
+        }
+
+        internal void Save(NativeWorld w,double[] next)
+        {
+            var row=w.State["infra"] as JObject;
+            if(row==null)w.State["infra"]=row=new JObject();
+            void Put(string key,double[] values)
+            {
+                if(row[key] is JObject marker && w.Column(marker) is double[] old && old.Length==values.Length)
+                    Array.Copy(values,old,values.Length);
+                else row[key]=w.AddColumn((double[])values.Clone());
+            }
+            Put("basic",Basic); Put("rail",Rail); Put("port",Port); Put("used",Used); Put("half",next);
+        }
+    }
+}

@@ -97,7 +97,7 @@ namespace Ledger.Simulation
                 Grain = T["goods"].IndexOf(Scalar.Text(T.Find("needs","staple_food")?["goods"]?.First?["good"]) ?? "grain");
                 if (Grain < 0) Grain = T["goods"].IndexOf("grain");
                 Sector = recipes.ServiceIndex("construction");
-                Cart = recipes.ServiceIndex("haulage");
+                Cart = -1;   // haulage demand is retired
             }
             public JObject Building(int b) => (JObject)buildings[b];
             public void Reason(JObject obj) { obj["week"] = W.State["week"]; Reasons.Add(obj); }

@@ -60,36 +60,26 @@ namespace Ledger.Simulation
                     for(int k=Held.Length-1;k>=0;k--)
                         if(Held[k]>0 || Inflow!=null && (Inflow[k]!=0 || Landed[k]>0))Include(k);
                 }
-                var routes=TradeRows.Get(w);
-                FirstRoute=new int[area];
-                NextRoute=new int[routes.Count];
-                foreach (var route in routes)
+                // Goods landing within a week stand in for the old routes' pace.
+                int week=Scalar.Integer(w.State["week"]);
+                void Coming(int nation,int dst,int good,double quantity,int arrival)
                 {
-                    int dst = route.Dst, good = route.Good;
-                    if (dst >= 0 && route.Avg > 0)
-                    {
-                        int key = route.Nation * area + dst * width + good;
-                        Plan.TryGetValue(key, out double amount);
-                        Plan[key] = amount + route.Avg.Value;
-                    }
+                    if(dst<0 || arrival>week+1)return;
+                    int key=nation*area+dst*width+good;
+                    Plan.TryGetValue(key,out double amount);
+                    Plan[key]=amount+quantity;
                 }
-                // Prepend in reverse so equal bids settle in route order.
-                // Zero marks an empty cell. Other entries are row index + 1.
-                for(int i=routes.Count-1;i>=0;i--)
-                {
-                    var route=routes[i];
-                    // Orders are final here. Most routes buy nothing this week.
-                    if(route.Src<0 || !(route.Order>0))continue;
-                    int cell=route.Src*width+route.Good;
-                    NextRoute[i]=FirstRoute[cell];
-                    FirstRoute[cell]=i+1;
-                }
+                foreach(var lot in trade["lots"])
+                    Coming(Scalar.Integer(lot["nation"]),Scalar.Integer(lot["dst"]),Scalar.Integer(lot["good"]),
+                        Scalar.Real(lot["qty"]),Scalar.Integer(lot["arrive"]));
+                if(w.Dispatched!=null)foreach(var lot in w.Dispatched)
+                    Coming(lot.Nation,lot.Destination,lot.Good,lot.Quantity,lot.Arrival);
+                var list=ShipmentList.Get(w);
+                FirstRoute=list.First;
+                NextRoute=list.Next??System.Array.Empty<int>();
                 if (Inflow != null && Sold != null)
                     foreach (int k in Plan.Keys)
-                    {
-                        if (Sold[k] >= 0) continue;
-                        Include(k);
-                    }
+                        if (!(Sold[k] >= 0)) Include(k);
             }
         }
 
@@ -213,14 +203,13 @@ namespace Ledger.Simulation
         {
             int first=orders.FirstRoute[book.State*orders.Goods+book.Item];
             if(first==0)return;
-            var routes=TradeRows.Get(w);
+            var list=ShipmentList.Get(w);
             for(int i=first-1;i>=0;i=orders.NextRoute[i]-1)
             {
-                var r=routes[i];
-                if (!(r.Order > 0)) continue;
-                double conv = r.Conv > 0 ? r.Conv : 1.03;
-                double bid = (Destination(w, orders, r.Dst, book.Item) - (r.Landed - conv * r.SrcPrice)) / conv;
-                if (bid > 0) book.AddBuy(Holder.Trader, r.Nation, r.Order, bid, BuyerClass.Trader, tag: i);
+                ref var s=ref list.Rows[i];
+                if (!(s.Order > 0)) continue;
+                double offer = (Destination(w, orders, s.Dst, book.Item) - s.Fixed) / s.Conv;
+                if (offer > 0) book.AddBuy(Holder.Trader, s.Nation, s.Order, offer, BuyerClass.Trader, tag: i);
             }
         }
 
@@ -594,6 +583,7 @@ namespace Ledger.Simulation
         internal sealed class Purchases
         {
             internal readonly TradeRows Routes;
+            internal readonly ShipmentList Shipments;
             internal readonly FreightOrders Freight;
             internal readonly int[] Nation;
             internal readonly double[] Par,Spent;
@@ -601,6 +591,7 @@ namespace Ledger.Simulation
             internal int Width;
             internal Purchases(NativeWorld w,JObject scratch)
             {
+                Shipments=ShipmentList.Get(w);
                 Routes=TradeRows.Get(w);
                 Freight=scratch.Annotation<FreightOrders>();
                 Nation=w.Column<int>(w.State["states"]["nation"]);
@@ -634,16 +625,16 @@ namespace Ledger.Simulation
                 NoteService(scratch,data,id,tag,qty,units,cost,state);
                 return;
             }
-            var r = data.Routes[tag];
-            state = r.Src;
-            r.Bought = r.Bought + units;
-            r.Waiting = r.Waiting + units;
+            ref var s=ref data.Shipments.Rows[tag];
+            state=s.Src;
+            int good=s.Good;
+            s.Bought+=units;
             if(data.Stocks==null)
             {
                 data.Stocks=Values(w,w.State["stocks"]["qty"]);
                 data.Width=Width(w);
             }
-            data.Stocks[state*data.Width+r.Good]+=units;
+            data.Stocks[state*data.Width+good]+=units;
             NoteSpent(data,id,state,cost);
         }
 

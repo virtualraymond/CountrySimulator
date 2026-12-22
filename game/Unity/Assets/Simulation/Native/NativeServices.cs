@@ -146,7 +146,7 @@ namespace Ledger.Simulation
                     if(!compact)
                     {
                         if(prepared!=null)freight.PostPrepared(book,prepared,currentPrices,cell);
-                        else NativeTraders.PostFreightBuys(w,book,freight,currentPrices,cell);
+                        else if(freight!=null)NativeTraders.PostFreightBuys(w,book,freight,currentPrices,cell);
                     }
                     int slot=(uint)nation[s]<(uint)laws.Length ? nation[s] : laws.Length;
                     if(book.BuyCount>0 && seen[slot]!=k+1)

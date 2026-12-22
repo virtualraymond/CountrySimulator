@@ -477,7 +477,7 @@ namespace Ledger.Simulation
             return Field("ref")[i] * Field("cycle")[i] * Overseas.DepthFactor(sum + Math.Max(0, Field("inbound")[i]), Field("normal")[i]) * factor;
         }
 
-        static double Open(JToken b) => Scalar.OptionalFlag(b["closed"]) == true || Scalar.OptionalFlag(b["mothballed"]) == true ?
+        internal static double Open(JToken b) => Scalar.OptionalFlag(b["closed"]) == true || Scalar.OptionalFlag(b["mothballed"]) == true ?
             0 : Math.Max(0, Scalar.Real(b["capacity"]) - Math.Max(0, Scalar.OptionalReal(b["moth"]) ?? 0));
 
         // A campaign appends new buildings and closes retired ones in place.
@@ -487,6 +487,7 @@ namespace Ledger.Simulation
             internal readonly JArray Source;
             internal readonly int Count;
             internal readonly List<(int State,JObject Building)> Ports=new(),Railways=new();
+            internal readonly List<int> PortRows=new(),RailRows=new();   // building index of each
             internal readonly List<JObject> Shipping=new();
             static readonly System.Runtime.CompilerServices.ConditionalWeakTable<GameTables,HashSet<string>> shippingTypes=new();
 
@@ -512,17 +513,19 @@ namespace Ledger.Simulation
                 Source=rows;
                 Count=rows.Count;
                 var types=shippingTypes.GetValue(t,tables=>ShippingTypes(tables));
+                int row=-1;
                 foreach(JObject b in rows)
                 {
+                    row++;
                     string type=BuildingMetrics.KindOf(b);
-                    if(type=="port")Ports.Add((BuildingMetrics.StateOf(b),b));
-                    else if(type=="railway")Railways.Add((BuildingMetrics.StateOf(b),b));
+                    if(type=="port"){Ports.Add((BuildingMetrics.StateOf(b),b));PortRows.Add(row);}
+                    else if(type=="railway"){Railways.Add((BuildingMetrics.StateOf(b),b));RailRows.Add(row);}
                     if(types.Contains(type))Shipping.Add(b);
                 }
             }
         }
 
-        static TransportBuildings Transport(NativeWorld w)
+        internal static TransportBuildings Transport(NativeWorld w)
         {
             var rows=(JArray)w.State["buildings"];
             var index=w.TransportIndex;
@@ -537,6 +540,26 @@ namespace Ledger.Simulation
             var levels = new double[Scalar.Integer(w.State["dims"]["nStates"])];
             foreach (var port in Transport(w).Ports) levels[port.State] += Open(port.Building);
             return levels;
+        }
+
+        // Power bloc principles add a tenth each to what railways carry.
+        internal static double[] RailBonus(NativeWorld w,int nations)
+        {
+            var bonus=new double[nations];
+            var diplo=w.State["diplo"] as JObject;
+            if(!(diplo?["blocs"] is JArray blocs) || diplo["union"]==null)return bonus;
+            var union=Values<sbyte>(w,diplo["union"]);
+            if(union==null)return bonus;
+            for(int n=0;n<nations;n++)
+            {
+                if(union[n]<0)continue;
+                JToken active=null;
+                foreach(var b in blocs)if(Scalar.Integer(b["leader"])==union[n]){active=b;break;}
+                if(!(active?["principles"] is JObject principles))continue;
+                foreach(var group in new[]{"internal_trade","market_unification","transport"})
+                    if(Scalar.OptionalInteger(principles[group])>0)bonus[n]+=.1;
+            }
+            return bonus;
         }
 
         public static RouteCosts.Book Book(NativeWorld w)
@@ -562,7 +585,7 @@ namespace Ledger.Simulation
             if (diplo?["warPts"] is JArray points)
                 foreach (var e in points) book.WarPoints.Add((Scalar.Integer(e["importer"]), Scalar.Integer(e["exporter"]), Scalar.Integer(e["good"])));
 
-            var infra = new double[book.TradeAdvantage.Length];
+            var infra = RailBonus(w,book.TradeAdvantage.Length);
             if (diplo?["blocs"] is JArray blocs && book.Union != null)
                 for (int n = 0; n < infra.Length; n++)
                 {
@@ -570,8 +593,6 @@ namespace Ledger.Simulation
                     var active = blocs.FirstOrDefault(b => Scalar.Integer(b["leader"]) == book.Union[n]);
                     if (!(active?["principles"] is JObject principles)) continue;
                     if (Scalar.OptionalInteger(principles["external_trade"]) > 0) book.TradeAdvantage[n] = .25;
-                    foreach (var group in new[] { "internal_trade", "market_unification", "transport" })
-                        if (Scalar.OptionalInteger(principles[group]) > 0) infra[n] += .1;
                 }
             var output = new double[book.Nation.Length];
             var transport=Transport(w);
