@@ -702,7 +702,7 @@ namespace Ledger.Simulation
                 {
                     ref var s=ref list.Rows[rows[k]];
                     double need=Math.Max(0,Need(s));
-                    if(left<need)s.Order*=left/need;
+                    if(left<need){s.Order*=left/need;s.Unfunded=true;}
                     left=Math.Max(0,left-need);
                 }
             }
@@ -730,7 +730,8 @@ namespace Ledger.Simulation
                 ref var s=ref list.Rows[i];
                 if(any && (s.Src>=0 && over[s.Src] || s.Dst>=0 && over[s.Dst]))
                 {
-                    key[count]=(s.Guarantor>=0 ? -1e18 : 0)-s.Earn;
+                    // Earnings are in the buyer's money; rank them all in gold.
+                    key[count]=(s.Guarantor>=0 ? -1e18 : 0)-s.Earn*Tariffs.FxRate(book.Par,s.Dst>=0 ? book.Nation[s.Dst] : Tariffs.Gold,Tariffs.Gold);
                     rest[count++]=i;
                 }
                 else infra.Take(s.Src,s.Dst,s.Order*Bulk(s.Good));

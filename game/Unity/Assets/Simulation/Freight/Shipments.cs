@@ -12,6 +12,7 @@ namespace Ledger.Simulation
         internal double Tariff,Subsidy,ExpTariff,ImpSub;
         internal double Earn;                              // profit per bulk, for ranking
         internal double CostUnit;                          // landed less the merchant's margin
+        internal bool Unfunded;                            // cut by the merchant's cash this week; not saved
         internal double Landed => Conv*SrcPrice+Fixed;
     }
 

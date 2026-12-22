@@ -12,6 +12,7 @@ namespace Ledger.Simulation
         internal double[] Basic,Rail,Port;   // supply by source
         internal double[] Supply,Used;       // bulk units a week
         internal double[] Half;              // this week's fee per bulk at this state
+        internal double[] Rest;              // where that fee settles: Fee/2 of gold in the owner's money
         internal double[] Refused;           // best earnings per bulk turned away
 
         internal static double BasicFor(double people,bool coastal,bool capital,bool townPlanning)
@@ -29,7 +30,7 @@ namespace Ledger.Simulation
             var infra=w.Infra;
             if(infra==null || infra.Basic.Length!=S)
                 w.Infra=infra=new Infrastructure { Basic=new double[S],Rail=new double[S],Port=new double[S],
-                    Supply=new double[S],Used=new double[S],Half=new double[S],Refused=new double[S] };
+                    Supply=new double[S],Used=new double[S],Half=new double[S],Rest=new double[S],Refused=new double[S] };
             Array.Clear(infra.Rail,0,S); Array.Clear(infra.Port,0,S);
             Array.Clear(infra.Used,0,S); Array.Clear(infra.Refused,0,S);
             var owner=w.Column<int>(s["states"]["nation"]);
@@ -62,11 +63,14 @@ namespace Ledger.Simulation
                 infra.Rail[state]+=NativeRoutes.Open(b)*PerLevel(perLevel,b,"railway")*(1+((uint)n<(uint)N ? bonus[n] : 0));
             }
             var saved=s["infra"]?["half"] is JObject h ? w.Column<double>(h) : null;
+            var par=Par(w);
             for(int i=0;i<S;i++)
             {
                 infra.Basic[i]*=PerInfra; infra.Rail[i]*=PerInfra; infra.Port[i]*=PerInfra;
                 infra.Supply[i]=infra.Basic[i]+infra.Rail[i]+infra.Port[i];
-                infra.Half[i]=saved!=null && saved.Length==S ? saved[i] : Fee/2;
+                double local=Local(par,owner[i]);
+                infra.Rest[i]=Fee/2*local;
+                infra.Half[i]=saved!=null && saved.Length==S ? saved[i]*local : infra.Rest[i];
             }
             return infra;
         }
@@ -91,6 +95,12 @@ namespace Ledger.Simulation
         static double Saved(NativeWorld w,string key,int s) =>
             w.State["infra"]?[key] is JObject column && w.Column<double>(column) is var values && s<values.Length ? values[s] : 0;
 
+        // Fees are saved in gold, so a devaluation or a new owner leaves no stale
+        // amount. In memory they are in the money of the state's owner.
+        static double[] Par(NativeWorld w) => w.State["nations"]["par"] is JObject rates ? w.Column<double>(rates) : null;
+        // One gold unit in the owner's money. An unowned state keeps gold.
+        static double Local(double[] par,int owner) => par!=null && (uint)owner<(uint)par.Length ? Tariffs.FxRate(par,Tariffs.Gold,owner) : 1;
+
         // What reports and forecasts read: this week's use and the fee now quoted.
         // A campaign that has not planned a week yet is measured here.
         internal sealed class Reading
@@ -104,8 +114,16 @@ namespace Ledger.Simulation
             int states=Scalar.Integer(w.State["dims"]["nStates"]);
             double[] Get(string key) => w.State["infra"]?[key] is JObject column && w.Column<double>(column) is var values &&
                 values.Length==states ? values : null;
-            var r=new Reading { Basic=Get("basic"),Rail=Get("rail"),Port=Get("port"),Used=Get("used"),Half=Get("half") };
-            if(r.Basic!=null && r.Rail!=null && r.Port!=null && r.Used!=null && r.Half!=null)return r;
+            var gold=Get("half");
+            var r=new Reading { Basic=Get("basic"),Rail=Get("rail"),Port=Get("port"),Used=Get("used") };
+            if(r.Basic!=null && r.Rail!=null && r.Port!=null && r.Used!=null && gold!=null)
+            {
+                var owner=w.Column<int>(w.State["states"]["nation"]);
+                var par=Par(w);
+                r.Half=new double[states];
+                for(int s=0;s<states;s++)r.Half[s]=gold[s]*Local(par,owner[s]);
+                return r;
+            }
             var live=Read(w);
             return new Reading { Basic=(double[])live.Basic.Clone(),Rail=(double[])live.Rail.Clone(),
                 Port=(double[])live.Port.Clone(),Used=new double[states],Half=(double[])live.Half.Clone() };
@@ -142,7 +160,8 @@ namespace Ledger.Simulation
             var all=Levels(NativeData.Tables(w.Data));
             double level=(all.TryGetValue(type,out double v) ? v : 0)*PerInfra;
             double supply=Saved(w,"basic",s)+Saved(w,"rail",s)+Saved(w,"port",s);
-            return supply+level>0 ? 2*Saved(w,"half",s)*Saved(w,"used",s)*level/(supply+level) : 0;
+            double half=Saved(w,"half",s)*Local(Par(w),w.Column<int>(w.State["states"]["nation"])[s]);
+            return supply+level>0 ? 2*half*Saved(w,"used",s)*level/(supply+level) : 0;
         }
 
         // Ends below zero are overseas and use no space here.
@@ -162,7 +181,7 @@ namespace Ledger.Simulation
             for(int s=0;s<Half.Length;s++)
             {
                 if(Refused[s]>0)Half[s]+=Rise*Refused[s];
-                else Half[s]+=Fall*(Supply[s]>0 ? Math.Max(0,1-Used[s]/Supply[s]) : 1)*(Fee/2-Half[s]);
+                else Half[s]+=Fall*(Supply[s]>0 ? Math.Max(0,1-Used[s]/Supply[s]) : 1)*(Rest[s]-Half[s]);
             }
         }
 
@@ -176,7 +195,11 @@ namespace Ledger.Simulation
                     Array.Copy(values,old,values.Length);
                 else row[key]=w.AddColumn((double[])values.Clone());
             }
-            Put("basic",Basic); Put("rail",Rail); Put("port",Port); Put("used",Used); Put("half",next);
+            var owner=w.Column<int>(w.State["states"]["nation"]);
+            var par=Par(w);
+            var gold=new double[next.Length];
+            for(int s=0;s<gold.Length;s++)gold[s]=next[s]/Local(par,owner[s]);
+            Put("basic",Basic); Put("rail",Rail); Put("port",Port); Put("used",Used); Put("half",gold);
         }
     }
 }
