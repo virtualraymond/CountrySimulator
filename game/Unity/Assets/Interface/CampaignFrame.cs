@@ -495,7 +495,7 @@ namespace Ledger.Player
         {
             var heading=Band(box,80);
             heading.name="construction-heading";
-            heading.style.backgroundImage=frame;
+            QueueFrameArt(heading,frame);
             var title=Inscription(heading,"<size=26>C</size>ONSTRUCTION",19);
             title.name="construction-title";
             title.pickingMode=PickingMode.Ignore;
@@ -512,7 +512,20 @@ namespace Ledger.Player
             title.style.textShadow=new TextShadow{offset=new Vector2(0,1),blurRadius=1,color=Color.black};
             void ActionSeal(string key,string tip,Action action,float left)
             {
-                var button=Seal(heading,key,tip,42,action);
+                var face=QueueLayer("cq-header-button-base-01");
+                var glyph=QueueLayer(key=="ui-ic-back"?"cq-header-back-glyph-01":"cq-header-close-glyph-01");
+                bool painted=face!=null && glyph!=null;
+                // The original Seal draws its own back/close glyph via generateVisualContent.
+                var button=Seal(heading,painted?"ui-ic-coin":key,tip,42,action);
+                if(painted)
+                {
+                    button.Clear();
+                    button.text="";
+                    button.style.backgroundImage=face;
+                    int side=key=="ui-ic-back"?21:17;
+                    button.Add(new Image{image=glyph,scaleMode=ScaleMode.ScaleToFit,pickingMode=PickingMode.Ignore,
+                        style={width=side,height=side}});
+                }
                 PlaceBox(button,left,23,42,42);
                 button.RegisterCallback<PointerEnterEvent>(_=>button.style.scale=new Scale(new Vector3(1.05f,1.05f,1)));
                 button.RegisterCallback<PointerLeaveEvent>(_=>button.style.scale=StyleKeyword.Null);
