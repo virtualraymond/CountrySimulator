@@ -1,9 +1,8 @@
 import { meta } from '../core/pop/state.js';
 import { ports } from '../core/trade/legs.js';
-import { portLevelsOf } from '../core/pop/disease.js';
 import { homeProspects, mobility, UNREACHABLE } from '../core/pop/migration.js';
 import { canMigrate } from '../core/labour/landReform.js';
-import { yearOf, sailWeeks } from '../core/pop/abroad.js';
+import { yearOf, sailWeeks, portLevelsOf } from '../core/pop/abroad.js';
 
 export function* emigration({world:w,tables,date},I,mf,LW,exits) {
   const m=meta(tables), S=w.dims.nStates, P=m.nP, R=m.nR, p=w.pop;

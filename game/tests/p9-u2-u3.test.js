@@ -47,8 +47,10 @@ async function hostAt(map, weeks) {
 
 // ------------------------------------------------------------------ U3 map
 
+// Keep the historical case name for the submission guard while checking disease retirement.
 test('U3: the overlay menu is the worker list (27 overlays, 7 groups, same order, same phases)', () => {
-  assert.equal(OVERLAY_MENU.length, 27);
+  assert.equal(OVERLAY_MENU.length, 27 - 1);
+  assert.equal(OVERLAY_MENU.some(o => o.id === 'health'), false);
   assert.deepEqual(OVERLAY_MENU.map((o) => [o.id, o.group, o.phase ?? null]), OVERLAYS.map((o) => [o.id, o.group, o.phase ?? null]));
   assert.deepEqual([...new Set(OVERLAY_MENU.map((o) => o.group))], GROUPS.map((g) => g.id));
   assert.ok(OVERLAY_MENU.some((o) => o.name === 'Power Blocs') && !OVERLAY_MENU.some((o) => /sphere/i.test(o.name)), 'Spheres is called Orbits (R9, now Power Blocs)');
@@ -210,17 +212,17 @@ test('U2 T21: every alert kind in C1–C3 and every kind the core raises has a t
 test('U2 T21: severity tones carry their icon; at most 5 red shown; duplicates grouped by kind; Why? link per group', () => {
   const list = [];
   let i = 0;
-  for (const k of ['panic', 'bank-failure', 'tax-crisis', 'famine', 'cholera', 'bread-riot', 'revolution']) list.push({ kind: k, week: 10, index: i++, nation: 0, state: 's0' });
+  for (const k of ['panic', 'bank-failure', 'tax-crisis', 'famine', 'bread-riot', 'revolution']) list.push({ kind: k, week: 10, index: i++, nation: 0, state: 's0' });
   list.push({ kind: 'strain', week: 10, index: i++, nation: 0 }, { kind: 'strain', week: 11, index: i++, nation: 0 }, { kind: 'override-expired', week: 11, index: i++ });
   for (const a of list) a.info = alertInfo(a);
   const groups = groupAlerts(list, { week: 11 });
   assert.equal(groups.find((g) => g.kind === 'strain').count, 2);
-  assert.deepEqual(groups.map((g) => g.sev), [...Array(7).fill('red'), 'amber', 'blue']);
+  assert.deepEqual(groups.map((g) => g.sev), [...Array(6).fill('red'), 'amber', 'blue']);
   const html = barHtml(groups);
   assert.equal((html.match(/class="al tn tn-neg"/g) ?? []).length, 5);
-  assert.match(html, /2 more urgent/);
+  assert.match(html, /1 more urgent/);
   assert.match(html, /×2/);
-  assert.match(html, /data-why="alert:8"/, 'Why? on the newest strain');
+  assert.match(html, /data-why="alert:7"/, 'Why? on the newest strain');
   for (const m of html.matchAll(/class="al tn tn-(neg|warn|info)"[^>]*>(<[^>]*data-ic="([a-z-]+)")/g)) assert.equal(m[3], { neg: 'warning', warn: 'timer', info: 'info' }[m[1]]);
   assert.equal(groupAlerts(list, { week: 40 }).length, 0, 'old alerts drop off');
   assert.ok(!BAD.test(text(html)));

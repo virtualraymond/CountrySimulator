@@ -29,7 +29,7 @@ All paths below are relative to game. New C# files belong under Unity/Assets/Sim
 | 15 | Clearing goods | goods-clearing, clearing, core/market | Bid order, fills, prices and daily boundaries |
 | 16 | Services and transport | service-clearing, transport, core/services.js | Port carting and service settlements |
 | 17 | Household purchases | household-outcome, household-mix, core/households.js | Match budgets, baskets, living standards and UI purchase records |
-| 18 | Population and demography | weekly-pop, monthly-population, vital, disease | Births, deaths, employment and disease history |
+| 18 | Population and demography | weekly-pop, monthly-population, vital | Births, deaths and employment history |
 | 19 | Migration and cities | migration-plans, migration-limits, immigration, emigration, city | State changes, cross-border moves and reasons |
 | 20 | Bank accounting | finance, bank-month, loan-service | Loan books and bank balances after all callbacks |
 | 21 | Currency and bonds | currency, bullion, central-bank, bonds | Currency, debt, default and gold reconciliation |

@@ -16,7 +16,7 @@ for(const mode of [0,1,2,3,4]) {
   const date={month:mode?11:9}, factor=(mode?5:4)*12/52;
   const pop={nP,n:col(3*G,i=>i<3?0:i/7),E:col(G,i=>i%4?i*.21:0),lit:col(G,i=>i%2?.99:0),
     lsExpect:col(G,()=>99),litFrozen:mode===2,year:col(24),month:col(27),weeksAcc:5,
-    fedSum:col(G),lodgAcc:col(3),trafficAcc:col(3),portAcc:col(3)};
+    fedSum:col(G),lodgAcc:col(3)};
   const world={dims:{nStates:3,nNations:2},states:{nation:[0,1,-1]},nations:{education:[2,3]},
     progress:{eduLaw:[2,3],svc:{schoolRate:mode===3?[]:[.2,1,.7]}},flows:{pop:col(24,i=>i-7)},
     households:{heads:col(G),adults:col(3),wl:col(G,i=>i%19)},pop};
@@ -32,7 +32,7 @@ for(const mode of [0,1,2,3,4]) {
     }
     ref.pop.month[9*s+8]=C.Pr[s]>0?C.Ps[s]/C.Pr[s]:0;
   }
-  for(const key of ['fedSum','lodgAcc','trafficAcc','portAcc']) ref.pop[key].fill(0);
+  for(const key of ['fedSum','lodgAcc']) ref.pop[key].fill(0);
   ref.pop.weeksAcc=0;
   const ctx={world,tables,date};
   fixtures.push({ctx,ref,packet:totalInputs(ctx,I,C,factor)});

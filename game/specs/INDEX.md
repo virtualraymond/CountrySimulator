@@ -69,7 +69,7 @@ Init order: `createWorld`: base arrays -> `initTrade` -> `labour.initShape` = `i
 |---|---|
 | `core/hooks.js`, `core/tick.js`, `core/state.js` (till P8-start), `core/commands/index.js`, `core/stages/{finance,investment,households}.js`, `ARCHITECTURE.md`, `tools/make-test-maps.js`, `maps/testmodel/*` | lead (wave 0) |
 | `core/people.js`, `core/households.js` (replaces `households_stub.js`), `core/labour/{params,market,init}.js`, `core/stages/labour.js`, `core/labour/checks.js` | P4-labour |
-| `core/pop/*.js` (params, state, inputs, move, vital, city, disease, professions, migration, abroad, expect, checks), `core/stages/population.js`, `tests/p4-pop.test.js` | P4-population |
+| `core/pop/*.js` (params, state, inputs, move, vital, city, professions, migration, abroad, expect, checks), `core/stages/population.js`, `tests/p4-pop.test.js` | P4-population |
 | `core/fiscal/{consts,taxes,budget,works,events,index}.js`, `tests/p5-budget.test.js` | P5-budget |
 | `core/politics/*.js` (CONTRACTS.md, consts, inputs, laws, groups, campaigns, unrest, events, revolution, diplomacy, commands, checks), `core/stages/politics.js`, `core/trade/book.js` (after wave 0), `tests/p5-politics.test.js` | P5-politics |
 | `core/research/{tree,research,gates,licences}.js`, `core/stages/research.js`, `tests/p6-research.test.js` | P6-research |
@@ -82,7 +82,7 @@ Init order: `createWorld`: base arrays -> `initTrade` -> `labour.initShape` = `i
 | shared `core/finance/{investment,firms}.js` | wave 0 -> P4-labour (crews through labour, plots skipped) -> P5-budget (`ownerType`, `purpose`, `projectCost`, `cover`, `openVintage`) |
 | shared `core/finance/bonds.js` | wave 0 (`redeemBond`, `redeemEarly`, hook sites) -> P5-budget (s.6 edits, `set_repay`, `repay_now`) |
 | `tools/scenario.js` | lead; packages add `tools/scenario-keys/{p4labour,p4pop,p5budget,p5politics,p6research,p6paths,p7,p8}.js` + one import line each |
-| scenario files | `scenarios/p4_*` (labour: basket, sticky, rise, short, cottagers, servants, year; pop: vital, famine, migrate, emigrate, cholera, city), `p5_*` (budget: head_tax, profit_ramp, works, works_ai, crisis_default, repay; politics: clout, campaign, window, unrest, revolution, treaty), `p6_*` (research: rp_basic, early, spread, experience, licence; paths: services, verdict_year, receivership, collapse, events_panic), `p7_*`, `p8_*`: **no name collides** |
+| scenario files | `scenarios/p4_*` (labour: basket, sticky, rise, short, cottagers, servants, year; pop: vital, famine, migrate, emigrate, city), `p5_*` (budget: head_tax, profit_ramp, works, works_ai, crisis_default, repay; politics: clout, campaign, window, unrest, revolution, treaty), `p6_*` (research: rp_basic, early, spread, experience, licence; paths: services, verdict_year, receivership, collapse, events_panic), `p7_*`, `p8_*`: **no name collides** |
 
 ## 5. Cross-spec reads (every read has one owner and one stand-in)
 

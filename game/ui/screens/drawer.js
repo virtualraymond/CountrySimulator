@@ -181,7 +181,7 @@ const crumbLabel = (item) => (item.startsWith(WHY) ? `${icon('why')}${titles.has
 
 // night 3: the drawer's click-through links printed raw explain ids ("route:yorsevholm:elelard>old_realms:grain")
 const LINK_KIND = { egap: 'Gap to Expected Standard of Living', route: 'Trade route', price: 'Price', wage: 'Wage', rent: 'Rent', fed: 'Fed share', buse: 'Building', bprofit: 'Profit',
-  balance: 'Treasury balance', spend: 'Spending', debt: 'Debt', disease: 'Disease', jobless: 'Unemployed', plots: 'Subsistence Farming', conf: 'Credit confidence',
+  balance: 'Treasury balance', spend: 'Spending', debt: 'Debt', jobless: 'Unemployed', plots: 'Subsistence Farming', conf: 'Credit confidence',
   relations: 'Relations', campaign: 'Enactment', verdict: 'Verdict', rp: 'Innovation', unrest: 'Turmoil', leg: 'Freight leg', tariff: 'Tariff',
   cashband: 'Cash band', bond: 'Bond', needs: 'Standard of Living', sprice: 'Service price', ration: 'Rationing', deaths: 'Deaths', phase: 'Credit phase',
   pull: 'Sway', mix: 'What people buy', output: 'Output', literacy: 'Literacy', migration: 'Migration', realwage: 'Real wage', pool: "Investment Pool",

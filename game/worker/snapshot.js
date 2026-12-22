@@ -569,7 +569,6 @@ function reserved(arrays, sim) {
     for (let s = 0; s < nS; s++) a[s] = people.fedState(w, s, gS >= 0 ? w.markets.hhFill[s * nG + gS] : 1);
     arrays.fed = a;
   }
-  put(arrays, 'disease', copy(P?.cholera));
   if (P && H?.heads) {   // p9-explain: heads-weighted over professions (was profession 0 only; explain literacy:<s> sums the same parts)
     const nP = H.heads.length / nS, a = f64(nS);
     for (let s = 0; s < nS; s++) {
@@ -584,7 +583,7 @@ function reserved(arrays, sim) {
     const births = f64(nS), deaths = f64(nS), migIn = f64(nS), migOut = f64(nS);
     for (let s = 0; s < nS; s++) {
       const o = s * NCOL_MONTH;
-      births[s] = month[o + COL.BORN]; deaths[s] = month[o + COL.DIED] + month[o + COL.EPI];
+      births[s] = month[o + COL.BORN]; deaths[s] = month[o + COL.DIED];
       migIn[s] = month[o + COL.IN] + month[o + COL.IMMIG] + month[o + COL.RET]; migOut[s] = month[o + COL.OUT] + month[o + COL.EMIG];
     }
     Object.assign(arrays, { births, deaths, migIn, migOut });

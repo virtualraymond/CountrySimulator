@@ -1,5 +1,5 @@
 // Ledger checks of P4-population (specs/P4-population.md s.11; R18): PHASE4 additions.
-//   people:       per state ΔΣn = born - died - diedEpi + in - out - emig + immig + returned (flows.pop, this week)
+//   people:       per state ΔΣn = born - died + in - out - emig + immig + returned (flows.pop, this week)
 //   people-moves: Σ_s in = Σ_s out
 //   people-ok:    every pop.n cell finite and >= 0 (moves never take more than a cell holds)
 
@@ -20,7 +20,7 @@ export const peopleCheck = {
     const now = stateSums(world), fl = world.flows.pop, out = [];
     for (let s = 0; s < now.length; s++) {
       const f = (c) => fl[s * NCOL_FLOW + c];
-      const exp = memo[s] + f(COL.BORN) - f(COL.DIED) - f(COL.EPI) + f(COL.IN) - f(COL.OUT) - f(COL.EMIG) + f(COL.IMMIG) + f(COL.RET);
+      const exp = memo[s] + f(COL.BORN) - f(COL.DIED) + f(COL.IN) - f(COL.OUT) - f(COL.EMIG) + f(COL.IMMIG) + f(COL.RET);
       if (!near(exp, now[s], 1e-9)) {
         out.push({ check: 'people', week: world.week, holder: `state:${tables.states.rows[s].id}`, expected: exp, actual: now[s] });
         break;

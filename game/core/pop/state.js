@@ -1,7 +1,7 @@
 // P4-population world shape and start (specs/P4-population.md s.1, s.11; R3, R6, R8).
 //   initPopShape(world, tables): createWorld (after P4-labour's initShape). Every array, zero people.
-//   initPop(world, tables, rng): createSim (option pop, default true): start people, literacy, free land, cholera
-//   levels, hungry spells; sets pop.on = 1 (runPopulation / popWeekly do nothing while it is 0).
+//   initPop(world, tables, rng): createSim (option pop, default true): start people, literacy, free land
+//   and hungry spells; sets pop.on = 1 (runPopulation / popWeekly do nothing while it is 0).
 //   idx(world, s, p, a) -> cell of pop.n (a: 0 child 0-14, 1 work 15-59, 2 old 60+).
 
 import { POP, PROF, PROF_DEFAULT, MIX_FAMILY, profileOf, NCOL_FLOW, NCOL_MONTH } from './params.js';
@@ -44,7 +44,6 @@ export function meta(tables) {
 function ensureNations(world) {
   const N = world.dims.nNations, nat = world.nations;
   for (const [k, v] of Object.entries(POP.LAW_DEFAULTS)) if (!nat[k]) nat[k] = new Int8Array(N).fill(v);
-  if (!nat.quarantine) nat.quarantine = new Uint8Array(N);
 }
 
 /** initPopShape(world, tables): world.pop (zero people), flows.pop, households.heads / adults, nation fields. */
@@ -62,21 +61,18 @@ export function initPopShape(world, tables) {
     fedSum: F(G),                // month sum of weekly fed shares
     famState: new Uint8Array(S), poorMonths: new Int16Array(G),
     dRate: F(G),                 // last month's normal death rate (per thousand a year, before the net cap; report)
-    places: F(S), pressure: F(S), crowd: F(S), // H (thousand places), pressure, kappa
-    lodgAcc: F(S), trafficAcc: F(S), portAcc: F(S),       // month accumulators
+    places: F(S), crowd: F(S), // H (thousand places), kappa
+    lodgAcc: F(S),       // month accumulators
     rentAvg: F(S), rentCap: F(S), freeLand: F(S),
-    cholera: new Int16Array(S), immune: new Int32Array(S), cholSrc: new Int8Array(S), cholDead: F(S),
-    pressHigh: new Uint8Array(S), // pressure above 70 with Ā > 0.5 at the last month end (alert on crossing)
     outRing: F(S * 12), outNoted: F(S).fill(1),
     weeksAcc: 0,
     ties: F(S * S), migNoted: F(S * (S + R)),
     abroad: F(S * R), abroad5: F(S * R), abroad10: F(S * R), arrived: F(N * R), immNoted: F(N * R),
-    regionChol: F(R),
     hungry: {},                  // { regionId: { from, to } } (old realms' hungry spell, drawn at initPop)
     ref: { set: 0, income: 0, handWage: 0 },
     profNoted: F(S * 64),        // last recorded monthly flow per state x rule slot (reasons on change)
     month: F(S * NCOL_MONTH), year: F(S * NCOL_FLOW), lastYear: F(S * NCOL_FLOW),
-    switch: { vital: 1, professions: 1, migration: 1, overseas: 1, epidemics: 1 },
+    switch: { vital: 1, professions: 1, migration: 1, overseas: 1 },
     pin: null,
   };
   world.flows.pop = F(S * NCOL_FLOW);
@@ -90,8 +86,8 @@ export function initPopShape(world, tables) {
  * initPop(world, tables, rng): start people from households.heads[g] (P4-labour) or the façade stand-in
  * (households.pop[s] x share1836[p]) x the s.2 age mix; test model: every start person in the work age (R3).
  * Literacy: states row literacy ?? nations row literacy ?? 0.30 (R6). A frozen start (startHouseholds ages / lit, owner
- * answer to WARMUP-REPORT Q-A (a)) gives each group's age shares and literacy instead. freeLand from states rows. Region cholera
- * levels from the profiles; old realms' hungry spell: start year uniform 1845-1848, 2-4 years (stream population).
+ * answer to WARMUP-REPORT Q-A (a)) gives each group's age shares and literacy instead. freeLand from states rows.
+ * Old realms' hungry spell: start year uniform 1845-1848, 2-4 years (stream population).
  */
 export function initPop(world, tables, rng) {
   if (!world.pop) initPopShape(world, tables);
@@ -116,8 +112,7 @@ export function initPop(world, tables, rng) {
     }
   }
   const st = rng.stream('population');
-  M.regions.forEach((r, i) => {
-    Pp.regionChol[i] = r.prof?.chol ?? 0;
+  M.regions.forEach((r) => {
     const push = r.prof?.push;
     if (push?.kind === 'hungry') {
       const from = push.from[0] + st.int(push.from[1] - push.from[0] + 1);

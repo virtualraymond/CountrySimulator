@@ -4,7 +4,7 @@ using Newtonsoft.Json.Linq;
 
 namespace Ledger.Simulation
 {
-    // Natural change uses the post-disease population. Newborns join the
+    // Newborns join the
     // destination profession after this month's ageing has been applied.
     public static class Vital
     {

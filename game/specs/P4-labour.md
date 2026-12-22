@@ -15,7 +15,7 @@
 
 Sources: `lon\design\drafts\v2\labour.md` s.1-9 (owner of wage, hiring, savings rules), `tables\professions.md` s.1-5, 8 (ladders, baskets, servant numbers), `tables\buildings.md` s.1-2 (wage anchor, staff unit, crew), `tables\goods.md` s.2.7, s.3 (weights, services, board), `plans\build_plan.md` Phase 4. Phase 1-3 contracts and `ARCHITECTURE.md` rules apply: `core/dmath.js` only, dense-index loops, typed arrays, money only through `pay` / `payAcross` / `bankOp`, goods only through the `stocks.js` helpers, reasons on change only. **P** = provisional choice made here (tune in build). Issues found: s.12.
 
-**Out of scope (part B / later):** births, deaths, age groups, famine, epidemics; moves between professions (labour s.7), 13-week demotion, training and apprenticeship delays, migration; poor relief payments (P5 pays them, s.9 gives the hook); literacy and education; Cottagers buying farm levels (the ownership flag works, the purchase decision does not exist yet); wage premium (+15%); living-standard lines other than goods; rising expectations; Domestic-service substitutes (laundries, appliances); the Services need group (s.5.6).
+**Out of scope (part B / later):** births, deaths, age groups, famine; moves between professions (labour s.7), 13-week demotion, training and apprenticeship delays, migration; poor relief payments (P5 pays them, s.9 gives the hook); literacy and education; Cottagers buying farm levels (the ownership flag works, the purchase decision does not exist yet); wage premium (+15%); living-standard lines other than goods; rising expectations; Domestic-service substitutes (laundries, appliances); the Services need group (s.5.6).
 
 ## 1. Units and constants (`core/labour/params.js`)
 

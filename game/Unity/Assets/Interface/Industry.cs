@@ -1508,7 +1508,7 @@ namespace Ledger.Player
                     foreach(var (key,title,format,why) in new (string,string,string,string)[]{
                         ("fed","Fed (staple filled)","%","fed"),("jobless","Unemployed","people","jobless"),
                         ("onPlot","In subsistence farming","people","plots"),("literacy","Literacy","%","literacy"),
-                        ("disease","Cholera (weeks left)","week","disease"),("births","Births last month","people",null),
+                        ("births","Births last month","people",null),
                         ("deaths","Deaths last month","people","deaths"),("migIn","Moved in last month","people","migration"),
                         ("migOut","Moved out last month","people","migration"),("cityShare","Living in towns","%",null),
                         ("rent","Rent (lodging price)","£","rent"),("housing","Housing places","people",null),

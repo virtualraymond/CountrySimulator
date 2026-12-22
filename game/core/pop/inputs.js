@@ -3,8 +3,8 @@
 //   pop.pin = { <input>: { <key>: value } }, key = "<stateId>:<profId>" | "<stateId>" | "*:<profId>" | "*"
 //   (most specific first). Inputs: wage (per worker per month), jobless (jobless share of working-age 0..1),
 //   openings (workers), fed (weekly fed share), lit, realSpend, realIncome, r (realIncome ÷ ref, births), ls, level,
-//   yeomanShare, plotIncome, rent (lodging price), and the state values cityShare, housed, places, cov, traffic,
-//   pressure (city.js), spendWeek (spending per head per week).
+//   yeomanShare, plotIncome, rent (lodging price), and the state values cityShare, housed, places,
+//   spendWeek (spending per head per week).
 
 import { meta } from './state.js';
 import { landOf, plotWorkers } from '../labour/plots.js';

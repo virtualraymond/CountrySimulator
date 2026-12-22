@@ -23,12 +23,7 @@ export const POP = Object.freeze({
   UP_CHILD: 0.049, UP_WORK: 0.013,
   // s.6 cities, Lodging, health
   SUBSIST_PLACE: 0.3, BASIC_PLACE: 0.5, CROWD_CAP: 4, H_FLOOR: 0.05,
-  P_SCALE: 60, TRAFFIC_K: 10, TRAFFIC_CAP: 2, RENT_MEMORY: 60, RENT_CAP: 1.2,
-  // s.6.5 disease
-  CHOL_REVERT: 0.05, CHOL_NOISE: 0.03, WAVE_CHANCE: 1 / 120, WAVE_ADD: 0.5,
-  SEED_K: 0.02, SEED_MAX: 0.5, SHIP_CAP: 2, QUARANTINE: 0.8, SPARK_AT: 80, SPARK_WEEK: 1 / 400,
-  SEASON: 13, IMMUNE_WEEKS: 104, ATTACK: 0.04, CFR: 0.5, SPREAD_AT: 30, PRESSURE_ALERT: 70, ABAR_ALERT: 0.5,
-  TYPHUS: 10,
+  RENT_MEMORY: 60, RENT_CAP: 1.2,
   // s.7 professions
   GAP_CAP: 2, BOARD: 0.3, SAVINGS_WEEKS: 26, X_MONTHS: 10, POOR_LEVEL: 3, BONDED: 0.25,
   // s.8 migration
@@ -106,11 +101,11 @@ export const NON_WAGE = Object.freeze(['cottagers', 'proprietors', 'gentry']);
  */
 export const REGION = Object.freeze({
   old_realms: { wRef: [1.15, 1.70], land: 0, kIn: 0.010, push: { kind: 'hungry', mult: 3, from: [1845, 1848], len: [2, 4] },
-    sends: { mechanics: 0.40, merchants: 0.15, hands: 0.30, professionals: 0.15 }, lit: 0.7, chol: 0.2 },
-  far_prairies: { wRef: [1.40, 1.90], land: 0.5, landTo: 1890, landZero: 1900, kIn: 0, push: null, sends: {}, lit: 0, chol: 0.1 },
-  southern_isles: { wRef: [0.70, 0.95], land: 0, kIn: 0.003, push: null, sends: { hands: 1.0 }, lit: 0.1, chol: 0.3 },
+    sends: { mechanics: 0.40, merchants: 0.15, hands: 0.30, professionals: 0.15 }, lit: 0.7 },
+  far_prairies: { wRef: [1.40, 1.90], land: 0.5, landTo: 1890, landZero: 1900, kIn: 0, push: null, sends: {}, lit: 0 },
+  southern_isles: { wRef: [0.70, 0.95], land: 0, kIn: 0.003, push: null, sends: { hands: 1.0 }, lit: 0.1 },
   jade_coast: { wRef: [0.45, 0.60], land: 0, kIn: 0.004, kInFrom: 1850, push: { kind: 'years', mult: 3, from: 1850, to: 1864 },
-    sends: { hands: 0.90, merchants: 0.10 }, lit: 0.1, chol: 0.4 },
+    sends: { hands: 0.90, merchants: 0.10 }, lit: 0.1 },
 });
 /** Test-map regions use these profiles (s.8.1). */
 export const REGION_ALIAS = Object.freeze({ test_west: 'old_realms', test_east: 'far_prairies' });
@@ -120,5 +115,5 @@ export const profileOf = (id) => REGION[id] ?? REGION[REGION_ALIAS[id]] ?? null;
 export const YEAR0 = 1836, YEAR1 = 1900;
 
 /** pop.month / flows.pop columns. */
-export const COL = Object.freeze({ BORN: 0, DIED: 1, EPI: 2, IN: 3, OUT: 4, EMIG: 5, IMMIG: 6, RET: 7, SLUM: 8 });
+export const COL = Object.freeze({ BORN: 0, DIED: 1, /* 2 reserved for old saves */ IN: 3, OUT: 4, EMIG: 5, IMMIG: 6, RET: 7, SLUM: 8 });
 export const NCOL_FLOW = 8, NCOL_MONTH = 9;

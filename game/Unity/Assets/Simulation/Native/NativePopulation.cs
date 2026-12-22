@@ -15,7 +15,7 @@ namespace Ledger.Simulation
             internal double[] Weights,Lodging,Births,Month,Year,Shadow;
             internal int[] Types,Destinations;
             internal MigrationLimits.Exit[] Exits;
-            internal double[] City,Slum,Crowd,Pressure,Caps;
+            internal double[] City,Slum,Crowd,Caps;
             internal static T[] Size<T>(ref T[] buffer,int length)
             {
                 if(buffer?.Length!=length) buffer=new T[length];
@@ -106,7 +106,6 @@ namespace Ledger.Simulation
 
         void Accumulate()
         {
-            var legs = world["legs"];
             if (h["wl"] != null)
             {
                 Ensure("subWeeks",G);
@@ -118,8 +117,8 @@ namespace Ledger.Simulation
             }
             WeeklyPopulation.Accumulate(t,Values(p["n"]),Values(h["foodFill"]),
                 w.Column<double>(p["fedSum"]),Values(h["wl"]),Values(world["health"]?["solAdd"]),
-                (p["pin"] as JObject)?["fed"] as JObject,w.Column<double>(p["lodgAcc"]),w.Column<double>(p["trafficAcc"]),
-                w.Column<double>(p["portAcc"]),Lodging("sold"),Values(legs?["used"]),Values(legs?["portUsed"]),
+                (p["pin"] as JObject)?["fed"] as JObject,w.Column<double>(p["lodgAcc"]),
+                Lodging("sold"),
                 h["wl"]!=null?w.Column<byte>(p["subWeeks"]):null);
             p["weeksAcc"]=Scalar.Integer(p["weeksAcc"])+1;
         }

@@ -1,11 +1,11 @@
-# P4 part B spec: population, ages, births and deaths, profession moves, migration, overseas people, cities and Lodging, cholera, expectations
+# P4 part B spec: population, ages, births and deaths, profession moves, migration, overseas people, cities and Lodging, expectations
 
 > **Reconcile (specs/INDEX.md; overrides any line below):**
 > - **R2** workers = working-age x `PW[p]` (P4-labour constant: 0.80357; servants 0.75269; test model 1). Every `0.75` below (seekers fallback, `x x 0.75 ≤ openings`, `freeLand −= x x 0.75`) reads `PW[p]`. Labour share at the s.5.5 steady state = 0.563 x 0.80357 = **0.452** (DE1 closed).
 > - **R3** this spec writes `households.heads[g] = Σ_a pop.n[g, a]` after every `moveGroup` and at step 9, and `households.adults[s]`; it does **not** write `households.pop` (P4-labour's). `initPop` takes the start from `households.heads[g]` x the s.2 age mix (not from `states.pop x share1836`); test model: all start people in the work age.
 > - **R6** add `pop.lit` F64 S x P (owner here): start = states row `literacy` ?? nations row `literacy` ?? 0.30 (P); at the year-end month: `lit += 0.05 x (schoolRate[s] − lit)` with `progress.svc.schoolRate[s]` when present (else unchanged); `moveGroup` carries it head-weighted; literate-only rules (s.7) use it. `inputs.lit` reads `pop.lit` (no P4-labour field).
 > - **R5** `lsExpect` and `E` feed the façade `lsRatio = realSpend ÷ E` (P5-politics reads it); `realSpend`, `cpi` come from P4-labour.
-> - **R8** law steps are read from P5-politics mirrors `nations.movement` (default 2), `nations.immigration` (default **1 passports**), `nations.housing` (default 0); create them with these defaults if absent. Exit rule = movement step (0 banned, 1 taxed 8 weeks, 2 free): field `nations.exitRule` dropped. Command `popLaw` dropped (scenarios `set nations.movement[...]`; the game uses P5-politics `set_law`); `quarantine`, `consent` stay. Immigration factor per laws.md: **Closed 0.1, Passports 0.6, Open 1.0, Assisted 1.0** + the treasury fare (s.10 row kept); the s.8.2 `entry` factor is 1 for moves inside one nation.
+> - **R8** law steps are read from P5-politics mirrors `nations.movement` (default 2), `nations.immigration` (default **1 passports**), `nations.housing` (default 0); create them with these defaults if absent. Exit rule = movement step (0 banned, 1 taxed 8 weeks, 2 free): field `nations.exitRule` dropped. Command `popLaw` dropped (scenarios `set nations.movement[...]`; the game uses P5-politics `set_law`); `consent` stays. Immigration factor per laws.md: **Closed 0.1, Passports 0.6, Open 1.0, Assisted 1.0** + the treasury fare (s.10 row kept); the s.8.2 `entry` factor is 1 for moves inside one nation.
 > - **R16** the Housing rent cap goes through `HOOKS.rentCap(world, s)` (register it; no `services.js` edit). The `popWeekly` call in stage 5 and `initPop` / `initPopShape` are pre-wired by wave 0.
 > - **R18** `people`, `people-moves`, `people-ok` are this spec's check ids (P4-labour's renamed `labour-groups`).
 
@@ -22,8 +22,7 @@ Units: people in **thousands** (Aurelith `states.pop` is thousands); money in th
 | `core/pop/inputs.js` | the only reader of P4-labour fields (s.3); applies `pop.pin` overrides (scenarios) |
 | `core/pop/move.js` | `moveGroup(ctx, from, to, frac, opts)`: the one place people move (ages, cash, literacy, expectations, ties, flows) |
 | `core/pop/vital.js` | famine counters (weekly), births, deaths, ageing, net cap (monthly) |
-| `core/pop/city.js` | city people, places, slums, sanitation cover, disease pressure, rent memory |
-| `core/pop/disease.js` | region cholera levels, seeding, spark, spread, cholera and typhus deaths |
+| `core/pop/city.js` | city people, places, slums, sanitation cover, rent memory |
 | `core/pop/professions.js` | promotion and demotion rules (s.7) |
 | `core/pop/migration.js` | prospects, move cost, internal and between-nation moves, out-cap (s.8) |
 | `core/pop/abroad.js` | emigration, immigration, returns, remittances (s.8.3-8.5) |
@@ -32,7 +31,7 @@ Units: people in **thousands** (Aurelith `states.pop` is thousands); money in th
 | `core/stages/population.js` | `runPopulation(ctx)`: s.4 order; wired in `tick.js` replacing the `population` noop |
 | `tests/p4-pop.test.js`, `scenarios/p4_*.json` | s.13 |
 
-Small hooks in files others own (one call or line each): `core/stages/households.js` calls `popWeekly(ctx)` after `afterMarket` (P4-labour owns the file); `core/state.js` calls `initPopShape`; `core/tick.js` `createSim` calls `initPop`; `core/services.js` clamps the `lodging` price to `pop.rentCap[s]` when > 0 (Housing law, s.6.4); `core/commands/index.js` adds `popLaw`, `quarantine`, `consent`; `tools/scenario.js` learns the `age` axis (`child`, `work`, `old`) and the `pop.*` paths (s.13).
+Small hooks in files others own (one call or line each): `core/stages/households.js` calls `popWeekly(ctx)` after `afterMarket` (P4-labour owns the file); `core/state.js` calls `initPopShape`; `core/tick.js` `createSim` calls `initPop`; `core/services.js` clamps the `lodging` price to `pop.rentCap[s]` when > 0 (Housing law, s.6.4); `core/commands/index.js` adds `consent`; `tools/scenario.js` learns the `age` axis (`child`, `work`, `old`) and the `pop.*` paths (s.13).
 
 ## 2. Per-profession constants (`params.js`, keyed by id; not table edits)
 
@@ -73,18 +72,17 @@ Written by this spec, read by part A and others: `pop.n` (people), `pop.city[s,p
 
 **Stage 5 households (weekly), after `afterMarket`: `popWeekly(ctx)`**
 1. Famine counters per (s,p): see s.5.4.
-2. Month accumulators: `fedSum[s,p] += fedWeek`; `lodgAcc[s] += services.sold[s, lodging]`; `trafficAcc[s] += Σ legs.used on legs touching s + legs.portUsed[s]`; `weeksAcc += 1`.
+2. Month accumulators: `fedSum[s,p] += fedWeek`; `lodgAcc[s] += services.sold[s, lodging]`; `weeksAcc += 1`.
 
 **Stage 8 population (monthly, `date.monthEnd`), `runPopulation(ctx)`, in this order**
 1. `inputs.read` (+ pins). First month end only: freeze `pop.ref` (s.5.2, s.8.1).
-2. `city.update`: city people, places, slums, cover, pressure, rent memory (s.6).
-3. `disease.month`: region levels, seed/spark, spread, cholera and typhus deaths (s.6.5) (switch `epidemics`).
-4. `vital.month`: births, deaths, ageing, net cap (s.5) (switch `vital`).
-5. `professions.month` (s.7) (switch `professions`).
-6. `migration.plan` (internal + between nations) and `abroad.planOut` (emigration) -> out-cap per state (s.8.2) -> `moveGroup` in dense order (state, profession, destination).
-7. `abroad.inflow`: immigration, returns, remittances (s.8.4-8.5) (switch `overseas`).
-8. `expect.month` (s.9).
-9. Totals: `households.pop/adults`, `pop.month` report row, year ledger, reasons on change, zero accumulators.
+2. `city.update`: city people, places, slums, cover, rent memory (s.6).
+3. `vital.month`: births, deaths, ageing, net cap (s.5) (switch `vital`).
+4. `professions.month` (s.7) (switch `professions`).
+5. `migration.plan` (internal + between nations) and `abroad.planOut` (emigration) -> out-cap per state (s.8.2) -> `moveGroup` in dense order (state, profession, destination).
+6. `abroad.inflow`: immigration, returns, remittances (s.8.4-8.5) (switch `overseas`).
+7. `expect.month` (s.9).
+8. Totals: `households.pop/adults`, `pop.month` report row, year ledger, reasons on change, zero accumulators.
 
 Why: ageing and deaths use the month's fed share and housing measured first; moves use this month's prices and jobs (all of stages 1-7 ran); births land before moves so children move with families.
 
@@ -113,11 +111,11 @@ deaths_a = mAge_a × D/1000 × n_a × mf/12,   mAge = {child 1.5, work 0.4, old 
 - `fD(fed)` piecewise linear: fed ≥ 1: 1.0; 0.85: 1.3; 0.70: 2.0; 0.55: 3.0; below 0.55 slope continues to a cap of 4.0 at 0.40.
 - `health_n` = `nations.health[n]` (1.0; P6 techs multiply in: vaccination 0.93, medicine 0.92, hospitals up to 0.92).
 - mAge weighted by the start mix = 0.37×1.5 + 0.56×0.4 + 0.07×3.1 = 0.996, so the crude rate is D (DE1).
-- **Net cap** (per group): births − normal deaths ∈ [−0.04, +0.03] × N × mf/12. Over the floor: scale all normal deaths down (k = (births + 0.04 N mf/12) ÷ deaths). Over the ceiling: births cut. Cholera and typhus deaths are **outside** the cap (DE6).
+- **Net cap** (per group): births − normal deaths ∈ [−0.04, +0.03] × N × mf/12. Over the floor: scale all normal deaths down (k = (births + 0.04 N mf/12) ÷ deaths). Over the ceiling: births cut.
 - Deaths and births move no money (cash per head of the group changes).
 
 ### 5.4 Famine (weekly counters, `pop.famCnt` I16, `pop.famine` U8)
-Not in famine: fedWeek < 0.60 -> cnt += 1, else cnt = 0; cnt reaches 12 -> famine = 1, cnt = 0, alert `famine` + reason. In famine: fedWeek > 0.75 -> cnt += 1, else cnt = 0; cnt reaches 4 -> famine = 0 (18 Dec 2026: was 0.80 / 8 and 0.90 / 8). Famine effects: emigration and migration push ×3 (s.8), typhus (s.6.5). Death and birth effects come from `fed` directly (s.5.2-5.3).
+Not in famine: fedWeek < 0.60 -> cnt += 1, else cnt = 0; cnt reaches 12 -> famine = 1, cnt = 0, alert `famine` + reason. In famine: fedWeek > 0.75 -> cnt += 1, else cnt = 0; cnt reaches 4 -> famine = 0 (18 Dec 2026: was 0.80 / 8 and 0.90 / 8). Famine effects: emigration and migration push ×3 (s.8). Death and birth effects come from `fed` directly (s.5.2-5.3).
 
 ### 5.5 Ageing (monthly, after deaths)
 `up_child = 0.049 × n_child × mf/12` -> work; `up_work = 0.013 × n_work × mf/12` -> old (same profession). Steady state at 1836 rates (B 38, D 32): child 0.368 / work 0.563 / old 0.069, so labour = 0.563 × 0.75 = **0.42** of people (design ~0.45) (DE1).
@@ -132,37 +130,21 @@ Not in famine: fedWeek < 0.60 -> cnt += 1, else cnt = 0; cnt reaches 12 -> famin
 - `H_s` (places, thousands) = Σ tenement buildings in s of capacity × lodging output a month (test model: × outPerJobWeek × 52/12).
 - `housedMax = lodgAcc[s] ÷ (0.3 × weeksAcc × 12/52)` (people who got at least the Subsistence 0.3 place). `Ps = clamp(Pr − housedMax, 0, Pr)`.
 - Slums are filled bottom-up by wage multiplier: hands, operatives, bookkeepers, merchants, mechanics, professionals, proprietors. `slumShare_g = slum_g ÷ Pc_g`.
-- Slum dwellers: death factor s.5.3, double weight in pressure, −1.5 living standard (part A reads `pop.slum`). Their rent is whatever part A's buying gave them (P: no separate slum-bed good yet).
+- Slum dwellers: death factor s.5.3, −1.5 living standard (part A reads `pop.slum`). Their rent is whatever part A's buying gave them (P: no separate slum-bed good yet).
 - Empty tenements decay by the existing P1 idle-decay rule (run follows sales), 0.4% a month of the idle share; nothing new.
 
-### 6.3 Sanitation and pressure (0-100)
+### 6.3 Sanitation and crowding
 ```
 cov_s = min(1, 20 × Σ sanitation_works levels × run ÷ Pc_s)               (20 thousand city people a level)
 κ_s   = 0.5 × (Pr + Ps) ÷ max(H_s, 0.05 × Pr)     (1.0 = everyone at Basic 0.5 place, no slums), cap 4
-fb_s  = clamp((fedCity − 0.8) ÷ 0.2, 0, 1)        fedCity = Pc-weighted month fed of city groups
-traffic_s = 10 × min(2, trafficAcc[s] ÷ mean over states of trafficAcc)
-pressure_s = clamp(60 × κ × (1 − cov) × (1 − 0.5 × fb) + traffic, 0, 100)
 ```
-Worked: Halsund-like port, Pr 280, H 154, fed 1, cov 0, traffic 15: κ 0.909 -> 27.3 + 15 = **42** (can receive cholera, no spark). Same city hungry (fb 0): 69.5. Scenario 6: Pr 400, housedMax 200, H 120 -> Ps 200, κ = 0.5 × 600/120 = 2.5 -> 60 × 2.5 × 0.5 = **75**.
 
 ### 6.4 Rent memory and Housing law
 `rentAvg[s] += (price_lodging − rentAvg) × mf/60` (5-year memory; init = price). Housing law (`nations.housing`): 0 No housing rules; 1 Building codes (slum death 1.1 instead of 1.2); 2 Rent controls (`rentCap[s] = 1.2 × rentAvg`, services.js clamps); 3 Public housing. Tenement cost +25%, private building −50% under caps, and public tenements are investment / budget rules: **deferred to P5** (P5 spec owns projects).
 
-### 6.5 Disease
-**Region cholera level** `A_r` (0..1), start: Jade Coast 0.4, Southern Isles 0.3, Old Realms 0.2, Far Prairies 0.1 (test regions by profile, s.8.1). Monthly, stream `population`, regions in order: `A += 0.05 × (A0_r − A) + 0.03 × normal()`; then `chance(1/120)` -> A += 0.5 (a pandemic wave); clamp 0..1. Two draws per region per month, always.
+### 6.5 Disease (retired)
 
-**Seeding** (one `chance` per state per month, always drawn, dense order):
-```
-Ā = Σ_r A_r × tradeShare_r      tradeShare_r = region's share of last 4 weeks' overseas lots (wkSent + wkBought)
-p_port  = port states only: min(0.5, 0.02 × Ā × min(2, portUsed_s ÷ mean portUsed of ports)) × (1 − 0.8 × quarantine_n)
-p_spark = pressure > 80 ? 1 − (1 − 1/400)^weeks : 0         (4-week month 0.0100, 5-week 0.0125)
-p = 1 − (1 − p_port)(1 − p_spark)     (no draw effect if the state is infected or immune)
-```
-Busy port, Ā 0.3: 0.6% a month = one outbreak in about 14 years; in a wave (Ā 0.8) 1.6% a month.
-
-**Outbreak**: `cholera[s] = 13` weeks; `immune[s] = week + 104`. Each month end while active: `deaths_g = Pc_g × 0.04 × pressure/100 × 0.5 × min(weeks, left)/13` for city groups (by ages pro rata to people), `left −= weeks`. Total over a season = Pc × attack × 50% (≤ 2% of city people at pressure 100: the design's "1-2% of its people" means city people, DE10).
-**Spread** (deterministic, P): at each month end an active state infects every neighbour t by a land leg, and every Aurelith port t with a live route (flow > 0) over a sea step, when pressure_t > 30, t not active and not immune. t starts at that month end (deaths from the next month). DE9.
-**Typhus**: groups in famine: extra deaths = 10‰ a year × pressure/100 × (1 + slumShare_g) × N_g × mf/12 (P).
+Cholera, typhus, pressure, quarantine and the associated random draws were removed. This supersedes DE8–DE11 and the outbreak scenario. Population reports retain a zero in the former epidemic deaths column to preserve the positions of migration and housing data.
 
 ## 7. Profession moves (monthly per state; professions.md s.8, labour s.7)
 
@@ -265,20 +247,18 @@ Internal passage is a cost in the decision only, not paid (P, DE12). Births, dea
 ## 11. World state added (plain data, saved)
 
 `world.pop` (F64 unless said; S = nStates, P = nProfessions, R = regions, N = nations):
-`n` S×P×3; `city`, `slum`, `E`, `lsExpect`, `fedSum`, `famCnt` (I16), `famine` (U8), `poorMonths` (I16) S×P; `places`, `cov`, `pressure`, `lodgAcc`, `trafficAcc`, `rentAvg`, `rentCap`, `freeLand` (from states row `freeLand`, thousand workers, default 0), `cholera` (I16 weeks left), `immune` (I32 week), `outRing` S×12, `outNoted` S; `weeksAcc` (number); `ties` S×S; `abroad`, `abroad5`, `abroad10` S×R; `arrived` N×R; `regionChol` R; `hungry` `{ [regionId]: {from, to} }`; `ref` `{ set, income, handWage }`; `month` S×9 last month (born, died, diedEpi, in, out, emig, immig, returned, slumShare) for screens; `year`, `lastYear` S×8; `switch` `{vital, professions, migration, overseas, epidemics}` (1/0, default 1); `pin` null or `{ <input>: {<s>|<s:p>: value} }` (scenario only).
-`world.nations`: `movement` I8 (0 tied, 1 passports, 2 free; default 2), `exitRule` I8 (0 banned, 1 taxed, 2 free; default 2), `immigration` I8 (0 closed, 1 passports, 2 open, 3 assisted; default 2), `housing` I8 (default 0), `quarantine`, `consent` U8, `health` F64 (1). Map rows may give the law ids (`movement`, `immigration`, `housing`).
-`world.flows.pop` S×8 (born, died, diedEpi, in, out, emig, immig, returned), zeroed by the tick.
-Commands: `quarantine {on}`, `consent {on}` (`popLaw` dropped, R8: laws change through P5-politics).
+`n` S×P×3; `city`, `slum`, `E`, `lsExpect`, `fedSum`, `famCnt` (I16), `famine` (U8), `poorMonths` (I16) S×P; `places`, `cov`, `lodgAcc`, `rentAvg`, `rentCap`, `freeLand` (from states row `freeLand`, thousand workers, default 0), `outRing` S×12, `outNoted` S; `weeksAcc` (number); `ties` S×S; `abroad`, `abroad5`, `abroad10` S×R; `arrived` N×R; `hungry` `{ [regionId]: {from, to} }`; `ref` `{ set, income, handWage }`; `month` S×9 last month (born, died, reserved, in, out, emig, immig, returned, slumShare) for screens; `year`, `lastYear` S×8; `switch` `{vital, professions, migration, overseas}` (1/0, default 1); `pin` null or `{ <input>: {<s>|<s:p>: value} }` (scenario only).
+`world.nations`: `movement` I8 (0 tied, 1 passports, 2 free; default 2), `exitRule` I8 (0 banned, 1 taxed, 2 free; default 2), `immigration` I8 (0 closed, 1 passports, 2 open, 3 assisted; default 2), `housing` I8 (default 0), `consent` U8, `health` F64 (1). Map rows may give the law ids (`movement`, `immigration`, `housing`).
+`world.flows.pop` S×8 (born, died, reserved, in, out, emig, immig, returned), zeroed by the tick.
+Command: `consent {on}` (`popLaw` dropped, R8: laws change through P5-politics).
 
-**Ledger (`PHASE4_CHECKS` = `PHASE3_CHECKS` + )**: `people` per state: ΔΣn = born − died − diedEpi + in − out − emig + immig + returned; `people-moves`: Σ_s in = Σ_s out; `people-ok`: every cell finite and ≥ 0 (moves never take more than a cell holds). Money checks unchanged.
+**Ledger (`PHASE4_CHECKS` = `PHASE3_CHECKS` + )**: `people` per state: ΔΣn = born − died + in − out − emig + immig + returned; `people-moves`: Σ_s in = Σ_s out; `people-ok`: every cell finite and ≥ 0 (moves never take more than a cell holds). Money checks unchanged.
 
 ## 12. Reasons and alerts (codes; on change only)
 
 | Module | When | Record |
 |---|---|---|
 | vital | famine on / off | `kind 'pop'`, actor `{type:'state', id}`, act `'famine'`/`'fed'`, target `{type:'profession', id}`, amount fed, because `fed_avg`, `weeks`; alert `famine` |
-| disease | outbreak starts / ends | `kind 'disease'`, act `'cholera'`/`'cholera_end'`, amount deaths (end), because `source` (1 port, 2 spark, 3 spread), `region` or `from` state, `pressure`, `slum_share`, `cover`; alert `cholera` with the same fields |
-| city | pressure crosses 70 with Ā > 0.5 | alert `disease-pressure` |
 | migration / abroad | a (state, destination) flow starts, stops, or moves ≥ 25% since its last record | `kind 'migrate'`, actor state, act `'move'`/`'emigrate'`/`'immigrate'`/`'return'`, target state / region, amount people, because `gap`, `p_home`, `p_dest`, `cost_weeks`, `chain`, `land`, `famine` |
 | migration | out-cap binds / frees | act `'cap'`, amount scale |
 | professions | a rule's monthly flow starts, stops or moves ≥ 25% | `kind 'profession'`, act `'promote'`/`'demote'`, target `{type:'profession', id: to}`, amount, because `wage_gap`, `openings`, `rule` |
@@ -295,8 +275,7 @@ Common start: test5; the named group set by `set {"pop.n[<s>][<prof>][work]": ..
 | `p4_famine` | a0 and a1 farmhands; pin fed 0.70 (a0), 0.55 (a1) from week 0; vital only | alert `famine` at week 11 (a1 only; a0 at 0.70 is not in famine); sol pinned 25 (a0), 0 (a1): a0 born 31.06, died 26.20, N **1004.86**; a1 net cap binds every month: N **960.72** (−4%), died 69.71 |
 | `p4_migrate` | hands 1,000 in t5_a1, 0 in t5_a2; pin wage 1.0 / 1.4, jobless 0, rent 0, ls equal; migration only | month 1 moved **6.66**; cap reason by month 9; year total **56.65**, a1 N 943.35; money: hhId(a1,hands) cash ÷ people unchanged; ledger holds |
 | `p4_emigrate` | hands 1,000 in t5_a0; `buildings add` a sail `port` there (berths ≥ 200 a year); pin wage 1.0, jobless 0.2, fed 0.5 (famine week 11); test_east = Prairies; overseas only; cash 50 a head | month 1: 8.92; months 2-4 at the move-out limit 0.0023 × weeks × people (9.12, 11.29, 8.93); no yearly cap; none to test_west (net < 0); purse of test_east += 0.995 × carried savings; port buildings += fares × 0.5; money ledger holds |
-| `p4_cholera` | hands 400 (city) + farmhands 600 in a0, a1, a2; pin pressure 75 / 50 / 20; set `pop.cholera[t5_a0] = 13` at start; epidemics only | a0 deaths **5.97** over weeks 0-12; a1 active from week 3 (month 1 end), deaths **3.99** by week 16; a2 never active (`always`); a0 not reinfected |
-| `p4_city` | a1: hands 400 city, farmhands 600; pin `lodgAcc` = 0.3 × 200 × weeks × 12/52, places H 120, fed 1, cov 0, traffic 0; city + vital | slum **200** (hands 50%), κ 2.5, pressure **75.0**, no spark (≤ 80); hands D = 32 × 1.25 × 1.1 = **44.0‰** |
+| `p4_city` | a1: hands 400 city, farmhands 600; pin `lodgAcc` = 0.3 × 200 × weeks × 12/52, places H 120, fed 1, cov 0; city + vital | slum **200** (hands 50%), κ 2.5; hands D = 32 × 1.25 × 1.1 = **44.0‰** |
 
 The integration check (no pins, all switches on, test5 one year): ledger only, no NaN, `households.pop` = Σ `pop.n`.
 
@@ -311,10 +290,6 @@ The integration check (no pins, all switches on, test5 one year): ledger only, n
 | DE5 | "2% of the mobile per month per 100% gap" against Prairies 1.4 + 0.5 land: every 1836 port state would lose about 6% a year in normal years. | Overseas strangeness 39 weeks: normal laggard about 0.7% a year, famine hits the cap, high-wage leaders none. P |
 | DE6 | The same symmetric rule makes Old Realms immigrants almost never come (1.15 + cost above most Aurelith wages), and no region gives a frontier 1-2% a year. | Pool-free inflow `k_in × push × net × N_n`; Jade peak ≈ 1%/yr, others small; tune in build. P |
 | DE7 | Lodging: "one place = one person housed decently" vs the basket's 0.5 place per head at Basic and the tenement outputs (30 a level). | Unit = 1 place-month per thousand; slum = below the 0.3 Subsistence place; crowding normalised to the Basic 0.5. P |
-| DE8 | Pressure formula has no scale (crowding ratio vs 0-100) and "fed share bonus" is undefined; traffic unscaled. | s.6.3 scale 60, fb, traffic ≤ 20. P |
-| DE9 | Seeding chance, spread chance and immunity are not given. | Seeding 0.02 × Ā × ship factor a month; deterministic spread with a one-month lag; 104-week immunity. P |
-| DE10 | "A slum port can lose 1-2% of its people": the formula gives ≤ 2% of **city** people. | Kept the formula (city people). |
-| DE11 | Net natural cap vs epidemics: capping all deaths would cancel cholera. | Cap applies to births − normal deaths; epidemic deaths on top. P |
 | DE12 | Internal move cost: paid or only a threshold? Overseas fare is clearly paid. | Internal passage not paid; overseas fare, exit tax, assisted passage paid. P |
 | DE13 | Gentry -> Proprietors 0.2% a month with no condition drains gentry 2.4% a year. | Same savings bar X as Merchants. P |
 | DE14 | "Servants leave service at marriage age" (pop open point 1a) has no rate. | 0.8% a month to hands (≈ 10 years in service). P |

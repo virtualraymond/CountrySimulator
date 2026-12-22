@@ -14,6 +14,7 @@ const sim = createSim({ tables, tablesHash: hash, seed: '1', startYear: 1836 });
 const w = sim.world, S = w.dims.nStates, nG = w.dims.nGoods, P = w.pop.nP;
 const gi = (id) => tables.goods.index.get(id);
 const KEY = ['timber', 'tools', 'iron', 'coal', 'grain'].filter((g) => gi(g) !== undefined);
+const flowColumns = [0, 1, 3, 4, 5, 6, 7]; // Slot 2 is reserved in each eight-column state row.
 const acc = new Float64Array(8);
 const f = (x, d = 0) => (Number.isFinite(x) ? x.toFixed(d) : 'NaN').padStart(7);
 function row() {
@@ -30,16 +31,16 @@ function row() {
   let stuck = 0; for (const st of w.sites ?? []) if (st && !st.done) stuck++;
   const y = 1836 + w.week / 52;
   console.log(f(y, 1), f(heads), f(co), f(ha), f(emp), f(plot), f(solHa / (haN || 1), 1), f(lit / heads, 2), '|', f(built), f(cap), f(open), f(zero), f(nb), f(stuck), '|', ceil.map((c) => String(c).padStart(2)).join(' '), '|', 'gdp', f((() => { let g = 0; const N = w.nations; for (let n = 0; n < w.dims.nNations; n++) g += (N.outputYear?.[n] ?? 0) * (N.par?.[n] ?? 1); return g; })()), '|',
-    [...acc].map((v) => f(v)).join(''));
+    flowColumns.map((c) => f(acc[c])).join(''));
   acc.fill(0);
 }
-console.log('   year   heads cottagr   hands  employd  onPlot  solHand   lit |   built capacty openRun zeroCap   nBld   sites | ' + KEY.join(' ') + ' (states at ceiling) | born died epi in out emig immig ret (year sums)');
+console.log('   year   heads cottagr   hands  employd  onPlot  solHand   lit |   built capacty openRun zeroCap   nBld   sites | ' + KEY.join(' ') + ' (states at ceiling) | born died in out emig immig ret (year sums)');
 row();
 const t0 = Date.now();
 for (let wk = 0; wk < years * 52; wk++) {
   runWeek(sim);
   // flows.pop is zeroed at the next week's start: read the week's flows here
-  const fl = w.flows.pop; for (let s = 0; s < S; s++) for (let c = 0; c < 8; c++) acc[c] += fl[s * 8 + c];
+  const fl = w.flows.pop; for (let s = 0; s < S; s++) for (const c of flowColumns) acc[c] += fl[s * 8 + c];
   if ((wk + 1) % 52 === 0) row();
 }
 console.error('ms', Date.now() - t0);

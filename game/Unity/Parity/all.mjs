@@ -33,7 +33,7 @@ try {
     'bank-runs.mjs','../BankMonthChecks/check.mjs','../LineChecks/check.mjs','../TaxChecks/check.mjs',
     'currency.mjs','../BullionChecks/check.mjs','../CentralBankChecks/check.mjs','../LoanServiceChecks/check.mjs','../BondChecks/check.mjs','../FirmChecks/check.mjs',
     '../ReturnChecks/check.mjs','../SiteChecks/check.mjs','../InnovationChecks/check.mjs',
-    '../PopInputChecks/check.mjs','../CityChecks/check.mjs','../DiseaseChecks/check.mjs','population-totals.mjs','../VitalChecks/check.mjs','emigration.mjs','../ProfessionChecks/check.mjs','../MigrationPlanChecks/check.mjs','../MigrationLimitChecks/check.mjs','../ImmigrationChecks/check.mjs','../DistressChecks/check.mjs',
+    '../PopInputChecks/check.mjs','../CityChecks/check.mjs','population-totals.mjs','../VitalChecks/check.mjs','emigration.mjs','../ProfessionChecks/check.mjs','../MigrationPlanChecks/check.mjs','../MigrationLimitChecks/check.mjs','../ImmigrationChecks/check.mjs','../DistressChecks/check.mjs',
     '../ServiceChecks/check.mjs','../HarvestChecks/check.mjs','../InputChecks/check.mjs','../CommandChecks/check.mjs','../InstitutionChecks/check.mjs','../MarketChecks/check.mjs','../BookBatchChecks/check.mjs','../ServiceClearingChecks/check.mjs','../ProgressChecks/check.mjs'])
     execFileSync(process.execPath, [file, scratch], opts);
   execFileSync(process.execPath,['campaign-week.mjs',scratch,'2','aurelith','--reload','--orders','--timers'],opts);

@@ -7,6 +7,12 @@ namespace Ledger.Simulation
 {
     public sealed partial class NativePopulation
     {
+        int CityType(int j)
+        {
+            var row=w.Data["populationMeta"]["prof"][j];
+            return Scalar.Text(row["city"])=="sv" ? 2 : Scalar.Integer(row["city"]);
+        }
+
         static double Risk(string type,string profession)
         {
             bool hands=profession=="hands", op=profession=="operatives", me=profession=="mechanics";

@@ -4,11 +4,11 @@
 //          sets pop.n (clear: every other group 0 first) and households.heads / adults (R3). Thousands of people.
 //   popPin { <input>: { <key>: value } }   merged into pop.pin (keys "<state>:<prof>", "<state>", "*:<prof>", "*"; inputs
 //          in core/pop/inputs.js: wage, jobless (share), openings, fed, lit, realSpend, realIncome, r, ls, level,
-//          plotIncome, yeomanShare, rent, cityShare, housed, places, cov, traffic, pressure, spendWeek). null clears.
-//   popSwitch { only: [names] } | { <name>: 0|1 }   pop.switch (vital, professions, migration, overseas, epidemics)
+//          plotIncome, yeomanShare, rent, cityShare, housed, places, cov, spendWeek). null clears.
+//   popSwitch { only: [names] } | { <name>: 0|1 }   pop.switch (vital, professions, migration, overseas)
 // Pseudo paths (read only):
 //   pop.n[<state>][<prof>][child|work|old], pop.group[<state>][<prof>] (all ages), pop.N[<state>] (state people),
-//   pop.flow.<col>[<state>] (this year so far: born, died, diedEpi, in, out, emig, immig, returned),
+//   pop.flow.<col>[<state>] (this year so far: born, died, in, out, emig, immig, returned),
 //   pop.last.<col>[<state>] (last month row, + slumShare), pop.cashHead[<state>][<prof>] (cash ÷ people),
 //   pop.dRate[<state>][<prof>] (last normal death rate, per thousand a year)
 // Checks (ledger "all"): people, people-moves, people-ok.
@@ -16,7 +16,7 @@ import { registerScenarioKeys } from './registry.js';
 import { PEOPLE_CHECKS } from '../../core/pop/checks.js';
 import { syncTotals, meta } from '../../core/pop/state.js';
 
-const COLS = ['born', 'died', 'diedEpi', 'in', 'out', 'emig', 'immig', 'returned', 'slumShare'];
+const COLS = ['born', 'died', null /* reserved */, 'in', 'out', 'emig', 'immig', 'returned', 'slumShare'];
 const AGES = ['child', 'work', 'old'];
 
 function sp(run, sid, pid) {

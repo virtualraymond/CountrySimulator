@@ -28,6 +28,20 @@ for (const {id,saveShape,hash} of JSON.parse(read('catalog.json'))) {
     interim.state.institutionDays=4;
     interim.inbox=[{kind:'tax',seq:2},{kind:'build',seq:3}];
     interim.openingCount=1;
+    const retired=cases.retiredDisease=structuredClone(interim);
+    retired.inbox.unshift({kind:'quarantine',seq:1});
+    retired.inbox.push({kind:'quarantine',seq:4});
+    retired.openingCount=2;
+    const {pop,nations,alerts,flows}=retired.state;
+    pop.cholera=encodeTyped(new Int16Array(retired.ids.states.length).fill(2));
+    pop.switch.epidemics=true;
+    nations.quarantine=encodeTyped(new Uint8Array(retired.ids.nations.length).fill(1));
+    alerts.push({kind:'cholera'},{kind:'disease-pressure'});
+    for(const [section,key] of [[pop,'month'],[pop,'year'],[pop,'lastYear'],[flows,'pop']]) {
+      const values=decodeTyped(section[key]);
+      values[2]=123;
+      section[key]=encodeTyped(values);
+    }
     if(opening.ids.goods.length===64) {
       const expanded=cases.expanded=structuredClone(opening);
       expanded.ids.goods.length=expanded.state.dims.nGoods=56;
@@ -80,6 +94,7 @@ for (const {id,saveShape,hash} of JSON.parse(read('catalog.json'))) {
     input:[{id,hash,saveShape},...Object.values(cases)].map(x=>JSON.stringify(x)).join('\n')+'\n',
     encoding:'utf8',maxBuffer:512*1024*1024
   }).trim().split(/\r?\n/).map(x=>JSON.parse(x));
+  let cleanInterim;
   for(const [name,input] of Object.entries(cases)) {
     const reply=output.shift();
     let result;
@@ -90,6 +105,8 @@ for (const {id,saveShape,hash} of JSON.parse(read('catalog.json'))) {
       continue;
     }
     assert.ok(reply.save,id+' '+name+' '+reply.error);
+    if(name==='interim') cleanInterim=reply.save;
+    if(name==='retiredDisease') assert.deepStrictEqual(reply.save,cleanInterim);
     const expected=JSON.parse(JSON.stringify(makeEnvelope(result.sim,{gameVersion:input.gameVersion,nation:input.nation})));
     for(const section of Object.keys(expected.state)) {
       const a=reply.save.state[section], b=expected.state[section];

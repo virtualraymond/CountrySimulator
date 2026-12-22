@@ -74,7 +74,7 @@ function techPopup(techId) {
 
 // Effect chips (bible s.18): "unrest +15", "relations −10", "£ cost". The sign alone does not say good or bad, so the
 // subject word does: these are bad when they rise (for you), the GOOD list is good when it rises; anything else neutral.
-const BAD_UP = /\b(unrest|deaths?|emigration|premium|freight|rents?|cost|disease|slums?|debt|prices?|food cost|attack rate|seeding)\b/i;
+const BAD_UP = /\b(unrest|deaths?|emigration|premium|freight|rents?|cost|slums?|debt|prices?|food cost)\b/i;
 const GOOD_UP = /\b(relations|confidence|approval|prestige|revenue|growth|research|output|incomes?|exports?|Leagues|Grange|Reform Clubs|Millmasters|Gentry|Proprietors|Exchange|group|stocks|living standard|investment|profits)\b/i;
 
 /** effectChips(text) -> { chips: ['unrest +15', '£ cost'], chipTones: ['neg', 'neg'] } (at most 4). */

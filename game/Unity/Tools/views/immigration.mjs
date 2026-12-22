@@ -1,6 +1,5 @@
 import {meta} from '../core/pop/state.js';
-import {yearOf,sailWeeks} from '../core/pop/abroad.js';
-import {portLevelsOf} from '../core/pop/disease.js';
+import {yearOf,sailWeeks,portLevelsOf} from '../core/pop/abroad.js';
 import {ports} from '../core/trade/legs.js';
 import {addIn} from '../core/pop/move.js';
 import {payAcross} from '../core/trade/tariffs.js';

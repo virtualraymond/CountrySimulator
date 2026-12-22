@@ -273,7 +273,6 @@ namespace Ledger.Simulation
                 {
                     Resume("populationInputs",PopulationInputs.Run(Packet("populationInputs"),tables));
                     Resume("city",City.Run(Packet("city"),tables));
-                    if ((string)result["phase"] == "disease") Resume("disease",Disease.Run(Packet("disease")));
                     if ((string)result["phase"] == "vital") Resume("vital",Vital.Run(Packet("vital")));
                     if ((string)result["phase"] == "professions") Resume("professions",Professions.Run(Packet("professions"),tables));
                     Resume("migrationPlans",MigrationPlans.Run(Packet("migrationPlans"),tables));

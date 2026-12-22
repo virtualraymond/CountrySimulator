@@ -401,7 +401,7 @@ export function industry(sim, n, route, selected, hhBuy) {
     const s=target??cap, hv=w.harvest?.on?w.harvest:null;
     const snapshot=buildSnapshot(sim,{me:n,compactRoutes:true}).arrays;
     const detail=answerDetail({sim,me:n},{what:'state',id:t.states.rows[s].id});
-    extra.census=Object.fromEntries(['hhCash','onPlot','literacy','disease','births','deaths','migIn','migOut','cityShare','rent','housing','jobless','fed'].map(k=>[k,snapshot[k]?.[s]]));
+    extra.census=Object.fromEntries(['hhCash','onPlot','literacy','births','deaths','migIn','migOut','cityShare','rent','housing','jobless','fed'].map(k=>[k,snapshot[k]?.[s]]));
     extra.top=detail.topGoods.map(x=>x.good);
     extra.short=detail.short;
     const services=listServices(t), sv=w.services;

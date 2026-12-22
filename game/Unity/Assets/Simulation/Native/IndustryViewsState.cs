@@ -53,7 +53,7 @@ namespace Ledger.Simulation
             {
                 var row=PopulationViews.CensusRow(w,n,i);
                 var census=new JObject { ["hhCash"]=Enumerable.Range(0,P).Sum(p=>At(h["cash"],i*P+p)) };
-                Copy(census,row,"onPlot","literacy","disease","births","deaths","migIn","migOut","rent","housing","jobless","fed");
+                Copy(census,row,"onPlot","literacy","births","deaths","migIn","migOut","rent","housing","jobless","fed");
                 if(row["city"]!=null) census["cityShare"]=row["city"];
                 view["census"]=census;
                 var goods=Enumerable.Range(0,G).Select(g=>(id:(string)t["goods"][g]["id"],k:i*G+g)).ToArray();

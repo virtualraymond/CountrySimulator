@@ -705,6 +705,23 @@ namespace Ledger.Simulation
             root = snapshot;
             envelope = new SaveEnvelope(root);
             State = envelope.State;
+            // Drop obsolete markers before binding columns so forks never retain their buffers.
+            if (source == null)
+            {
+                if (State["pop"] is JObject pop)
+                {
+                    foreach (var field in new[] { "pressure", "trafficAcc", "portAcc", "cholera", "immune",
+                        "cholSrc", "cholDead", "pressHigh", "regionChol" })
+                        pop.Remove(field);
+                    (pop["switch"] as JObject)?.Remove("epidemics");
+                    if (pop["pin"] is JObject pins)
+                    {
+                        pins.Remove("traffic");
+                        pins.Remove("pressure");
+                    }
+                }
+                (State["nations"] as JObject)?.Remove("quarantine");
+            }
             ForkCampaign(source);
             if (source?.State["trade"]?["routes"]?.Annotation<ITradeRows>() is ITradeRows routes)
             {
@@ -761,7 +778,7 @@ namespace Ledger.Simulation
             }
             if (source == null)
             {
-                RetireTechnologyLicences();
+                RetireLegacyFeatures();
                 RetireFamine();
             }
         }
@@ -813,10 +830,22 @@ namespace Ledger.Simulation
             }
         }
 
-        // Keep the legacy save layout and learned technologies. Pending purchases
-        // and royalty contracts expire on import, before the first view or tick.
-        void RetireTechnologyLicences()
+        // Retire obsolete state on import, before the first view or tick.
+        void RetireLegacyFeatures()
         {
+            // Reserve the old epidemic death slot without shifting migration or housing data.
+            void ClearDeaths(JToken token, int stride)
+            {
+                if (token is JObject marker && marker[Key] != null && Column(marker) is double[] values)
+                    for (int i = 2; i < values.Length; i += stride) values[i] = 0;
+            }
+            if (State["pop"] is JObject pop)
+            {
+                ClearDeaths(pop["month"], 9);
+                ClearDeaths(pop["year"], 8);
+                ClearDeaths(pop["lastYear"], 8);
+            }
+            ClearDeaths((State["flows"] as JObject)?["pop"], 8);
             if (State["research"] is JObject research)
             {
                 (research["orders"] as JArray)?.Clear();
@@ -833,14 +862,15 @@ namespace Ledger.Simulation
                 // Midweek saves hold next week's commands after the opening batch.
                 for (int i = inbox.Count - 1; i >= 0; --i)
                 {
-                    if (!(inbox[i] is JObject cmd) || Text(cmd["kind"]) != "buyLicence") continue;
+                    if (!(inbox[i] is JObject cmd) || Text(cmd["kind"]) is not ("buyLicence" or "quarantine")) continue;
                     if (OpeningCount is int count && i < count) OpeningCount = count - 1;
                     inbox.RemoveAt(i);
                 }
             }
             if (State["alerts"] is JArray alerts)
                 for (int i = alerts.Count - 1; i >= 0; --i)
-                    if (alerts[i] is JObject alert && (Text(alert["command"]) == "buyLicence" ||
+                    if (alerts[i] is JObject alert && (Text(alert["command"]) is "buyLicence" or "quarantine" ||
+                        Text(alert["kind"]) is "cholera" or "disease-pressure" ||
                         (Text(alert["kind"]) == "tech" && Text(alert["how"]) == "licence")))
                         alerts.RemoveAt(i);
         }

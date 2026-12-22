@@ -34,10 +34,10 @@ for(const map of ['aurelith']) {
       reason:r=>reasons.push({week:w.week,...r}),alert:a=>w.alerts.push({week:w.week,...a})};
     if(mode==='disabled') w.pop.on=0;
     if(mode==='stress') {
-      w.pop.cholera[0]=2;
       w.pop.pin={...w.pop.pin,fed:{'*':0}};
-      w.pop.pressure.fill(95);
     }
+    for (const key of ['cholera','pressure','portAcc','trafficAcc'])
+      if (key in w.pop) throw Error('Unexpected population field '+key);
     const save=()=>makeEnvelope(sim,{nation:start.nation,gameVersion:start.gameVersion});
     writeFileSync(input,JSON.stringify(save()));
     popWeekly(ctx);

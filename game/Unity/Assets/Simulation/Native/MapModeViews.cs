@@ -213,7 +213,6 @@ namespace Ledger.Simulation
                 case "migration": Scale("Below −0.2%","Loss","Stable","Gain","Above 0.2%");break;
                 case "jobless": Scale("Above 15%","5–15%","Up to 5%");break;
                 case "unrest": Scale("50%+","25–50%","Under 25%");break;
-                case "health": Scale("Above 70","40–70","Up to 40");break;
             }
             for(int s=0;s<ns;s++)
             {
@@ -335,11 +334,6 @@ namespace Ledger.Simulation
                     case "unrest":
                         v=Num(x["politics"],"unrest",s);
                         Show(v>=50?0:v>=25?1:2,v,$"{v:N1}%",v>=75);break;
-                    case "health":
-                        if(Pop?["pressure"]==null)break;
-                        v=Num(Pop,"pressure",s);
-                        double slum=Num(Pop,"month",9*s+8);
-                        Show(v>70?0:v>40?1:2,v,$"{v:N1} / 100 · {slum:P1} in slums",slum>.1);break;
                     case "jobless":
                         double force=Num(H,"labour",s);
                         if(force<=0)break;

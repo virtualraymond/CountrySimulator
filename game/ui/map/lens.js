@@ -49,7 +49,6 @@ export function valueText(reply, st) {
     case 'workers': return ok(v) ? `${pct(v)}` : '';
     case 'famine': return ok(v) ? `${pct(v)} starving` : typeof st.label === 'string' ? st.label : '';
     case 'weather': return ok(v) ? `${num(v, 2)}×` : '';
-    case 'health': return ok(v) ? num(v, 0) : '';
     case 'unrest': return ok(v) && st.band !== 'none' ? `${num(v, 0)}% radical` : '';   // only states in turmoil
     case 'relations': return ok(v) ? `${v > 0 ? '+' : v < 0 ? MINUS : ''}${num(Math.abs(v), 0)}` : st.label === 'you' ? 'you' : '';
     case 'orbits': return st.mark === 'flag' ? 'leader' : ok(v) && st.band !== 'none' ? `leverage ${num(v, 0)}` : '';
@@ -150,9 +149,6 @@ const LENS = {
   cottagers: { q: 'How much of the farm population is still peasants. The land law decides who may leave.', list: 'mine', sort: 'desc',
     acts: () => [lawOpen] },
   migration: { q: 'Where people are arriving and leaving.', list: 'mine', sort: 'asc',
-    acts: () => [open('Open Population', 'people', 'population')] },
-  health: { q: 'Disease pressure from crowding and slums. Housing and food lower it.', list: 'mine', sort: 'desc',
-    rowAct: (env, st, sid) => (st.band !== 'jl-ok' ? { label: 'Tenements', icon: 'crane', build: { type: 'tenements', state: sid }, title: `Queue tenements in ${nm(env.tables, 'states', sid)}: housing takes people out of slums` } : null),
     acts: () => [open('Open Population', 'people', 'population')] },
   famine: { q: 'Who is starving (food security under 40%). A famine: 35% starving and 15% severely; people die and flee.', list: 'mine', sort: 'desc',
     acts: () => [open('Food security', 'grain', 'population', { tab: 'food' })] },

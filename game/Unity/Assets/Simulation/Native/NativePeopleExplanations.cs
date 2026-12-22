@@ -41,9 +41,9 @@ namespace Ledger.Simulation
         partial void People(string kind,string[] args,string id,ref JObject entry)
         {
             if(!(kind is "pop" or "wage" or "realwage" or "jobless" or "moves" or "needs" or "literacy" or
-                "fed" or "disease" or "rent" or "deaths" or "migration" or "mix" or "egap" or "vital")) return;
+                "fed" or "rent" or "deaths" or "migration" or "mix" or "egap" or "vital")) return;
             var H=w["households"]; var P=w["pop"];var L=w["labour"];var lp=t["labourParams"];
-            if((kind is "vital" or "deaths" or "migration" or "disease") && Scalar.OptionalFlag(P?["on"])!=true)
+            if((kind is "vital" or "deaths" or "migration") && Scalar.OptionalFlag(P?["on"])!=true)
                 throw new ArgumentException("explain: population (P4) is off in this game");
             if(kind=="pop" && H?["heads"]==null)
                 throw new ArgumentException("explain pop: people are not tracked in this game");
@@ -126,7 +126,7 @@ namespace Ledger.Simulation
                 double total=states.Sum(i=>professions.Sum(j=>Heads(i*np+j)));
                 if(total<=0){entry=PeopleEntry(name+": "+nn,icon,"permille",null,false,parts,"No people counted yet.");return;}
                 double Count(int i)=>measure switch{
-                    "births"=>Month(i,0),"deaths"=>Month(i,1)+Month(i,2),"natural"=>Month(i,0)-Month(i,1)-Month(i,2),
+                    "births"=>Month(i,0),"deaths"=>Month(i,1),"natural"=>Month(i,0)-Month(i,1),
                     _=>Month(i,3)+Month(i,6)+Month(i,7)-Month(i,4)-Month(i,5)
                 };
                 var rows=states.Select(i=>(i,v:Count(i)*12/total*1000)).OrderByDescending(x=>Math.Abs(x.v)).ToArray();
@@ -201,12 +201,12 @@ namespace Ledger.Simulation
                     parts.Add(Info("cap","Rent cap (Housing law: rent control)","lock",Get(P,"rentCap",s)>0?At(P["rentCap"],s):null,PeopleOptions("money")));
                 }
                 entry=PeopleEntry("Rent in "+sn,"coin","money",price,false,parts,
-                    "More lodging places (build Tenements here) lower it; more city people raise it. Rent control in the Housing law caps it.",new JArray(link,"disease:"+sid));
+                    "More lodging places (build Tenements here) lower it; more city people raise it. Rent control in the Housing law caps it.",new JArray(link));
                 return;
             }
             if(kind=="deaths")
             {
-                double died=Month(s,1),epi=Month(s,2),rate=0,total=0;
+                double died=Month(s,1),rate=0,total=0;
                 foreach(int i in professions)
                 {
                     int k=s*np+i;
@@ -217,8 +217,8 @@ namespace Ledger.Simulation
                 extra.Add(Info("rate","Death rate a year per 1,000 (people-weighted)","cross",total>0?new JValue(rate/total):null,PeopleOptions("qty")));
                 extra.Add(Info("births","Born last month","people",Month(s,0),PeopleOptions("qty")));
                 foreach(var r in BlocInfo(n,"mortality"))extra.Add(r);
-                entry=PeopleEntry("Deaths in "+sn+" last month","cross","qty",died+epi,true,
-                    Ledger(died+epi,parts,PeopleResidual("epidemic","Died of epidemics","warning")),
+                entry=PeopleEntry("Deaths in "+sn+" last month","cross","qty",died,true,
+                    parts,
                     "Low living standards and crowding raise mortality. The Health System lowers it.",new JArray("fed:"+sid),extra);
                 return;
             }
@@ -275,7 +275,7 @@ namespace Ledger.Simulation
                     "Each week households adjust spending shares toward weighted sell orders. Minimum shares can create demand for goods in short supply.");
                 return;
             }
-            if(kind is "moves" or "disease" or "migration")
+            if(kind is "moves" or "migration")
             {
                 int week=Scalar.Integer(w["week"]);
                 var actor=new JObject{["id"]=sid};
@@ -288,20 +288,6 @@ namespace Ledger.Simulation
                     entry=PeopleEntry("Job moves in "+sn,"worker","qty",records.Count,false,parts,
                         records.Count>0?"People change profession at month ends when wages or openings differ.":"No profession moves recorded in the last 13 weeks.",
                         new JArray("jobless:"+sid));
-                    return;
-                }
-                if(kind=="disease")
-                {
-                    double remaining=Get(P,"cholera",s);
-                    parts.Add(Info("weeks","Cholera: weeks left of the outbreak","warning",remaining,PeopleOptions("weeks")));
-                    parts.Add(Info("pressure","Disease pressure (0-100)","gauge",Get(P,"pressure",s),PeopleOptions("qty")));
-                    parts.Add(Info("slum","Share of city people in slums (last month)","state",Month(s,8),PeopleOptions("pct")));
-                    parts.Add(Info("epi","Died of epidemics last month","cross",Month(s,2),PeopleOptions("qty")));
-                    var rec=Journal?.Reasons(new[]{"disease"},0,1,actor).FirstOrDefault();
-                    foreach(var b in rec?["because"] as JArray??new JArray())
-                        parts.Add(Info("b_"+b["factor"],$"Last outbreak (wk {rec["week"]}): {(Scalar.Text(b["factor"])).Replace('_',' ')}","info",b["value"],PeopleOptions("qty")));
-                    entry=PeopleEntry("Disease in "+sn,"warning","weeks",remaining,false,new JArray(parts.Take(12)),
-                        remaining>0?"Cholera is running here.":"No outbreak now.",new JArray("deaths:"+sid,"rent:"+sid));
                     return;
                 }
                 parts.Add(Line("in","Moved in from other states","migration",Month(s,3)));

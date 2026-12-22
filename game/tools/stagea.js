@@ -29,7 +29,7 @@
 //   reopen by tools/warmup.js reopenStep (the type's return in the nation >= h_A and its good sells). No bankruptcy or
 //   scrap (no banks; nothing shrinks faster than idle decay, rule 1).
 // - Q3: the population stage's migration runs (P4-population s.8: internal and cross-border moves by prospects; month
-//   end): initPop with only the migration switch on (no births, deaths, epidemics, profession changes or overseas
+//   end): initPop with only the migration switch on (no births, deaths, profession changes or overseas
 //   emigration). households.heads and adults then come from the people (syncTotals), so the head tax's adults are the
 //   real ones (work + old ages), not people.js's all-heads stand-in.
 
@@ -49,7 +49,7 @@ export const STAGE_A = Object.freeze({
   NO_STAGES: Object.freeze(['investment', 'politics']),
   FISCAL_ONLY: 'finance',
   // Q3: the population stage runs with these switches only (migration)
-  POP_SWITCH: Object.freeze({ vital: 0, professions: 0, migration: 1, overseas: 0, epidemics: 0 }),
+  POP_SWITCH: Object.freeze({ vital: 0, professions: 0, migration: 1, overseas: 0 }),
   // Q7: the budget desks' options in stage A (core/ai/treasury.js run; cards: the Cabinet's M09 answers); tariff 'direct':
   // the W2 (a) tariff step sets the law itself (politics is off in stage A; in a game it is a law campaign, owner answer
   // to REVIEW-MONEY-FLOW Q2 (b) of 16 Dec 2026)

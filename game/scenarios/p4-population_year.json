@@ -3,8 +3,8 @@
   "fixture": "chain", "seed": 1, "years": 1, "ledger": "all",
   "print": { "fields": [ { "path": "pop.N[t5_a0]", "label": "N a0" }, { "path": "pop.N[t5_a1]", "label": "N a1" }, { "path": "pop.N[t5_b4]", "label": "N b4" },
     { "path": "pop.flow.born[t5_a1]", "label": "born a1" }, { "path": "pop.flow.died[t5_a1]", "label": "died a1" },
-    { "path": "pop.flow.out[t5_a0]", "label": "out a0" }, { "path": "pop.pressure[t5_a1]", "label": "press a1" } ],
-    "reasons": { "kinds": ["migrate", "profession", "disease"], "limit": 6 } },
+    { "path": "pop.flow.out[t5_a0]", "label": "out a0" } ],
+    "reasons": { "kinds": ["migrate", "profession"], "limit": 6 } },
   "expect": [
     "ledger.breaks == 0 always",
     "abs(households.pop[t5_a1] / pop.N[t5_a1] - 1) <= 1e-9 at week 5",

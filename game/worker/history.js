@@ -24,7 +24,7 @@ export const ALERT_RING = 500;
 /**
  * Every reason kind but the loud ones is also kept in a ring of its own: trade alone writes about 4,000 reasons a week
  * and pushes everything else out of the main ring within days, so a one-kind query (bank phase, AI, profession moves,
- * disease, investment) reads its own ring and reaches back months.
+ * investment) reads its own ring and reaches back months.
  */
 export const LOUD_KINDS = Object.freeze(['trade']);
 export const KEPT_RING = 1000;

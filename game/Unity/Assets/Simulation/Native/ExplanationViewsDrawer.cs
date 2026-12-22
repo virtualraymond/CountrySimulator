@@ -196,7 +196,6 @@ namespace Ledger.Simulation
             ["balance"]="Treasury balance",
             ["spend"]="Spending",
             ["debt"]="Debt",
-            ["disease"]="Disease",
             ["jobless"]="Unemployed",
             ["plots"]="Subsistence Farming",
             ["conf"]="Credit confidence",

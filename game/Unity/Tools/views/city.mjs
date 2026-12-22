@@ -5,10 +5,10 @@ const decode=(a,text)=>Buffer.from(text,'base64').copy(Buffer.from(a.buffer,a.by
 
 export function cityInputs({world:w,tables},I,mf) {
   const p=w.pop,m=meta(tables),states=w.dims.nStates;
-  const packet={states,mf,first:!!I.first,weeks:p.weeksAcc,people:encode(p.n),fed:encode(I.fed),
-    traffic:encode(p.trafficAcc),lodged:encode(p.lodgAcc),rent:encode(p.rentAvg),
+  const packet={states,mf,first:!!I.first,weeks:p.weeksAcc,people:encode(p.n),
+    lodged:encode(p.lodgAcc),rent:encode(p.rentAvg),
     owners:Array.from(w.states.nation),housing:Array.from(w.nations.housing),pins:{}};
-  for(const key of ['rent','places','housed','traffic','pressure'])
+  for(const key of ['rent','places','housed'])
     if(p.pin?.[key]) packet.pins[key]=p.pin[key];
   if(m.lodging>=0) {
     packet.prices=encode(Float64Array.from({length:states},(_,s)=>w.services.price[s*m.nK+m.lodging]));
@@ -35,7 +35,7 @@ export function cityInputs({world:w,tables},I,mf) {
 
 export function applyCity({world:w},result) {
   const C={};
-  for(const key of ['city','slum','places','crowd','pressure','rentAvg','rentCap']) decode(w.pop[key],result[key]);
+  for(const key of ['city','slum','places','crowd','rentAvg','rentCap']) decode(w.pop[key],result[key]);
   for(const key of ['svCity','Pc','Pr','Ps','cityShare']) {
     C[key]=new Float64Array(w.dims.nStates);
     decode(C[key],result[key]);

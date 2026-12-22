@@ -20,13 +20,9 @@ namespace Ledger.Simulation
             var laws = new NativeWorld.NumericColumn(w,state["politics"]["law"]);
             var systems = new NativeWorld.NumericColumn(w,state["nations"]["healthSystem"]);
             var sizes = new NativeWorld.NumericColumn(w,state["health"]["size"]);
-            var previous = state["smoke"] as JObject;
-            var totals = new NativeWorld.NumericColumn(w,previous?["sum"]);
-            var sum = new double[states];
             var harm = new double[states];
             for (int s = 0; s < states; ++s)
             {
-                sum[s] = totals.At(s);
                 int n = owners[s];
                 if (n < 0 || !(output[s] > 0)) continue;
                 int law = (int)laws.At(n * NativePolitics.LawKeys.Length + 12, 1);
@@ -36,13 +32,11 @@ namespace Ledger.Simulation
                 double level = size > 0 ? Math.Max(1, Math.Min(5, size)) : 0;
                 double relief = system == 3 ? .15 : system == 1 || system == 2 ? .10 : 0;
                 harm[s] = output[s] / (output[s] + 12) * multiplier * (1 - relief * level);
-                sum[s] += harm[s];
                 for (int g = s * professions; g < (s+1) * professions; ++g)
                     sol[g] = (double)sol[g] - 3 * harm[s];
             }
             state["smoke"] = new JObject {
-                ["output"] = new JArray(output), ["harm"] = new JArray(harm),
-                ["sum"] = new JArray(sum), ["weeks"] = ((int?)previous?["weeks"] ?? 0) + 1
+                ["output"] = new JArray(output), ["harm"] = new JArray(harm)
             };
         }
 

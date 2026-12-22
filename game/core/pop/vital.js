@@ -154,7 +154,7 @@ export function month(ctx, I, C, mf) {
       const d = [0, 0, 0];
       let deaths = 0;
       for (let a = 0; a < 3; a++) { d[a] = POP.MAGE[a] * D / 1000 * n[o + a] * k; deaths += d[a]; }
-      // net cap on births - normal deaths (epidemic deaths are outside it, DE11)
+      // net cap on births - normal deaths
       const lo = POP.NET_LO * N * k, hi = POP.NET_HI * N * k;
       if (births - deaths < lo && deaths > 0) {
         const kk = (births - lo) / deaths;

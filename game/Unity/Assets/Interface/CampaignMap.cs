@@ -17,7 +17,6 @@ namespace Ledger.Player
             ("foreign","Foreign capital","How much of each state’s industry foreigners own."),
             ("freight","Freight","What moving goods costs in each state. Dear freight makes everything dearer."),
             ("bottlenecks","Freight bottlenecks","Where goods are turned away for lack of freight, and what to build."),
-            ("health","Health and housing","Disease pressure from crowding and slums. Housing and food lower it."),
             ("industry","Industry","Where your industry stands, and where it sits idle."),
             ("literacy","Literacy","Who can read? The Schools institution raises literacy."),
             ("migration","Migration","Where people are arriving and leaving."),
@@ -193,8 +192,8 @@ namespace Ledger.Player
                     inspect.style.minHeight=36;
                     Enamel(inspect);
                     inspect.style.unityTextAlign=TextAnchor.MiddleLeft;
-                    if(id is "room" or "resources" or "jobless" or "health" or "freight" or "railways")
-                        Control(line,"Plan",()=>Plan(id switch{"room"=>choice,"health"=>"tenements","railways" or "freight"=>"railway",_=>null},sid));
+                    if(id is "room" or "resources" or "jobless" or "freight" or "railways")
+                        Control(line,"Plan",()=>Plan(id switch{"room"=>choice,"railways" or "freight"=>"railway",_=>null},sid));
                     else if(id=="literacy")Control(line,"Schools",()=>Open("budget"));
                     else if(nations)Control(line,country==nation?"Overview":"Diplomacy",InspectRow);
                     else if(id is "shortages" or "prices")
@@ -815,7 +814,7 @@ namespace Ledger.Player
                 await Ready(()=>openPanel=="desk","return without Earth");
                 return;
             }
-            if(MapModes.Length!=27 || MapModes.Any(m=>page.Q<Button>("map-"+m.id)==null))
+            if(MapModes.Length!=26 || MapModes.Any(m=>page.Q<Button>("map-"+m.id)==null))
                 throw new InvalidDataException("Incomplete map menu");
             var path=Environment.GetEnvironmentVariable("LEDGER_UI_CAPTURE");
             async Task Capture(string mode)
@@ -896,7 +895,7 @@ namespace Ledger.Player
             await Ready(()=>page.Q("atlas-state")!=null && lensValues==null,"desk");
             if(day!=session.Clock.Next.Index || orders!=session.OrderVersion || page.Q("map-values")!=null)
                 throw new InvalidDataException("Map check changed campaign or retained overlay");
-            Debug.Log("All 27 map legends, labels, state counts, overlay cleanup, prices, comparison, state, Back, room and political reset passed while paused");
+            Debug.Log("All 26 map legends, labels, state counts, overlay cleanup, prices, comparison, state, Back, room and political reset passed while paused");
         }
     }
 }

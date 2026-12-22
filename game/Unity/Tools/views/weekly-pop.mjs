@@ -9,15 +9,14 @@ function doubles(values) {
 export function* weeklyPop(ctx) {
   const {world:w,tables} = ctx, p = w.pop;
   if (!p?.on) return;
-  const h=w.households, m=meta(tables), S=w.dims.nStates, G=S*m.nP, L=w.legs;
+  const h=w.households, m=meta(tables), S=w.dims.nStates, G=S*m.nP;
   const packet = {
     weeks:p.weeksAcc, pins:p.pin?.fed,
     n:doubles(p.n), food:doubles(h.foodFill), fed:doubles(p.fedSum),
     wealth:doubles(h.wl), bonus:doubles(w.health?.solAdd),
     distress:h.wl && p.subWeeks?.length===G ? Buffer.from(p.subWeeks).toString('base64') : null,
-    lodging:doubles(p.lodgAcc), traffic:doubles(p.trafficAcc), ports:doubles(p.portAcc),
-    sold:m.lodging<0 ? null : doubles(Float64Array.from({length:S},(_,s)=>w.services.sold[s*m.nK+m.lodging])),
-    used:doubles(L?.used), portUsed:doubles(L?.portUsed)
+    lodging:doubles(p.lodgAcc),
+    sold:m.lodging<0 ? null : doubles(Float64Array.from({length:S},(_,s)=>w.services.sold[s*m.nK+m.lodging]))
   };
   const result=yield {phase:'weeklyPop',packet};
   const bytes=Buffer.from(result.data,'base64');
@@ -38,7 +37,7 @@ export function* weeklyPop(ctx) {
   if(bytes.readInt32LE(pos)!==0) throw Error('Unexpected retired population transitions');
   pos+=4;
   copy(p.fedSum);
-  copy(p.lodgAcc); copy(p.trafficAcc); copy(p.portAcc);
+  copy(p.lodgAcc);
   p.weeksAcc=bytes.readInt32LE(pos);
   if (pos+4!==bytes.length) throw Error('Weekly population packet size mismatch');
 }

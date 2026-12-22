@@ -811,72 +811,10 @@ namespace Ledger.Player
                 (double?)totals["fed"]<.8?2:(double?)totals["fed"]<.95?1:0);
             Metric("ui-ic-book","Literacy",ReportRate(totals["lit"]),"Share of people who can read");
             Metric("ui-rail-building","In cities",ReportRate(totals["city"]),"Share of people living in cities");
-            var response=Text(panel,"",14,true);
-            response.style.display=DisplayStyle.None;
             var body=new VisualElement();panel.Add(body);body.style.marginTop=7;
-            var reliefLinks=new System.Collections.Generic.List<(Button button,string label,string tip,string kind,JObject args)>();
-            bool PendingRelief(string kind,JObject args)
-            {
-                var orders=session.PendingOrders;
-                for(int i=orders.Count-1;i>=0;i--)
-                {
-                    var order=orders[i];
-                    if((string)order["nation"]!=(string)view["nation"]||(string)order["kind"]!=kind||
-                       !(order["args"] is JObject prior))continue;
-                    if(kind=="quarantine")return (bool?)prior["on"]==(bool?)args["on"];
-                    // Indexed cancellations target published overrides, not queued guarantees.
-                    if(prior["cancel"]!=null)continue;
-                    if((string)prior["kind"]=="guarantee"&&(string)prior["state"]==(string)args["state"]&&
-                       (string)prior["good"]==(string)args["good"])
-                        return ((int?)prior["weeks"]??26)==((int?)args["weeks"]??26);
-                }
-                return false;
-            }
-            void RefreshRelief()
-            {
-                Button focused=null;
-                bool reversing=false;
-                foreach(var (button,label,tip,kind,args) in reliefLinks)
-                {
-                    bool queued=PendingRelief(kind,args);
-                    if(queued&&button.panel?.focusController?.focusedElement==button)
-                    {focused=button;reversing=kind=="quarantine";}
-                    button.text=queued?label+" · Queued":label;
-                    button.tooltip=queued?label+" queued for settlement.":tip;
-                    button.SetEnabled(!queued);
-                }
-                if(focused==null)return;
-                // Keep keyboard focus in this row when its submitted control becomes disabled.
-                if(reversing)foreach(var link in reliefLinks)
-                    if(link.button.parent==focused.parent&&link.kind=="quarantine"&&link.button.enabledInHierarchy)
-                    {link.button.Focus();return;}
-                focused.parent.focusable=true;
-                focused.parent.tabIndex=-1;
-                focused.parent.Focus();
-            }
-            void Order(string kind,JObject args,string notice)
-            {
-                bool tracked=kind=="quarantine"||kind=="override"&&(string)args["kind"]=="guarantee";
-                if(tracked&&PendingRelief(kind,args)){RefreshRelief();return;}
-                try{
-                    session.Issue(new JObject{["kind"]=kind,["nation"]=view["nation"],["args"]=args});
-                    if(tracked){RefreshRelief();return;}
-                    if(kind=="override"&&args["cancel"]!=null)RefreshRelief();
-                    response.style.display=DisplayStyle.Flex;
-                    response.text=notice+" queued for settlement.";
-                    panel.scrollOffset=Vector2.zero;
-                }catch(Exception e){response.style.display=DisplayStyle.Flex;response.text=e.Message;}
-            }
             void Relief(VisualElement parent,string id)
             {
                 if(!ids.Contains(id))return;
-                void Link(string label,string kind,JObject args,string tip=null)
-                {
-                    var button=ReportLink(parent,label,()=>Order(kind,args,label));
-                    reliefLinks.Add((button,label,tip,kind,args));
-                }
-                Link("Quarantine ports","quarantine",new JObject{["on"]=true},"Close all your ports to sick arrivals");
-                Link("Lift quarantine","quarantine",new JObject{["on"]=false});
                 ReportLink(parent,"Build tenements",()=>Plan("tenements"));
                 ReportLink(parent,"Health System",()=>Open("laws","institutions")).tooltip="The Health System institution lowers deaths in every state";
             }
@@ -1404,11 +1342,10 @@ namespace Ledger.Player
                     Submit(line,ToggleState);
                     if(!opened.Contains(id))continue;
                     var facts=ReportLine(group);facts.style.flexWrap=Wrap.Wrap;
-                    foreach(var (key,title) in new[]{("literacy","Literacy"),("city","In cities"),("disease","Disease"),("fed","Fed")})
+                    foreach(var (key,title) in new[]{("literacy","Literacy"),("city","In cities"),("fed","Fed")})
                     {
-                        string reading=key=="disease"?(double?)row[key] is double disease?disease>0?"cholera":"none":"—":ReportRate(row[key]);
+                        string reading=ReportRate(row[key]);
                         var fact=ReportCopy(facts,title+"   "+reading);
-                        if(reading=="cholera")fact.style.color=BarRed;
                         fact.style.width=Length.Percent(50);
                     }
                     var stack=ReportLine(group,12);
@@ -1474,7 +1411,6 @@ namespace Ledger.Player
                 panel.userData=(tab,visit);
                 banner.style.display=tab==0?DisplayStyle.Flex:DisplayStyle.None;
                 footer.style.display=tab==0||tab==1?DisplayStyle.Flex:DisplayStyle.None;
-                reliefLinks.Clear();
                 tabs.Clear();body.Clear();
                 var labels=new[]{"Overview","Charts","States"};
                 for(int i=0;i<labels.Length;i++)
@@ -1487,7 +1423,6 @@ namespace Ledger.Player
                     ReportTab(button,i==tab);
                 }
                 switch(tab){case 0:Overview();break;case 1:Charts();break;case 2:States();break;}
-                RefreshRelief();
                 Decorate(body);
             }
             Draw();

@@ -11,7 +11,6 @@ namespace Ledger.Simulation
         static readonly ConditionalWeakTable<GameTables, WeeklyPopulation> Cache =
             new ConditionalWeakTable<GameTables, WeeklyPopulation>();
         readonly string[] states, professions;
-        readonly int[] from, to;
         readonly bool[] watched;
 
         WeeklyPopulation(GameTables tables)
@@ -20,8 +19,6 @@ namespace Ledger.Simulation
             professions = tables.Rows("professions").Select(p => (string)p["id"]).ToArray();
             if (professions.Length == 0) professions = new[] { "people" };
             watched = professions.Select(p => p == "cottagers" || p == "hands" || p == "farmers").ToArray();
-            from = tables.Rows("legs").Select(l => tables["states"].IndexOf((string)l["from"])).ToArray();
-            to = tables.Rows("legs").Select(l => tables["states"].IndexOf((string)l["to"])).ToArray();
         }
 
         public static JObject Run(JObject packet, GameTables tables) =>
@@ -41,15 +38,13 @@ namespace Ledger.Simulation
         // File checks adapt their packed input above the same kernel used by live weeks.
         internal static void Accumulate(GameTables tables,double[] n,double[] food,double[] fed,
             double[] wealth,double[] bonus,
-            JObject pins,double[] lodging,double[] traffic,
-            double[] ports,double[] sold,double[] used,double[] portUsed,byte[] weeks) =>
+            JObject pins,double[] lodging,double[] sold,byte[] weeks) =>
             Cache.GetValue(tables,t=>new WeeklyPopulation(t)).Apply(n,food,fed,wealth,bonus,
-                pins,lodging,traffic,ports,sold,used,portUsed,weeks);
+                pins,lodging,sold,weeks);
 
         void Apply(double[] n,double[] food,double[] fed,
             double[] wealth,double[] bonus,
-            JObject pins,double[] lodging,double[] traffic,
-            double[] ports,double[] sold,double[] used,double[] portUsed,byte[] weeks)
+            JObject pins,double[] lodging,double[] sold,byte[] weeks)
         {
             int ns=states.Length,np=professions.Length;
             bool Inhabited(int g)
@@ -81,22 +76,6 @@ namespace Ledger.Simulation
 
             if (sold != null)
                 for (int s = 0; s < ns; s++) lodging[s] += sold[s];
-            if (used != null)
-            {
-                int modes = from.Length > 0 ? used.Length / from.Length : 0;
-                for (int leg = 0; leg < from.Length; leg++)
-                {
-                    double volume = 0;
-                    for (int k = 0; k < modes; k++) volume += used[leg * modes + k];
-                    traffic[from[leg]] += volume;
-                    traffic[to[leg]] += volume;
-                }
-                for (int s = 0; s < ns; s++)
-                {
-                    traffic[s] += portUsed[s];
-                    ports[s] += portUsed[s];
-                }
-            }
         }
 
         JObject Compute(JObject packet)
@@ -118,21 +97,15 @@ namespace Ledger.Simulation
             var bonus = Read("bonus");
             var pins = packet["pins"] as JObject;
             var lodging = Read("lodging");
-            var traffic = Read("traffic");
-            var ports = Read("ports");
             var sold = Read("sold");
-            var used = Read("used");
-            var portUsed = Read("portUsed");
             var weeks=wealth==null?null:Bytes("distress")??new byte[ns*np];
-            Apply(n,food,fed,wealth,bonus,pins,lodging,traffic,ports,sold,used,portUsed,weeks);
+            Apply(n,food,fed,wealth,bonus,pins,lodging,sold,weeks);
             using var output = new MemoryStream();
             using var writer = new BinaryWriter(output);
             if(weeks!=null)writer.Write(weeks);
             writer.Write(0); // Legacy change count.
             foreach (double v in fed) writer.Write(v);
             foreach (double v in lodging) writer.Write(v);
-            foreach (double v in traffic) writer.Write(v);
-            foreach (double v in ports) writer.Write(v);
             writer.Write((int)packet["weeks"] + 1);
             return new JObject { ["data"] = output.ToArray() };
         }

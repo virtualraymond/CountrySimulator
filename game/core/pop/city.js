@@ -1,4 +1,4 @@
-// Cities, Lodging places, slums, sanitation cover, disease pressure, rent memory and the Housing-law rent cap
+// Cities, Lodging places, slums, rent memory and the Housing-law rent cap
 // (specs/P4-population.md s.6.1-6.4). Lodging unit = 1 place-month per thousand people (DE7). Where no lodging service
 // exists (test model) there are no slums and crowding is 1, unless a scenario pins places / housed.
 
@@ -67,8 +67,8 @@ export function seedCity(world, tables) {
 }
 
 /**
- * update(ctx, I, mf) -> C (I.first: the first month end, rent memory starts at the price) = { svCity, Pc, Pr, Ps, cityShare } (F64 S). Writes pop.city, slum, places, cov, crowd,
- * pressure, rentAvg, rentCap (s.6.1-6.4).
+ * update(ctx, I, mf) -> C (I.first: the first month end, rent memory starts at the price) = { svCity, Pc, Pr, Ps, cityShare } (F64 S). Writes pop.city, slum, places, crowd,
+ * rentAvg, rentCap (s.6.1-6.4).
  */
 export function update(ctx, I, mf) {
   const { world, tables } = ctx;
@@ -77,9 +77,6 @@ export function update(ctx, I, mf) {
   const C = { svCity: F(), Pc: F(), Pr: F(), Ps: F(), cityShare: F() };
   const beds = F();
   if (M.lodging >= 0) lodging(world, tables, M, null, beds);
-  let tMean = 0;
-  for (let s = 0; s < S; s++) tMean += Pp.trafficAcc[s];
-  tMean /= S;
   const payer = new Uint8Array(P);
   for (const id of RENT_PAYERS) { const p = M.ids.indexOf(id); if (p >= 0) payer[p] = 1; }
   for (let s = 0; s < S; s++) {
@@ -92,12 +89,11 @@ export function update(ctx, I, mf) {
     }
     const sv = bedsAll > 0 ? bedsCity / bedsAll : 0;
     C.svCity[s] = sv;
-    let Pc = 0, Pr = 0, fedW = 0;
+    let Pc = 0, Pr = 0;
     for (let p = 0; p < P; p++) {
       const g = s * P + p, c = M.prof[p], N = Ng(p);
       const pc = c.city === 1 ? N : c.city === 'sv' ? sv * N : 0;
       Pc += pc;
-      fedW += pc * I.fed[g];
       Pp.city[g] = payer[p] ? N : 0;
       Pr += Pp.city[g];
       Pp.slum[g] = 0;
@@ -122,15 +118,8 @@ export function update(ctx, I, mf) {
     }
     C.Ps[s] = Ps;
     Pp.places[s] = H;
-    // crowding, fed bonus, traffic, pressure (s.6.3); no sanitation cover (no sanitation works, as Victoria 3)
     const kappa = !active ? 1 : Pr > 0 ? Math.min(POP.CROWD_CAP, POP.BASIC_PLACE * (Pr + Ps) / Math.max(H, POP.H_FLOOR * Pr)) : 0;
     Pp.crowd[s] = kappa;
-    const fedCity = Pc > 0 ? fedW / Pc : 1;
-    const fb = clamp((fedCity - 0.8) / 0.2, 0, 1);
-    const ptr = pinOf(world, tables, 'traffic', s);
-    const traffic = ptr !== undefined ? ptr : tMean > 0 ? POP.TRAFFIC_K * Math.min(POP.TRAFFIC_CAP, Pp.trafficAcc[s] / tMean) : 0;
-    const ppr = pinOf(world, tables, 'pressure', s);
-    Pp.pressure[s] = ppr !== undefined ? ppr : clamp(POP.P_SCALE * kappa * (1 - 0.5 * fb) + traffic, 0, 100);
     // rent memory and Housing law (s.6.4)
     const price = lodgingPrice(world, tables, s);
     Pp.rentAvg[s] = I.first ? price : Pp.rentAvg[s] + (price - Pp.rentAvg[s]) * mf / POP.RENT_MEMORY;

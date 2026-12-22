@@ -41,26 +41,25 @@ for (const { id } of JSON.parse(read('catalog.json'))) {
     cases.push({packet:first.value.packet,a,b,gen});
   }
   // Use only the columns consumed by this isolated stage.
-  const {on,n,fedSum,famState,subWeeks,distress,distressCash,lodgAcc,portAcc,trafficAcc,weeksAcc}=w.pop;
-  const base={...w,pop:{on,n,fedSum,famState,subWeeks,distress,distressCash,lodgAcc,portAcc,trafficAcc,weeksAcc}};
+  const {on,n,fedSum,famState,subWeeks,distress,distressCash,lodgAcc,weeksAcc}=w.pop;
+  const base={...w,pop:{on,n,fedSum,famState,subWeeks,distress,distressCash,lodgAcc,weeksAcc}};
   check({...base,pop:{...base.pop,on:0}});
   check({...base,pop:{...base.pop,on:1}});
   const floats=(length,fn)=>Float64Array.from({length},(_,i)=>fn(i));
   const integer=(length,fn)=>Uint8Array.from({length},(_,i)=>fn(i));
   const pop={...base.pop,on:1,n:floats(G*3,i=>i%7/5),weeksAcc:3,
     fedSum:floats(G,i=>i%11/13),famState:integer(S,i=>i%2),subWeeks:integer(G,i=>i%2?255:7),
-    trafficAcc:floats(S,i=>i/11),lodgAcc:floats(S,i=>i/29),portAcc:floats(S,i=>i/37),
+    lodgAcc:floats(S,i=>i/29),
     pin:{fed:{'*':.37,['*:'+m.ids[0]]:.61,[tables.states.rows[0].id]:.51,
       [tables.states.rows[0].id+':'+m.ids[0]]:.41}}};
   const h={...w.households,wl:floats(G,i=>i%10),heads:floats(G,i=>i%7+1),
     foodFill:floats(G,i=>i%13/14),fE:floats(G,i=>Math.floor(i/m.nP)%3===0 ? .03 : [.2,.4,.8,NaN,-Infinity][i%5])};
   const stress={...base,pop,households:h,health:{food:floats(N,i=>i%3/100),solAdd:floats(G,i=>i%3-1)},
     socsec:{size:floats(N,i=>i%8+.3)},nations:{...w.nations,poorRelief:integer(N,i=>i%4)},
-    services:{sold:floats(S*m.nK,i=>i/17)},legs:{used:floats((tables.legs?.rows.length??0)*6,i=>i%19/7),
-      portUsed:floats(S,i=>i/31)}};
+    services:{sold:floats(S*m.nK,i=>i/17)}};
   check(stress);
   check({...stress,pop:{...pop,subWeeks:null,distress:null,distressCash:null,famState:null,pin:null},
-    households:{...h,fE:null},legs:null,health:null,socsec:null});
+    households:{...h,fE:null},health:null,socsec:null});
   // Former state and group boundaries must produce no transitions.
   const heads=floats(G,i=>[15,20,65][i%m.nP]??0), fE=floats(G,i=>[.199,.2,.4][i%m.nP]??1);
   heads.fill(0,m.nP,2*m.nP);

@@ -32,7 +32,6 @@ import { COMMANDS as CENTRAL_COMMANDS } from '../finance/centralbank.js';
 import { COMMANDS as CURRENCY_COMMANDS } from '../finance/currency.js';
 // Wave 0 (specs/INDEX.md s.3): every later package's commands, pre-wired (stubs export {} until their owner fills them).
 import { COMMANDS as LABOUR_COMMANDS } from '../stages/labour.js';
-import { COMMANDS as POP_COMMANDS } from '../stages/population.js';
 import { COMMANDS as FISCAL_COMMANDS } from '../fiscal/index.js';
 import { COMMANDS as POLITICS_COMMANDS } from '../stages/politics.js';
 import { COMMANDS as RESEARCH_COMMANDS } from '../stages/research.js';
@@ -63,7 +62,6 @@ export const COMMANDS = {
   ...CENTRAL_COMMANDS,     // Phase 3: setBankRate, setLendingLimit, crisisCard, setForeignLimit, capitalControls
   ...CURRENCY_COMMANDS,    // Phase 3: setStandard, suspendGold
   ...LABOUR_COMMANDS,      // P4-labour
-  ...POP_COMMANDS,         // P4-population (quarantine, consent)
   ...FISCAL_COMMANDS,      // P5-budget (set_spending, set_tax, set_works, issue_bond, set_repay, repay_now, ...)
   ...POLITICS_COMMANDS,    // P5-politics
   ...RESEARCH_COMMANDS,    // P6-research

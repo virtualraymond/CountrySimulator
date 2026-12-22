@@ -55,9 +55,9 @@ if(process.argv[4]==='shock'){
   for(let p=0;p<np;p++)w.households.foodFill[s*np+p]=.2;
   save.state=encodeValue(w);
 }
-const alerts=['panic','tax-crisis','strike','regime-danger','works-advice','famine','forced-budget','cholera','plots-full',
+const alerts=['panic','tax-crisis','strike','regime-danger','works-advice','famine','forced-budget','plots-full',
   'servants-dismissed','debt-nearing','gold-drain','price','absent'].map((kind,index)=>({kind,index,nation,state,week:0,
-  ...(kind==='cholera'?{source:3,from:1,pressure:.4,slum_share:.5}:kind==='price'?{good}:{})}));
+  ...(kind==='price'?{good}:{})}));
 alerts[1].mine=true;
 alerts[1].info={bar:true,text:'Treasury needs attention'};
 const reasons=[

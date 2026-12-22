@@ -497,6 +497,13 @@ function convertInterestGroups(doc, professions, sink) {
   return out;
 }
 
+// Keep the legacy design tables usable without restoring retired effects.
+export function currentLaws(rows) {
+  return rows.map(row => row.id === 'factory_smoke.unchecked'
+    ? { ...row, effects: row.effects.replace(/(?:standard of living|living standard) and disease pressure/, 'standard of living') }
+    : row);
+}
+
 function convertLaws(doc, sink) {
   const out = [];
   let groupOrder = 0;
@@ -532,7 +539,7 @@ function convertLaws(doc, sink) {
       void bad;
     });
   }
-  return out;
+  return currentLaws(out);
 }
 
 // ---------------------------------------------------------------- map.md: nations, states, legs
@@ -680,6 +687,15 @@ function convertOverseas(doc, resolve, sink) {
 
 // ---------------------------------------------------------------- events.md
 
+export function currentEvents(rows) {
+  return rows.filter(row => !['D01', 'D02', 'D03', 'D05'].includes(row.id)).map(row => {
+    if (row.id === 'D04') return { ...row, category: 'Cities', choices: row.choices.replace('; disease pressure up', '') };
+    if (row.id === 'D06') return { ...row, category: 'Cities', choices: row.choices.replace('consumption deaths up, ', '') };
+    if (row.id === 'G02') return { ...row, choices: row.choices.replace(', disease pressure +20', '') };
+    return row;
+  });
+}
+
 function convertEvents(doc, sink) {
   const out = [];
   for (const b of tablesIn(doc, (b) => headIs(b, 'id') && col(b.header, 'trigger') >= 0)) {
@@ -697,7 +713,7 @@ function convertEvents(doc, sink) {
       });
     }
   }
-  return out;
+  return currentEvents(out);
 }
 
 // ---------------------------------------------------------------- ai_personalities.md: archetypes, difficulty

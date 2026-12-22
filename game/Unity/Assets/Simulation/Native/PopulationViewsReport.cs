@@ -72,13 +72,13 @@ namespace Ledger.Simulation
                 if(src is JObject && src[key]!=null && Column(src[key]).Length==ns) r[dest]=Num(src,key,s);
             }
             Field(H,"jobless","jobless"); Field(H,"onPlotS","onPlot"); Field(world.State["politics"],"unrest","unrest");
-            Field(Pop,"places","housing"); Field(Pop,"cholera","disease");
+            Field(Pop,"places","housing");
             int k=recipes.ServiceIndex("lodging");
             if(Pop!=null && k>=0) r["rent"]=Num(world.State["services"],"price",s*recipes.ServiceCount+k);
             if(active && Column(Pop["month"])?.Length==ns*9)
             {
                 double M(int j)=>Num(Pop,"month",s*9+j);
-                r["births"]=M(0);r["deaths"]=M(1)+M(2);
+                r["births"]=M(0);r["deaths"]=M(1);
                 r["migIn"]=M(3)+M(6)+M(7);r["migOut"]=M(4)+M(5);
             }
             return r;

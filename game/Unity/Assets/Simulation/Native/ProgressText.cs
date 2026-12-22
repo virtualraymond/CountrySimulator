@@ -346,8 +346,6 @@ namespace Ledger.Simulation
                 "migrate.move" => Line("migration","info",$"{Amount()} moved from {actor} to {target}"),
                 "migrate.emigrate" => Line("ship","warn",$"{Amount()} left {actor} for {target} overseas"),
                 "migrate.cap" => Line("migration","info",$"{actor} can take no more settlers this month"),
-                "disease.cholera" => Line("warning","neg",$"Cholera breaks out in {actor}"),
-                "disease.cholera_end" => Line("check","pos",$"Cholera has passed in {actor}"),
                 "unrest.rise" => Line("warning","neg",$"Turmoil rises in {actor} ({Amount()})"),
                 "unrest.fall" => Line("check","pos",$"Turmoil eases in {actor} ({Amount()})"),
                 "harvest.outlook" => Line("grain","info",$"Harvest outlook in {actor}: {target}"),

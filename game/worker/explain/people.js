@@ -1,10 +1,10 @@
 // Explain entries: people (P4; specs/P9-screens.md s.5.2 last row: wage, realwage, jobless, moves, needs, literacy,
-// deaths, fed, disease, rent, migration). Read-only: every number is a world field or the output of an exported core
+// deaths, fed, rent, migration). Read-only: every number is a world field or the output of an exported core
 // helper (labour/market.js targetWage / shareTarget / plotFloor / workers, households.js statePrices / groupQ / costs,
 // people.js façade, pop columns). Formulas: specs/P4-labour.md s.4.4, s.5; specs/P4-population.md s.5-8.
 //
 // Ids: a state may be given as an id or dense index; `jobless` also takes a nation (topbar: the nation's sum).
-//   wage:<s>:<p>   realwage:<s>:<p>   needs:<s>:<p>   jobless:<s|n>   literacy:<s>[:<p>]   fed:<s>   disease:<s>
+//   wage:<s>:<p>   realwage:<s>:<p>   needs:<s>:<p>   jobless:<s|n>   literacy:<s>[:<p>]   fed:<s>
 //   rent:<s>   deaths:<s>   migration:<s>   moves:<s>
 
 import { line, info, ledger, idx } from './lines.js';
@@ -316,20 +316,6 @@ function fed(env, args, id) {
     links: gid ? [`price:${sid(t, s)}:${gid}`, `ration:${sid(t, s)}:${gid}`] : [] };
 }
 
-/** disease:s -> cholera weeks left, disease pressure, the last outbreak record. */
-function disease(env, args, id) {
-  const { sim } = env, w = sim.world, t = sim.tables, s = stateOf(t, args[0]);
-  needPop(w);
-  const P = w.pop, rec = env.hist?.reasons({ kinds: ['disease'], actor: { id: sid(t, s) }, limit: 1 })?.[0] ?? null;
-  const lines = [info('weeks', 'Cholera: weeks left of the outbreak', 'warning', P.cholera[s], { unit: 'weeks' }),
-    info('pressure', 'Disease pressure (0-100)', 'gauge', P.pressure[s], { unit: 'qty' }),
-    info('slum', 'Share of city people in slums (last month)', 'state', P.month[s * NCOL_MONTH + COL.SLUM], { unit: 'pct' }),
-    info('epi', 'Died of epidemics last month', 'cross', P.month[s * NCOL_MONTH + COL.EPI], { unit: 'qty' })];
-  for (const b of rec?.because ?? []) lines.push(info(`b_${b.factor}`, `Last outbreak (wk ${rec.week}): ${b.factor.replace(/_/g, ' ')}`, 'info', b.value, { unit: 'qty' }));
-  return { id, title: `Disease in ${sname(t, s)}`, icon: 'warning', unit: 'weeks', value: P.cholera[s], sum: false, lines: lines.slice(0, 12),
-    hint: P.cholera[s] > 0 ? 'Cholera is running here.' : 'No outbreak now.', links: [`deaths:${sid(t, s)}`, `rent:${sid(t, s)}`] };
-}
-
 /** rent:s -> the Lodging service price (its own ledger: sprice) with places, rent memory and the Housing law cap. */
 function rent(env, args, id) {
   const { sim } = env, w = sim.world, t = sim.tables, s = stateOf(t, args[0]);
@@ -347,25 +333,24 @@ function rent(env, args, id) {
       info('cap', 'Rent cap (Housing law: rent control)', 'lock', P.rentCap[s] > 0 ? P.rentCap[s] : null, { unit: 'money' }));
   }
   return { id, title: `Rent in ${sname(t, s)}`, icon: 'coin', unit: 'money', value: v, sum: false, lines,
-    links: [`sprice:${sid(t, s)}:lodging`, `disease:${sid(t, s)}`],
+    links: [`sprice:${sid(t, s)}:lodging`],
     hint: 'More lodging places (build Tenements here) lower it; more city people raise it. Rent control in the Housing law caps it.' };
 }
 
-/** deaths:s -> last month: normal deaths + epidemic deaths (pop.month columns), with the death rate. */
+/** deaths:s -> last month: deaths (pop.month columns), with the death rate. */
 function deaths(env, args, id) {
   const { sim } = env, w = sim.world, t = sim.tables, s = stateOf(t, args[0]);
   needPop(w);
   const P = w.pop, o = s * NCOL_MONTH, nP = nProfOf(w);
-  const died = P.month[o + COL.DIED], epi = P.month[o + COL.EPI];
-  const lines = ledger(died + epi, [line('normal', 'Deaths (age, food, city life)', 'cross', died)],
-    { key: 'epidemic', label: 'Died of epidemics', icon: 'warning' });
+  const died = P.month[o + COL.DIED];
+  const lines = [line('normal', 'Deaths (age, food, city life)', 'cross', died)];
   let r = 0, N = 0;
   for (let p = 0; p < nP; p++) { const g = s * nP + p, x = P.n[g * 3] + P.n[g * 3 + 1] + P.n[g * 3 + 2]; r += P.dRate[g] * x; N += x; }
   const extra = [info('rate', 'Death rate a year per 1,000 (people-weighted)', 'cross', N > 0 ? r / N : null, { unit: 'qty' }),
     info('births', 'Born last month', 'people', P.month[o + COL.BORN], { unit: 'qty' }), ...blocInfo(w, w.states.nation[s], ['mortality'])];
-  return { id, title: `Deaths in ${sname(t, s)} last month`, icon: 'cross', unit: 'qty', value: died + epi, sum: true, lines: [...lines, ...extra],
+  return { id, title: `Deaths in ${sname(t, s)} last month`, icon: 'cross', unit: 'qty', value: died, sum: true, lines: [...lines, ...extra],
     extraInfo: extra.length, hint: 'Hunger raises deaths up to 4 times; city slums add more; the Health System lowers them.',
-    links: [`fed:${sid(t, s)}`, `disease:${sid(t, s)}`] };
+    links: [`fed:${sid(t, s)}`] };
 }
 
 /** migration:s -> net people in last month: + in − out − emigrated + immigrated + returned (pop.month columns). */
@@ -484,12 +469,12 @@ function egap(env, args, id) {
  * vital:<nation>:<births|deaths|natural|net> -> the Population screen's national rates (bible s.13): last month's count
  * over the nation's states, per 1,000 people a year (x 12 / people x 1000), people = household heads. A ledger: each state
  * adds its own month x 12 / national people x 1000, so the lines sum to the rate. Same columns as the snapshot's births,
- * deaths (age, food and epidemics), migIn (in + immigrants + returns) and migOut (out + emigrants).
+ * deaths (age, food and city life), migIn (in + immigrants + returns) and migOut (out + emigrants).
  */
 const VITAL = {
   births: ['Births', 'people', (M, o) => M[o + COL.BORN], () => null],
-  deaths: ['Deaths', 'cross', (M, o) => M[o + COL.DIED] + M[o + COL.EPI], (s) => `deaths:${s}`],
-  natural: ['Natural growth', 'people', (M, o) => M[o + COL.BORN] - M[o + COL.DIED] - M[o + COL.EPI], (s) => `deaths:${s}`],
+  deaths: ['Deaths', 'cross', (M, o) => M[o + COL.DIED], (s) => `deaths:${s}`],
+  natural: ['Natural growth', 'people', (M, o) => M[o + COL.BORN] - M[o + COL.DIED], (s) => `deaths:${s}`],
   net: ['Net movement', 'migration', (M, o) => M[o + COL.IN] + M[o + COL.IMMIG] + M[o + COL.RET] - M[o + COL.OUT] - M[o + COL.EMIG], (s) => `migration:${s}`],
 };
 function vital(env, args, id) {
@@ -555,4 +540,4 @@ function pop(env, args, id) {
     links: [`migration:${sid(t, s)}`, `jobless:${sid(t, s)}`], hint: 'Everyone living here, by profession (thousands). Each opens that profession\'s standard of living.' };
 }
 
-export const EXPLAIN = { pop, wage, realwage, jobless, moves, needs, literacy, fed, disease, rent, deaths, migration, mix, egap, vital };
+export const EXPLAIN = { pop, wage, realwage, jobless, moves, needs, literacy, fed, rent, deaths, migration, mix, egap, vital };

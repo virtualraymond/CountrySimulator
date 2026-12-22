@@ -31,19 +31,10 @@ namespace Ledger.Simulation
             var policy=w.Column(w.State["nations"]["housing"]);
             var housing=new int[policy.Length];
             for(int i=0;i<housing.Length;i++)housing[i]=NativeWorld.IntegerAt(policy,i);
-            double[] smoke = null;
-            if (w.State["smoke"] is JObject exposure && (int?)exposure["weeks"] > 0)
-            {
-                smoke = new double[states];
-                var totals = new NativeWorld.NumericColumn(w,exposure["sum"]);
-                for (int s = 0; s < states; ++s) smoke[s] = totals.At(s) / (int)exposure["weeks"];
-                exposure["sum"] = new JArray(new double[states]);
-                exposure["weeks"] = 0;
-            }
             var result=Ledger.Simulation.City.For(t).Calculate(states,mf,Scalar.Real(p["weeksAcc"]),
-                D(w,"pop","n"),w.Column<double>(inputs["fed"]),D(w,"pop","trafficAcc"),D(w,"pop","lodgAcc"),
+                D(w,"pop","n"),D(w,"pop","lodgAcc"),
                 D(w,"pop","rentAvg"),prices,places,Scalar.Flag(inputs["first"]),
-                w.Column<int>(w.State["states"]["nation"]),housing,p["pin"] as JObject,w.Demography,smoke);
+                w.Column<int>(w.State["states"]["nation"]),housing,p["pin"] as JObject,w.Demography);
             var c=new JObject();
             foreach(var pair in result)
             {
