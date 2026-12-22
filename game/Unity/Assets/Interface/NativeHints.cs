@@ -109,7 +109,9 @@ namespace Ledger.Player
                     if(right+w<=root.layout.width-4){x=right;y=a.y;}
                 }
                 if(depth>0 && x+w>root.layout.width-4)x=a.x-w-8;
-                if(depth==0 && y+h>root.layout.height-4 && a.y>h+6)y=a.y-h-6;
+                if(depth==0 && layer.anchor is Button && layer.anchor.parent?.ClassListContains("campaign-lens-dock")==true)
+                    y=root.WorldToLocal(layer.anchor.parent.worldBound.min).y-h-6;
+                else if(depth==0 && y+h>root.layout.height-4 && a.y>h+6)y=a.y-h-6;
                 if(depth==0 && outline!=null && outline.Contains(layer.anchor))
                 {
                     float left=root.WorldToLocal(outline.worldBound.min).x-w-8;
