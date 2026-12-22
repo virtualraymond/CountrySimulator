@@ -66,13 +66,8 @@ Report at milestones or when a material change, blocker or decision affects the 
 
 Open genuine blockers with `Blocked` and list remaining work. For decisions open with `🛑 ACTION NEEDED FROM YOU`. Number each question and make it self-contained. Explain the current situation, why the choice matters now and any constraints. Compare each viable option, including doing nothing, against the same goals. Explain what each means for the priorities Raymond has set, player choices and game balance, who benefits or loses, costs, risks, downstream effects and reversibility where relevant. Distinguish evidence from assumptions and uncertainties. Recommend an option and explain why, including its main drawback. End with `wrap_up` using `ask`, `actions` and `blocked: true`.
 
-End every update and open reply including blockers and decisions with these standalone headings in order, omitting empty sections. Stop hooks check only final replies.
+Use natural language for progress updates and open replies. Start unowned assigned work immediately. Keep the chat open whenever a next step, suggestion, offer, check or decision remains, even an optional one after a recommendation. Never declare completion or suggest archiving while anything remains open. Continue through acceptance unless blocked or awaiting a required decision.
 
-- 🔄 **ONGOING** for active work, testing or monitoring.
-- ⏳ **PENDING** for unstarted work, suggestions and requested decisions.
-
-One owner per bullet like `- Codex — Verify save loading`. Use Codex or Claude for the assistant, Raymond only for decisions requested here, or [title](#local_...) for sessions started or answering. Start unowned assigned work immediately, move active items up and remove finished ones. Keep the chat open whenever a next step, suggestion, offer, check or decision remains, even an optional one after a recommendation. List it under ⏳ **PENDING** until addressed or explicitly declined. Never declare completion or suggest archiving while anything remains open. Continue through acceptance unless blocked or awaiting a required decision.
-
-Only for a clean session with every commit on `master` and nothing left to do, verify, watch or decide, replace both sections with this exact final line alone.
+Only for a clean session with every commit on `master` and nothing left to do, verify, watch or decide, end with this exact line on its own.
 
 This session can be archived.

@@ -16,7 +16,7 @@ Use **Real Earth** by default for representative testing, UI evidence and other 
 
 ## Unity integration
 
-Raymond selected **`master` as the single stable source of truth** on 20 Dec 2026. Resolve `git rev-parse refs/heads/master` at the time of use. Local master aliases refs/heads/v2. Preserve the alias and backing branch.
+Raymond selected **`master` as the single stable source of truth** on 20 Dec 2026. Resolve `git rev-parse refs/heads/master` at the time of use. Local master aliases refs/heads/v2. Preserve the alias and backing branch. Deliver once and verify the result.
 
 1. **Start from master.** Read STATUS, record ownership in STATUS and run the read-only check in ledger-coordination from the private game folder. Record the full master SHA and current HEAD. Use master for documentation, new work and stable measurements. Label historical or experimental revisions explicitly.
 2. **Keep integration private.** A clean session behind master can run `git merge --ff-only master` inside its own private checkout. For divergent history inspect both sides and reconcile privately. Use the current delivery owner’s own private branch for integration checks. A private tip is staging only. Preserve local work and never reset or write through another session's index.
@@ -39,17 +39,17 @@ Check [coordination and permissions](../../.agents/skills/ledger-coordination/GU
 
 - **Line endings:** core files are CRLF, `ui/` and `worker/` files are LF. Keep each file's endings.
 - **Git:**
-  - Record ownership and scope in STATUS. Use an isolated checkout. Never push unless Raymond asks.
+  - Record the session ID, scope and ownership in STATUS. Use an isolated checkout. Never push unless Raymond asks.
 
 ## Stop hooks
 
-Keep the chat open whenever a next step, suggestion, offer, check or decision remains, even an optional one after a recommendation. List it under ⏳ **PENDING** until addressed or explicitly declined. Never declare completion or suggest archiving while anything remains open. The shared reply checker looks for conflicting language before review or report release across both workspaces. It checks the current reply heuristically. Review prior commitments yourself.
+Keep the chat open whenever a next step, suggestion, offer, check or decision remains, even an optional one after a recommendation. Never declare completion or suggest archiving while anything remains open. The shared reply checker looks for conflicting language before review or report release across both workspaces. It checks the current reply heuristically. Review prior commitments yourself.
 
 - **One-time review.** On explicit archive sign-off, desktop and Perf ask Codex or Claude to review the work once. Without sign-off, Perf also asks on a registered completion and desktop Claude can ask on detected work or a registered completion. Ordinary chat skips this review. Answer internally by inspecting actual changes against [maintenance](workflows/ledger-context.md#maintenance), correcting missing or stale knowledge, verifying the result and retrying completion. Never send Raymond the questions or add a review ritual to the reply.
 
 - New [reusable work registrations](map/REFERENCES.md#reusable-work), including reusable scripts, add a check for the linked Maintenance bullet in `## Reuse`. Earlier records keep their original checks. Verify [maintenance](workflows/ledger-context.md#maintenance) independently.
 - [Codex](../../.codex/archive_check.py) checks final format, STATUS, UI evidence and [handoffs](map/REFERENCES.md#reusable-work). [Claude](../../.claude/hooks/ledger_done_gate.py) also reads transcript activity. Missing transcripts skip ordinary Claude reporting. Repeated ordinary blocks have a safety valve. Check ledger_done_gate.log for exceptions.
-- Perf [Codex](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Documents/ChatGPT/Perf/.codex/hooks.json) and [Claude](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Documents/ChatGPT/Perf/.claude/settings.json) use handoff-stop for registration checks and the one-time review. Missing text and open replies retain registration. Verify experimental claims independently.
+- Perf [Codex](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Documents/ChatGPT/Perf/.codex/hooks.json) and [Claude](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Documents/ChatGPT/Perf/.claude/settings.json) and Simulation ([Codex](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Documents/ChatGPT/Simulation/.codex/hooks.json), [Claude](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Documents/ChatGPT/Simulation/.claude/settings.json)) use handoff-stop for registration checks and the one-time review. Trust the hooks separately in each workspace. Registered final replies in Perf and Simulation need no archive sign-off. Desktop still requires archive sign-off. Missing text and open replies retain registration. Verify experimental claims independently.
 - **Safe recheck**. Copy [tests](../../.codex/test_archive_check.py), both reply scripts and STATUS.md to a fresh temporary folder preserving paths. In a disposable PowerShell process there set `$env:USERPROFILE=$env:HOME=$env:LOCALAPPDATA=$env:TEMP=$env:TMP=$PWD.Path`, clear CODEX_THREAD_ID and CLAUDE_SESSION_ID and run `python -B .codex/test_archive_check.py` with Git and Pillow available. Compare configured paths, interpreter flags and timeouts. Verify per-hook trust and actual invocation separately. Passing tests and project trust alone cannot establish activation. Never replay a real session through Stop for testing.
 
 ## Documentation and skills
