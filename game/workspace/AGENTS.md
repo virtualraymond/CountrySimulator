@@ -30,7 +30,7 @@ Before each phase follow all matching local links even across checkouts. A new p
 - UI permissions, assignment registration before subtasks, implementation and verification through signoff. Start with [UI progress](docs/ledger/reference/ui/verification.md) → [`ledger-ui-check`](.agents/skills/ledger-ui-check/SKILL.md)
 - Authorized Unity porting, styling and visual review with illustrated guide and page screenshots → [`victoria-3-ui`](.agents/skills/victoria-3-ui/SKILL.md)
 - Before measuring or explaining speed, memory or work of game code in any runtime, harness or private copy → [`ledger-profile`](.agents/skills/ledger-profile/SKILL.md)
-- Stage, method, allocation and statement tracing in any runtime or harness → [`unity-tick-trace`](.agents/skills/unity-tick-trace/SKILL.md)
+- Whole player capture, UI freezes, frame timing, stage, method, allocation and statement tracing in any runtime or harness → [`unity-tick-trace`](.agents/skills/unity-tick-trace/SKILL.md)
 - Before/after timings and speed claims in any runtime, including Chrome comparisons. Index results in [performance](docs/ledger/reference/performance.md) → [`runtime-benchmark`](.agents/skills/runtime-benchmark/SKILL.md)
 - Every finish through delivery, cleanup and claim release → [`ledger-close-out`](.agents/skills/ledger-close-out/SKILL.md)
 

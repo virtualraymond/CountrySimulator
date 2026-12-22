@@ -12,9 +12,51 @@ Use a fresh campaign preview to follow a player from the first scene to normal e
 
 The panel spaces requests at least 350 ms apart. The map orders use a burst. Exclude initial order processing from any comparison of weekly refreshes. Verify equivalent orders and hashes before pairing results.
 
+## Read a saved session first
+
+For the recorded USA investigation, open the [standalone full profile](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Documents/ChatGPT/Perf/captures/player-experience-96ced879/USA-1836-full-profile.html#findings). Choose **Findings**, then select an underlined method such as `ConstructionViews.Choice` to open its weekly profile. **Player timeline** shows the original player report. **Method explorer** searches the underlying Standard capture.
+
+This single file combines two generated reports with a separately prepared analysis of that run. Rebuilding the reports does not create or update the standalone HTML or its curated links. Keep the original capture intact.
+
+### Rebuild offline in PowerShell 7
+
+From the guarded game folder run this example with Python 3. It copies the recorded data to a fresh folder, omits private save directories and existing HTML, and needs no Unity installation or game launch. For another capture, set `$source` to its folder. Use a writable copy because the reader publishes files into its input directory.
+
+```powershell
+$tool = 'Unity/MethodProfiler'
+$source = Join-Path $HOME 'OneDrive/Documents/ChatGPT/Perf/captures/player-experience-96ced879'
+$copy = Join-Path $env:TEMP ('player-review-' + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $copy -ErrorAction Stop | Out-Null
+Get-ChildItem -LiteralPath $source -File -ErrorAction Stop |
+    Where-Object Extension -ne '.html' |
+    Copy-Item -Destination $copy -ErrorAction Stop
+python -B "$tool/player_report.py" $copy
+if ($LASTEXITCODE) { throw 'Review the capture error before using results' }
+$session = Get-Content "$copy/summary.json" -Raw | ConvertFrom-Json
+$session.frames
+$session.play.clicks | Format-Table destination, mounted, frame_end
+Get-ChildItem -LiteralPath $copy -Filter '*.html' | Select-Object FullName
+```
+
+The saved USA tour has 17,713 completed frames and twelve method blocks. Market first mounted about 170 ms after the automated action. The early response arrived during a simulation step. Using the following ordinary refresh would assign roughly ten seconds to the wrong interaction.
+
+### Find method names and interpret the evidence
+
+| Question | Where to look |
+| --- | --- |
+| Which frames stalled or tabs waited? | Open `player.html`. Compare frame gaps, order waits, read durations and the first matching mount. Use `summary.json` for the underlying values in milliseconds. |
+| Which simulation method ran? | For an automated capture open `report.html`, choose **Hotspots**, clear filters and search for a method such as `PopulationTriage.Read`. Select a row for weekly detail. Use `manifest.json` for the recorded file and line, and the full signature to distinguish overloads. |
+| Which method accounts for a total? | In `hotspots.csv`, week zero aggregates the recorded weeks. Do not add it to individual weeks. `total_ns` includes children. `self_ns` excludes measured child scopes. Parallel method time can exceed wall time. |
+| Why is a UI method missing from Hotspots? | The recorder times selected UI boundaries separately. For example, inspect `decode_ms` and `decode_calls` in `frames.csv` for main-thread `EarthImages.Decode` work. Check `player_capture.py` for scope definitions. A source-only method explains control flow and has no measured duration of its own. |
+| How do I check the raw sequence? | Match `actions.csv` clock_ms to `frames.csv` update_ms and end_ms. Check `player.log`, `load.jsonl`, `player.json` and `assembly.txt` for errors, load and build identity. Use `days.txt` for original daily stages once the reader groups `stages.txt` by week. |
+
+Manual sessions produce `player.html` and `summary.json` with top methods from closed intervals when available. The automated cases also produce `report.html`, `report.json`, `hotspots.csv` and `bias.csv`. Standard lacks detailed call paths. Use the [Deep workflow](README.md) for a separate investigation of a narrow simulation path.
+
+If the reader rejects missing frames, a player exception, a `rejected` marker or an incomplete tour, keep that run separate. Preserve the refusal reason. Only missing automated `manifest.json` and `metrics.json` can be recovered by passing the matching staged project as a second argument to `player_report.py`. The source fingerprint must agree.
+
 ## Prepare and build
 
-Start in a guarded game folder. Read STATUS, follow ledger-coordination and obtain separate permission for game time. Stage a new copy for each build. The installed Earth input must match the workload. Preserve its printed hash. Use Windows PowerShell 7, Python 3, Node, .NET 8 and the Windows IL2CPP editor indicated by the project. Record the exact revisions and preserve dirty source changes. Use a cleared compile window for the Weaver and Unity.
+Start in a guarded game folder. Read STATUS, follow ledger-coordination and obtain separate permission for game time. Stage a new copy for each build. The installed Earth input must match the workload. Preserve its printed hash. Use PowerShell 7 on Windows, Python 3, Node, .NET 8 and the Windows IL2CPP editor indicated by the project. Record the exact revisions and preserve dirty source changes. Use a cleared compile window for the Weaver and Unity.
 
 ```powershell
 $tool = 'Unity/MethodProfiler'
@@ -48,10 +90,13 @@ Copy-Item -LiteralPath "$project/Builds/Stages" -Destination $short -Recurse
 
 ## Run once and read offline
 
-Post a profiling hold in STATUS, wait for existing restricted work to drain and check the schedule immediately before launching. Choose a fresh permanent capture location. Set $capture to that absolute path. Change tour to manual for free play. The player opens visibly at 3840 × 2160. Use normal exit. The launcher samples system load and preserves rejected runs for diagnosis. Release the hold as soon as the player exits.
+Post a profiling hold in STATUS, wait for existing restricted work to drain and check the schedule immediately before launching. The launcher checks the active CODEX_THREAD_ID for a profiling hold in the project STATUS file and waits for five quiet samples. Choose an existing permanent parent folder. The launcher creates the new capture directory. Set `$mode` to `manual` for free play. The player opens visibly at 3840 × 2160. Use normal exit. The launcher samples system load and preserves rejected runs for diagnosis. Release the hold as soon as the player exits.
 
 ```powershell
-& "$tool/player_launch.ps1" $project tour $capture -PlayerRoot $short
+$mode = 'tour'
+$parent = Join-Path $HOME 'OneDrive/Documents/ChatGPT/Perf/captures'
+$capture = Join-Path $parent ("player-$mode-" + [guid]::NewGuid().ToString('N'))
+& "$tool/player_launch.ps1" $project $mode $capture -PlayerRoot $short
 ```
 
 Run the reader after exit. Preserve the whole capture, assembly hash, stage metadata, raw CSV files and log. Keep saved campaigns private. Use a copy when rebuilding a published report.
@@ -62,7 +107,7 @@ if ($LASTEXITCODE) { throw 'Check completeness and load before use' }
 python -B -m unittest discover -s $tool -p "test_player_*.py"
 ```
 
-Open player.html for the session and summary.json for its numbers. An automated tour also produces report.html and the normal method tables. Use days.txt for the raw daily trace after grouping. Keep incomplete sessions out of benchmark comparisons.
+Use the [report guide](#find-method-names-and-interpret-the-evidence) to trace a delay. Keep incomplete sessions out of benchmark comparisons.
 
 ## Interpret the clocks
 

@@ -1,6 +1,12 @@
 # Diagnose a slowdown
 
-For continuous gameplay see [whole player capture](../runs/Method-profiling/README.md#whole-player-capture) and the guarded `Unity/MethodProfiler/PLAYER.md` guide. The tour starts method timing before the first queue report and closes the week after UI refresh. Manual mode follows other screens through normal exit. A UI dispatch timestamp and end of frame give a response proxy. They cannot establish physical input latency or monitor presentation. Keep simulation-only and player measurements separate.
+## Choose the clock that matches the complaint
+
+- **A tab opens late or a frame freezes.** Use the [whole player workflow](unity-tick-trace.md#whole-player-workflow). Check the first matching mount, including early responses during simulation. Compare time waiting to start the read, the read itself, rendering work and the next frame end.
+- **A week advances slowly.** Compare playback and step time in `player.html`. Use the automated `report.html` Hotspots search for the same week. A slow report can delay the next step even when the simulation is idle.
+- **A simulation method is expensive.** Use the simulation-only workflow below to investigate call paths and workloads. Keep its week boundaries separate from campaign method blocks.
+
+The [complete USA example](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Documents/ChatGPT/Perf/captures/player-experience-96ced879/USA-1836-full-profile.html#findings) connects measured methods to eight findings. The [capture notes](../runs/Method-profiling/README.md#whole-player-capture) explain the difference between this annotated example and generated reports.
 
 Use the guarded game checkout for commands. Read STATUS and follow ledger-coordination before compiling, linking or running the game. Static analysis and reading saved data can continue during timing holds.
 
