@@ -1148,6 +1148,7 @@ namespace Ledger.Player
             "buildings-directory","building-site",
             "population",
             "budget-overview","budget",
+            "trade-summary","trade","trade-policy",
         };
         ReportStore reports;
 
