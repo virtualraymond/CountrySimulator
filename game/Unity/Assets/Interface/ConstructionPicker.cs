@@ -199,7 +199,7 @@ namespace Ledger.Player
                 (string)deposit["good"]!=good || !((double?)investor["cap"] is double cap) || cap<=0)return null;
             string levels=$"{built:0.##}"+(queued>0?$" +{queued:0.##}":"");
             string denominator="/"+cap.ToString("G");
-            return levels+(compact && levels.Length+denominator.Length>8?"\n":"")+denominator;
+            return levels+(compact && levels.Length+denominator.Length>9?"\n":"")+denominator;
         }
 
         string MissingBuildingResource(string id,JObject[] states)
@@ -419,14 +419,17 @@ namespace Ledger.Player
 
         // Hover cards live outside the ScrollView, so the list cannot clip
         // forecasts at its right edge. They never intercept pointer input.
+        VisualElement rowForecast;
+
         void BindExpansion(VisualElement line,string type,string name,string place,
             JToken quote,JToken investor,string reason,double built,double queued,double size,double? room,double? earnings)
         {
             VisualElement card=null;
             void Close()
             {
+                if(card==null || rowForecast!=card)return;
                 var closing=card;
-                card=null;
+                rowForecast=card=null;
                 // A page clear sends PointerLeave and Detach while the tip still
                 // has a parent but is no longer in that parent's child list.
                 if(closing!=null&&closing.parent==page&&page.hierarchy.IndexOf(closing)>=0)
@@ -435,8 +438,16 @@ namespace Ledger.Player
             line.RegisterCallback<DetachFromPanelEvent>(_=>Close());
             line.RegisterCallback<PointerLeaveEvent>(_=>Close());
             line.RegisterCallback<PointerEnterEvent>(_=>{
-                if(card!=null || line.panel==null)return;
-                var tip=card=ExpansionCard(type,name,place,quote,investor,reason,built,queued,size,room,earnings);
+                if(line.panel==null || (card!=null && rowForecast==card))return;
+                // Scrolling can enter the next row before the old row receives its leave.
+                var previous=rowForecast;
+                if(previous!=null && previous.parent==page && page.hierarchy.IndexOf(previous)>=0)
+                    previous.RemoveFromHierarchy();
+                var tip=rowForecast=card=ExpansionCard(type,name,place,quote,investor,reason,built,queued,size,room,earnings);
+                tip.RegisterCallback<DetachFromPanelEvent>(_=>{
+                    if(rowForecast==tip)rowForecast=null;
+                    if(card==tip)card=null;
+                });
                 var s=tip.style;
                 var anchor=page.WorldToLocal(line.worldBound.position);
                 s.left=Mathf.Max(0,Mathf.Min(page.layout.width-358,anchor.x+line.worldBound.width+8));
@@ -1302,7 +1313,9 @@ namespace Ledger.Player
 
                     if(r.id==origin)Edge(line,BarGold,1,2);
                     string count=Qty(r.built)+(r.queued>0?" +"+Qty(r.queued):"");
-                    Cell(line,DepositLevels(selected,r.inv,r.built,r.queued,true)??count,levelWidth);
+                    string depositCount=DepositLevels(selected,r.inv,r.built,r.queued,true);
+                    var levelCell=Cell(line,depositCount??count,levelWidth);
+                    if(depositCount?.Length==9)levelCell.style.fontSize=10.5f;
 
                     if(r.allowed)
                     {
