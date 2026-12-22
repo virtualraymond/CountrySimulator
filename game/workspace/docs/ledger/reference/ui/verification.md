@@ -21,6 +21,17 @@ The validation 83 campaign checks assert a paused clock, unchanged date and unch
 
 **Validation 93 · Registry subsidy preview.** The button owner reviewed [10 Unity frames at 3840 × 2160](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation93/press-controls/images/) and the [check log](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation93/press-controls/check.log). A private probe based on `ed55b131` replaced `press-controls` for this run. In the inline Registry preview, cancelling a press on Start subsidy and then holding and releasing Back left the farm selected with no new order. Reopening and confirming queued exactly one in-memory `nudge` to start a subsidy for `ore:farm`. The receipt read “Queued · Start subsidy × 1”. Reopening the pending review showed Start subsidy disabled. The clock stayed paused and no save was made. This evidence covers the inline preview only. A standalone confirmation modal and matched Victoria 3 held states remain unverified.
 
+## Sortable columns · 21 Dec · open
+
+Unity 6000.7.1f1 Editor checks for `6babcdd8` used synthetic reports with Earth 1836 preview data. No play or simulation ran. The final [combined2.log](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a29c71-d293-77f0-84c6-9f31c7bc406f/combined2.log) recorded these results.
+
+- Project cards sorted by Progress, Status, Queue #, Paid, Weekly, Left, Funding and Levels. Checks covered missing costs, stable ties, redraw and the same controls on each card. No project was cancelled.
+- Foreign partner Exports and domestic shortage Demand sorted across both pages, survived redraw and returned to page one on reversal. Reset restored the original order.
+- Issued and held bonds sorted independently by Issuer and Face without changing source data. Keyboard submit reversed held Face. Workforce Consumption cycled through both directions and reset for Good, Local price with a missing quote, Paid and Share.
+- All 11 Market headers retained their order on refresh, reversed and reset. Rank and Census weekly purchases each sorted in both directions and restored the original order.
+
+Still open are in-game actions and returns, 3840 × 2160 captures and matching Victoria 3 comparisons. Unexercised columns include method comparisons, the picker, Budget, law positions, largest markets, diplomacy ties, state building trade and grouped trade.
+
 ## Technology trading removal · 21 December 2026
 
 The paused USA [opening](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a2997b-961c-7641-98cb-5ccb6833a8e5/opening-3b0fd80cc99a4173a7d5d18307721015/research-available.png) and [week 13](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a2997b-961c-7641-98cb-5ccb6833a8e5/week13-bf0d04f291074d0090f13000d71f974d/research-available.png) show the domestic queue and unlocks. Ten assisted captures per save at 3840 × 2160 left the date, inbox and pending orders unchanged. Neither save contained a pending purchase or active contract. Native fixtures cover those cases separately. Earlier purchase and refusal results below are historical. No player-action or visual parity signoff.
