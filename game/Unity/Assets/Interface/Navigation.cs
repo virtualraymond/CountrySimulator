@@ -1031,10 +1031,19 @@ namespace Ledger.Player
                         throw new InvalidOperationException("Cancellation reloaded the report or advanced time");
                 }
                 Render("construction",report);
+                // Both routes restore sizes 1 through 12 before removing the first two.
+                var sectorDefinition=setup.Tables.Find("buildings","construction");
+                double sectorCrew=sectorDefinition["output"]?.Type==JTokenType.String
+                    ?(double)sectorDefinition["buildLabourWeeks"]:(double)sectorDefinition["build"]["crewWeeks"];
+                double remainingPoints=Enumerable.Range(3,10).Sum()*sectorCrew;
+                double weeklyOutput=(double)q["eff"]["made"];
+                string expectedDuration=weeklyOutput>.05
+                    ?$"About {Math.Ceiling(remainingPoints/weeklyOutput):0} weeks left":"No construction points available";
                 if(Active()!=null || Waiting().Length!=10 ||
                     !page.Query<Label>().ToList().Any(l=>l.text=="Waiting orders · 10") ||
-                    !page.Query<Label>().ToList().Any(l=>l.text=="Pending settlement"))
-                    throw new InvalidOperationException("Reopening restored canceled orders");
+                    page.Q<Label>("queue-points-needed")?.text!=$"{remainingPoints:N1}" ||
+                    page.Q<Label>("queue-duration")?.text!=expectedDuration)
+                    throw new InvalidOperationException($"Reopened queue expected ten orders, {remainingPoints:N1} points and {expectedDuration}");
                 await CaptureInterface(Path.Combine(Path.GetDirectoryName(path),"cancel-reopened.png"));
                 await ClickQueue(page.Query<Button>().ToList().First(b=>b.text=="Clear queue"));
                 if(Waiting().Length!=0 || NeedsReport() || session.OrderVersion!=version+12 ||

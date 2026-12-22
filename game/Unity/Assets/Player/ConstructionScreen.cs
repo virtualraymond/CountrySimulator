@@ -1079,6 +1079,7 @@ namespace Ledger.Player
                 return value;
             }
             var pointsLeft=Metric("Points needed",$"{(double)p["queued"]:N1}");
+            pointsLeft.name="queue-points-needed";
             Metric("Points used",$"{(double)q["eff"]["used"]:N1}");
             Metric("Produced /wk",$"{(double)p["made"]:N1}");
             var funding=Row(body);
@@ -1108,6 +1109,7 @@ namespace Ledger.Player
             }
             else Click(funding,"Spending",Spending);
             var fundingLabel=Text(funding,eta,14);
+            fundingLabel.name="queue-duration";
             fundingLabel.style.marginLeft=6;
             fundingLabel.style.flexShrink=1;
             fundingLabel.style.unityFontStyleAndWeight=FontStyle.Bold;
@@ -1130,15 +1132,55 @@ namespace Ledger.Player
             const string automaticResume="Government construction resumes automatically when the treasury has funds again.";
             if(cashHold)Text(body,automaticResume,16,true).name="construction-cash-hold";
             var pointsNotice=Text(body,"",13,true);
+            RouteUnits routes=null;
+            // Mirror QueueView on the projected lists. Active site left already includes rail scale.
+            double? ProjectedPoints()
+            {
+                double total=0;
+                foreach(var site in sites)
+                {
+                    if(!((double?)site["left"] is double left))return null;
+                    total+=left;
+                }
+                foreach(var order in queue)
+                {
+                    var definition=tables.Find("buildings",(string)order["type"]);
+                    if(definition==null || !((double?)order["size"] is double size))return null;
+                    double? crew=definition["output"]?.Type==JTokenType.String
+                        ?(double?)definition["buildLabourWeeks"]:(double?)definition["build"]?["crewWeeks"];
+                    if(!crew.HasValue)return null;
+                    double scale=1;
+                    if((int?)order["leg"] is int leg && leg>=0)
+                    {
+                        if(!tables.Has("legs") || leg>=tables["legs"].Count)return null;
+                        routes??=new RouteUnits(tables);
+                        var edge=routes.GetLeg(leg);
+                        double factor=edge.Rail;
+                        // A barred leg can only be ordered after a pass opens it. If both
+                        // factors are viable, the report lacks passBuilt to distinguish them.
+                        if((bool?)tables["legs"][leg]["needsPass"]==true)
+                        {
+                            if(factor>0 && factor!=3.5)return null;
+                            factor=3.5;
+                        }
+                        if(!(factor>0))return null;
+                        scale=factor*edge.Length;
+                    }
+                    total+=crew.Value*size*scale;
+                }
+                return total;
+            }
             void UpdateQueueSummary()
             {
-                bool empty=sites.Count+queue.Count==0;
-                // New orders have no settled cost or duration yet. Keep the report immutable.
-                bool added=queue.Any(order=>order.Parent==null);
-                bool edited=added || sites.Count!=((JArray)q["sites"]).Count || queue.Count!=((JArray)q["queue"]).Count;
-                fundingLabel.text=!edited?eta:empty?"Queue empty":added?"Queued":"Pending settlement";
-                pointsLeft.text=!edited?$"{(double)p["queued"]:N1}":empty?"0.0":"—";
-                pointsLeft.tooltip=edited?"Points and completion dates update with the next weekly report.":"";
+                bool edited=sites.Count!=((JArray)q["sites"]).Count || queue.Count!=((JArray)q["queue"]).Count ||
+                    queue.Any(order=>order.Parent==null);
+                double? needed=edited?ProjectedPoints():(double)p["queued"];
+                pointsLeft.text=needed.HasValue?$"{needed.Value:N1}":"—";
+                pointsLeft.tooltip=needed.HasValue?"":"The current report lacks the work estimate for a queued project.";
+                double made=(double)p["made"];
+                fundingLabel.text=!edited?eta:!needed.HasValue?"Estimate unavailable":
+                    needed.Value<=.05?"Queue empty":made<=.05?"No construction points available":
+                    $"About {Math.Ceiling(needed.Value/made):0} weeks left";
                 int waitingForPoints=0,governmentWaiting=0;
                 foreach(var site in sites)
                 {
