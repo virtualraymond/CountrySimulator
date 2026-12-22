@@ -763,6 +763,8 @@ Reader leads show up to two same-root filename mentions in source or configurati
 
 | Root | Script | Entry points, flags or subject | Reader or test leads |
 |---|---|---|---|
+| K | `docs/ledger/runs/Route-search/collect.py` | FOLDER OUT | `docs/ledger/runs/Route-search/README.md` |
+| K | `docs/ledger/runs/Route-search/summary.py` | saved replay timings | `docs/ledger/runs/Route-search/README.md` |
 | K | `docs/ledger/runs/trade-model/counterexamples.py` | cell, route | `docs/ledger/runs/trade-model/reference.py` |
 | K | `docs/ledger/runs/trade-model/networks.py` | world, run | `docs/ledger/runs/trade-model/vectors.py` |
 | K | `docs/ledger/runs/trade-model/output_sweep.py` | NETWORKS, one, shared, many | `docs/ledger/runs/trade-model/README.md` |
