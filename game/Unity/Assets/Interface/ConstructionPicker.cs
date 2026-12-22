@@ -237,9 +237,9 @@ namespace Ledger.Player
                 session.Issue(JObject.FromObject(new {kind="state_build",nation,args}));
                 SyncBuildOrders(active.Clock.Next.Week);
                 RefreshBuildRoom();
-                if(type=="construction")SectorSubmitted?.Invoke();
+                BuildSubmitted?.Invoke();
                 lastOutline=null;UpdateOutline();
-                pending=$"{title} × {count:0} in {best.name} submitted for settlement.";
+                pending=$"Added {title} × {count:0} in {best.name} to the queue.";
                 Note(pending,false);
             }
             catch(Exception error){if(this!=null && session==active)Note(error.Message,true);}
@@ -1012,11 +1012,12 @@ namespace Ledger.Player
                 if(count>0)
                 {
                     SyncBuildOrders(pickerWeek);
+                    BuildSubmitted?.Invoke();
                     HideLens();
                     palette=null;
                     RedrawOutline();
                 }
-                pending=$"{Name(selected)} · {total:0.##} {(total==1?"level":"levels")} submitted in {count} {(count==1?"state":"states")}. Check the queue after settlement.";
+                pending=count==0?"No orders added.":$"Added {Name(selected)} × {total:0.##} in {count} {(count==1?"state":"states")} to the queue.";
                 status.text=pending+(error==null?"":" "+error);
                 LoadForecast();
             }
