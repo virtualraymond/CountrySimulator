@@ -132,6 +132,9 @@ class PlayerReportTests(unittest.TestCase):
         self.assertEqual(float(rows[1]["heap_mb"]), 14)
         self.assertEqual(result["weekly_summary"]["elapsed_ms"], dict(ordinary=20, month_end=None))
         self.assertEqual(result["weekly_summary"]["playback_seconds"], .05)
+        for column in ("alloc_lower_bound_mb", "post_gc_floor_mb"):
+            self.assertIn(column, rows[0])
+            self.assertEqual(set(result["weekly_summary"][column]), {"ordinary", "month_end"})
         self.assertIn("Game weeks", (self.folder/"player.html").read_text(encoding="utf8"))
         for name in ("report.html","hotspots.csv","bias.csv"):
             self.assertFalse((self.folder/name).exists())
@@ -175,6 +178,49 @@ class PlayerReportTests(unittest.TestCase):
         self.assertEqual((first["load_samples"], first["cpu_max"], first["disturbed"]), (1,40,0))
         self.assertEqual((second["load_samples"], second["external_cores_mean"], second["disturbed"]), (1,2.5,1))
         self.assertEqual(result["weekly_summary"]["disturbed_weeks"], [2])
+
+    def test_load_baseline(self):
+        self.light_capture()
+        unity = [dict(time=f"2026-12-22T11:00:00.0{ms}0000+01:00", phase="unity", cpu=60, logicalCores=10,
+                      externalCores=cores, diskBusy=1, freeMB=9000) for ms, cores in (("15", 7.5), ("35", 8))]
+        waiting = [dict(time="2026-12-22T10:59:00+01:00", phase="waiting", cpu=cpu, diskBusy=1, freeMB=9000)
+                   for cpu in (99, 50, 70, 60, 65, 55)]
+        self.write("load.jsonl", "".join(json.dumps(s)+"\n" for s in waiting+unity))
+        result = reader.build(self.folder)
+        self.assertEqual(result["load_baseline"], dict(cores=6, source="waiting samples"))
+        first, second = result["weekly"]
+        self.assertEqual((first["disturbed"], first["external_above_baseline_max"]), (0, 1.5))
+        self.assertEqual((second["disturbed"], second["external_above_baseline_mean"]), (1, 2))
+        self.write("load_baseline.json", json.dumps(dict(baselineCores=7, samples=[7]*5, logicalCores=10)))
+        result = reader.build(self.folder)
+        self.assertEqual(result["load_baseline"], dict(cores=7, source="load_baseline.json"))
+        self.assertEqual([r["disturbed"] for r in result["weekly"]], [0, 0])
+
+    def test_week_allocation_and_collections(self):
+        labels = [("running",0)]
+        for i in range(12):
+            labels.extend([("start",7*i),("accepted",7*i+7)])
+        labels.append(("done-0",84))
+        qp = [(k,n*10) for n,(k,day) in enumerate(labels)]
+        log = "QP setup empty earth1836 usa 1 1 3840x2160\n"
+        log += "".join(f"QP {i*10} {k} {day} desk\n" for i,(k,day) in enumerate(labels))
+        log += "QP hash abc123\n"
+        rows = [dict(frame=n, update_ms=t, end_ms=t+.5, gap_ms=0, managed_bytes=mb*1e6, gc0=gc)
+                for n,(t,mb,gc) in enumerate([(5,1,0), (11,10,0), (12,15,0), (13,12,1), (14,20,1),
+                                             (31,25,1), (32,26,1)])]
+        first, second, third = reader.playback(log,"empty",qp,rows)["weeks"][:3]
+        self.assertEqual((first["alloc_lower_bound_mb"], first["post_gc_floor_mb"]), (13, 12))
+        self.assertEqual((second["alloc_lower_bound_mb"], second["post_gc_floor_mb"]), (1, None))
+        self.assertIsNone(third["alloc_lower_bound_mb"])
+        for row in rows:
+            row.update({f"{k}_ms": 0 for k in ("cpu", "gpu", "main", "render", "wait", "mount", "directory",
+                                               "painting", "decode", "open", "atlas", "refresh")},
+                       gc1=0, gc2=0)
+        for previous, row in zip(rows, rows[1:]):
+            row["gap_ms"] = row["update_ms"]-previous["update_ms"]
+        result = reader.frame_summary(rows)
+        self.assertEqual(result["slow_with_collection"], 1)
+        self.assertEqual([r["frame"] for r in result["slow"] if r["collection"]], [3])
 
     def test_month_end_warning(self):
         self.light_capture()

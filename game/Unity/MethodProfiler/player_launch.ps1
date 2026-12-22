@@ -75,11 +75,14 @@ function Read-ExternalLoad([int]$ownedId){
 }
 # Player CPU since the previous sample separates its own workers from other load.
 $playerSample=@{at=[Diagnostics.Stopwatch]::GetTimestamp();seconds=0.0}
+$baselineCores=$null
 function Read-Load($phase,[int]$ownedId=0){
  $external=Read-ExternalLoad $ownedId
  $now=[Diagnostics.Stopwatch]::GetTimestamp()
  $sample=[ordered]@{time=(Get-Date -Format o);phase=$phase;otherPlayer=$external.otherPlayer;compiler=$external.compiler;externalNodeCores=$external.nodeCores;cpu=$cpu.NextValue();diskBusy=100-$disk.NextValue();freeMB=$ram.NextValue();commit=$commit.NextValue()}
+ if($phase -eq 'waiting'){$sample.busyCores=$sample.cpu/100*[Environment]::ProcessorCount}
  if($phase -eq 'unity'){
+  $sample.baselineCores=$script:baselineCores
   $playerProcess=Get-Process -Id $ownedId -ErrorAction SilentlyContinue
   if($playerProcess){
    $sample.playerPid=$ownedId
@@ -103,13 +106,18 @@ function Read-Load($phase,[int]$ownedId=0){
 function Wait-Quiet{
  $deadline=(Get-Date).AddMinutes(10)
  $quiet=0
+ $window=@()
  while($quiet -lt 5){
   if((Get-Date) -gt $deadline){throw 'No quiet window'}
   Start-Sleep -Seconds 1
   $s=Read-Load 'waiting'
-  if(!(Test-Window) -or $s.cpu -gt 30 -or $s.diskBusy -gt 35 -or $s.freeMB -lt 8000 -or $s.commit -gt 80 -or $s.otherPlayer -or $s.compiler -or $s.externalNodeCores -ge 0.8){$quiet=0}
-  else{$quiet++}
+  if(!(Test-Window) -or $s.cpu -gt 30 -or $s.diskBusy -gt 35 -or $s.freeMB -lt 8000 -or $s.commit -gt 80 -or $s.otherPlayer -or $s.compiler -or $s.externalNodeCores -ge 0.8){$quiet=0;$window=@()}
+  else{$quiet++;$window+=$s.busyCores}
  }
+ # Load that stayed while waiting is the machine's normal level.
+ $script:baselineCores=(@($window|Sort-Object))[2]
+ [ordered]@{baselineCores=$script:baselineCores;samples=$window;logicalCores=[Environment]::ProcessorCount}|
+  ConvertTo-Json|Set-Content -LiteralPath "$dir/load_baseline.json" -Encoding utf8
 }
 Wait-Quiet
 $phase='unity'
@@ -137,7 +145,7 @@ try {
   if((Get-Date) -gt $until -and $Mode -ne "manual"){ $busy=$true; $p.Kill(); $p.WaitForExit(); break }
   $s=Read-Load $phase $p.Id
   if(!(Test-Window) -or $s.otherPlayer -or $s.compiler -or $s.externalNodeCores -ge 0.8){$busy=$true}
-  if($s.externalCores -ge 2 -or $s.diskBusy -gt 85 -or $s.commit -gt 90 -or $s.freeMB -lt 2500){$bad++}else{$bad=0}
+  if($s.externalCores-$baselineCores -ge 2 -or $s.diskBusy -gt 85 -or $s.commit -gt 90 -or $s.freeMB -lt 2500){$bad++}else{$bad=0}
   if($bad -ge 2){$busy=$true}
  }
  if($busy){Set-Content "$dir/rejected" $phase;throw "Heavy load during $phase. Pair excluded."}

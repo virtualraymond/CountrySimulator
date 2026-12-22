@@ -2,6 +2,7 @@
 import argparse
 import csv
 import json
+import re
 from collections import Counter, defaultdict
 from math import isfinite
 from pathlib import Path
@@ -34,6 +35,58 @@ def week_kind(week):
     if week % 52 == 0:
         return "year-end"
     return "month-end" if week % 13 in (4, 8, 0) else "ordinary"
+
+
+# The weekly root itself, not the local functions or lambdas nested inside it.
+WEEKLY_ROOT = re.compile(r"WeeklySchedule\.Run(\([^()]*\))?$")
+
+
+def week_groups(weeks):
+    """Year-end weeks also run the month-end work."""
+    return dict(ordinary=[w for w in weeks if week_kind(w) == "ordinary"],
+                month_end=[w for w in weeks if week_kind(w) != "ordinary"])
+
+
+def unattributed_share(methods, totals, groups):
+    roots = [i for i, m in methods.items() if WEEKLY_ROOT.search(m["key"])]
+    if not roots:
+        return dict(method=None, note="Unattributed share unavailable. No WeeklySchedule.Run method in the manifest.")
+    result = dict(method=", ".join(methods[i]["key"] for i in roots))
+    for name, periods in (("all", [0]), *groups.items()):
+        sums = {k: sum(totals.get((w, i), {}).get(k, 0) for w in periods for i in roots)
+                for k in ("self_ns", "total_ns")}
+        result[name] = dict(sums, share=ratio(sums["self_ns"], sums["total_ns"]))
+    return result
+
+
+def stage_split(stages, groups):
+    spent = defaultdict(Counter)
+    for s in stages:
+        # Player captures mark each day separately. Sum them as one stage.
+        spent["day" if re.fullmatch(r"day\d+", s["stage"]) else s["stage"]][s["week"]] += s["elapsed_ms"]
+    return [dict(stage=name, **{f"{kind}_ms": median(by_week[w] for w in weeks) if weeks else None
+                                for kind, weeks in groups.items()})
+            for name, by_week in spent.items()]
+
+
+def method_split(totals, groups, limit=10):
+    ids = sorted((i for w, i in totals if not w), key=lambda i: (-totals[0, i]["self_ns"], i))[:limit]
+    return [dict(id=i, **{f"{kind}_self_ns": median(totals.get((w, i), {}).get("self_ns", 0) for w in weeks)
+                          if weeks else None for kind, weeks in groups.items()}) for i in ids]
+
+
+def counter_split(counts, groups):
+    by_week = defaultdict(Counter)
+    for (w, i, metric), count in counts.items():
+        by_week[metric][w] += count
+    result = []
+    for metric, seen in sorted(by_week.items()):
+        row = dict(metric=metric, total=sum(seen.values()))
+        for kind, weeks in groups.items():
+            values = [seen[w] for w in weeks if w in seen]
+            row[kind] = median(values) if values else None
+        result.append(row)
+    return result
 
 
 def stage_intervals(folder, expected, recorded):
@@ -218,6 +271,10 @@ def summarize(folder, *, coverage_only=False):
         work.append(dict(week=w, id=i, metric=metric, count=pair["count"], weeks_seen=pair["weeks_seen"],
                          units_per_call=ratio(pair["count"], pair["calls"]),
                          self_ns_per_unit=ratio(pair["self_ns"], pair["count"])))
+    groups = week_groups(sorted(recorded))
+    unattributed = unattributed_share(methods, totals, groups)
+    top_methods = method_split(totals, groups)
+    counters = counter_split(counts, groups)
     # Reuse the same path string and leaf id across weeks. Keep one row per
     # route and period instead of a second dictionary of unmerged counters.
     del totals, workers, observed, hist, paired, counts
@@ -245,6 +302,8 @@ def summarize(folder, *, coverage_only=False):
                 missing_weeks=sorted(expected - recorded), overhead_pct=None,
                 hotspots=sorted(hot, key=lambda a: (a["week"], -a["self_ns"])),
                 stages=stages, stages_complete=stages_complete, bias=bias,
+                unattributed=unattributed, stage_split=stage_split(stages, groups),
+                method_split=top_methods, counters=counters,
                 workers=threads, growth=trends, work=work, paths=tree, slow=slow)
 
 
@@ -316,6 +375,7 @@ dialog h2{font-size:18px;overflow-wrap:anywhere;margin:0}
 #spark button{flex:1;min-width:4px;padding:0;border:0;border-radius:2px;background:#87ddc7}
 #spark button:disabled{background:#536272;cursor:default}
 #spark button.active,#spark button:hover{background:#ffbd72}
+.lead{overflow:auto;max-height:40vh}.lead th{cursor:default}
 tr.inspect{cursor:pointer}
 tr.inspect td:first-child{color:#87ddc7;text-decoration:underline;text-underline-offset:3px}
 tr:hover{background:#1a2936}summary{cursor:pointer}
@@ -323,6 +383,10 @@ tr:hover{background:#1a2936}summary{cursor:pointer}
 <small>LEDGER OF NATIONS &nbsp; / &nbsp; SIMULATION</small><h1>Weekly profile</h1>
 <p id="meta"></p><p id="alert"></p><p id="scope"></p>
 <details><summary>Capture settings and counter definitions</summary><pre id="settings"></pre></details>
+<h2>Stage timers</h2><p>Median per week. Stage times come from the profiled player.</p><div id="stagesplit" class="lead"></div>
+<h2>Workload counts</h2><p>Counts per week. A dash means the counter was not recorded in that kind of week.</p><div id="counters" class="lead"></div>
+<h2>Unattributed time in the weekly root</h2><p id="unattributed"></p><div id="rootsplit" class="lead"></div>
+<h2>Methods</h2><p>Method times include probe cost.</p><div id="methodsplit" class="lead"></div>
 <p id="caption"></p><div id="trend"></div>
 <nav id="tabs"></nav>
 <section><label>Week <select id="week"><option value="0">All</option></select></label>
@@ -385,6 +449,29 @@ for(const [field,label] of [['allocated_bytes','Allocation bytes'],['gc0','GC0']
 if(d.stages_complete===false)scope.push('Stage cadence unsupported or incomplete. Stage intervals withheld.');
 if(d.stages.length)scope.push('Stage totals show net managed heap changes only.');
 set('scope',scope.join(' '));
+function lead(id,headers,rows,empty){
+ if(!rows.length){set(id,empty);return}
+ const table=document.createElement('table'),head=table.createTHead().insertRow();
+ for(const label of headers){const th=document.createElement('th');th.textContent=label;head.append(th)}
+ const body=table.createTBody();
+ for(const values of rows){
+   const row=body.insertRow();
+   for(const v of values)row.insertCell().textContent=fmt(v)
+ }
+ el(id).replaceChildren(table)
+}
+const inMs=v=>v==null?null:v/1e6;
+lead('stagesplit',['Stage','Ordinary week ms','Month-end week ms'],
+ d.stage_split.map(r=>[r.stage,r.ordinary_ms,r.month_end_ms]),'Stage timers unavailable for this capture.');
+lead('counters',['Counter','Total','Ordinary week','Month-end week'],
+ d.counters.map(r=>[r.metric,r.total,r.ordinary,r.month_end]),'No workload counters recorded.');
+const root=d.unattributed, percent=r=>r.share==null?null:100*r.share;
+set('unattributed',root.method?fmt(percent(root.all))+'% of '+root.method+' is its own time, outside every measured child. Includes probe cost.':root.note);
+if(root.method)lead('rootsplit',['Weeks','Self ms','Inclusive ms','Self share %'],
+ [['All','all'],['Ordinary','ordinary'],['Month-end','month_end']].map(([label,k])=>
+   [label,inMs(root[k].self_ns),inMs(root[k].total_ns),percent(root[k])]),'');
+lead('methodsplit',['Method','Ordinary week self ms','Month-end week self ms'],
+ d.method_split.map(r=>[name(r.id),inMs(r.ordinary_self_ns),inMs(r.month_end_self_ns)]),'No method records.');
 const weeks=new Map(d.weeks.map(w=>[w.week,w]));
 function lossNotice(period,kind,slow=false){
  const selected=d.weeks.filter(r=>(!period||r.week===period)&&(!kind||r.kind===kind));
@@ -596,7 +683,9 @@ def overhead(summary, folder, baselines, repeats):
             if (path.resolve() in seen or not record.get("complete") or record.get("mode") != expected
                     or record.get("purpose") == "correctness only" or not record.get("world_hash") or not record.get("revision")
                     or (record.get("elapsed_ms") or 0) <= 0
-                    or any(record.get(k) != run.get(k) for k in fields)):
+                    or any(record.get(k) != run.get(k) for k in fields)
+                    or (group == "profile"
+                        and (record.get("exclude") or {}).get("sha256") != (run.get("exclude") or {}).get("sha256"))):
                 summary["warnings"].append(f"Overhead unavailable. Duplicate, incomplete or unmatched run {path.name}.")
                 return
             if group == "profile" and path != folder:

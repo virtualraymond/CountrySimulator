@@ -87,11 +87,13 @@ def frame_summary(rows):
     slow = []
     for i in sorted(range(len(gaps)), key=gaps.__getitem__, reverse=True)[:20]:
         r = rows[i]
+        # Counts are read at frame end, so this covers the frame that owns the gap.
+        collected = r["gc0"] > rows[i-1]["gc0"] if i and r["gc0"] >= 0 else None
         slow.append(dict(frame=int(r["frame"]), start=r["update_ms"], gap=gaps[i],
                          update_to_end=r["end_ms"]-r["update_ms"], mount=r["mount_ms"],
                          directory=r["directory_ms"], painting=r["painting_ms"],
                          decode=r["decode_ms"], atlas=r["atlas_ms"], refresh=r["refresh_ms"],
-                         gc_delta=r["gc0"]-rows[i-1]["gc0"] if i else None))
+                         gc_delta=r["gc0"]-rows[i-1]["gc0"] if i else None, collection=collected))
     counters = {}
     for name in ("cpu", "gpu", "main", "render", "wait"):
         counters[name] = stats(r[name+"_ms"] for r in rows if r[name+"_ms"] > 0)
@@ -100,6 +102,7 @@ def frame_summary(rows):
              for name in ("mount", "directory", "painting", "decode", "open", "atlas", "refresh")}
     heap = [r["managed_bytes"]/1e6 for r in rows]
     return dict(frames=len(rows), gap=stats(gaps), slow=slow,
+                slow_with_collection=sum(bool(s["collection"]) for s in slow),
                 above_50=sum(g >= 50 for g in gaps), above_100=sum(g >= 100 for g in gaps),
                 counters=counters, spans=spans, heap_mb=[heap[0], max(heap), heap[-1]],
                 collections=[int(rows[-1][k]-rows[0][k]) if rows[0][k]>=0 else None
@@ -227,6 +230,16 @@ def export_frame(rows, done):
     return None
 
 
+def week_allocation(rows, first, last):
+    """Heap rises and post-collection floor over the frames [first, last) in MB."""
+    if last <= first:
+        return dict(alloc_lower_bound_mb=None, post_gc_floor_mb=None)
+    # Collections hide allocation, so the sum of rises is only a lower bound.
+    rises = sum(max(0, rows[i]["managed_bytes"]-rows[i-1]["managed_bytes"]) for i in range(first+1, last))
+    after = [rows[i]["managed_bytes"] for i in range(max(first, 1), last) if rows[i]["gc0"] > rows[i-1]["gc0"]]
+    return dict(alloc_lower_bound_mb=rises/1e6, post_gc_floor_mb=min(after)/1e6 if after else None)
+
+
 def playback(log, mode, qp, rows, routes=(), weeks=12, visits=4):
     marks = [(k,int(n),route) for k,n,route in
              re.findall(r"^QP [\d.]+ (\S+) (\d+) (\S+)", log, re.M)]
@@ -248,7 +261,8 @@ def playback(log, mode, qp, rows, routes=(), weeks=12, visits=4):
         periods.append(dict(week=day//7+1, elapsed=b-a, step=0., read=0.,
                             heap_mb=max((r["managed_bytes"]/1e6 for r in rows[first:last]),default=None),
                             frames=last-first,
-                            max_gap_ms=max((r["gap_ms"] for r in rows[first+1:last+1]),default=None)))
+                            max_gap_ms=max((r["gap_ms"] for r in rows[first+1:last+1]),default=None),
+                            **week_allocation(rows, first, last)))
     orders, reads, clicks, steps = [], [], [], []
     dest = marks[0][2]
     ends = [r["end_ms"] for r in rows]
@@ -306,7 +320,20 @@ def playback(log, mode, qp, rows, routes=(), weeks=12, visits=4):
                 clicks=clicks, weeks=periods, steps=steps)
 
 
-def week_load(log, anchor, samples):
+def load_baseline(folder, samples):
+    """Cores already busy before launch. Zero keeps the old rule for captures without the evidence."""
+    path = folder/"load_baseline.json"
+    if path.is_file():
+        return dict(cores=read_json(path)["baselineCores"], source=path.name)
+    waiting = [s["cpu"] for s in samples if s["phase"]=="waiting" and s.get("cpu") is not None][-5:]
+    logical = next((s["logicalCores"] for s in samples
+                    if s["phase"]=="unity" and s.get("logicalCores")), None)
+    if waiting and logical:
+        return dict(cores=median(cpu/100*logical for cpu in waiting), source="waiting samples")
+    return dict(cores=0, source="none")
+
+
+def week_load(log, anchor, samples, baseline=0):
     """Per game week load columns. Week boundaries share the anchor's qp clock."""
     marks = re.findall(r"^QP ([\d.]+) (\S+) (\d+) \S+", log, re.M)
     edges = [float(t) for t, k, day in marks if k=="start" and int(day)%7==0] + [float(marks[-1][0])]
@@ -321,9 +348,12 @@ def week_load(log, anchor, samples):
             values = [s[key] for s in part if s.get(key) is not None]
             row[column+"_mean"] = mean(values) if values else None
             row[column+"_max"] = max(values) if values else None
+        above = [s["externalCores"]-baseline for s in part if s.get("externalCores") is not None]
+        row["external_above_baseline_mean"] = mean(above) if above else None
+        row["external_above_baseline_max"] = max(above) if above else None
         row["disturbed"] = int(any(s.get("otherPlayer") or s.get("compiler") or
                                    (s.get("externalNodeCores") or 0) >= .8 or
-                                   (s.get("externalCores") or 0) >= 2 for s in part))
+                                   (s.get("externalCores") or 0)-baseline >= 2 for s in part))
         result.append(row)
     return result
 
@@ -402,14 +432,15 @@ def week_table(folder, play, stages, heaps, light):
         row = dict(week=n, month_end=int(end), elapsed_ms=w["elapsed"], step_ms=w["step"],
                    read_ms=w["read"], probe_ms=w["probe"])
         row.update((f"stage_{name}_ms", spent[n][name]) for name in names)
-        row.update(gen0=gen0[n], heap_mb=heap, frames=w["frames"], max_gap_ms=w["max_gap_ms"])
+        row.update(gen0=gen0[n], heap_mb=heap, frames=w["frames"], max_gap_ms=w["max_gap_ms"],
+                   alloc_lower_bound_mb=w["alloc_lower_bound_mb"], post_gc_floor_mb=w["post_gc_floor_mb"])
         row.update((f"n_{m}", counts[n].get(m)) for m in metrics)
         table.append(row)
 
     def middle(part, key):
         result = {}
         for label, flag in (("ordinary", 0), ("month_end", 1)):
-            values = [r[key] for r in part if r["month_end"]==flag]
+            values = [r[key] for r in part if r["month_end"]==flag and r[key] is not None]
             result[label] = median(values) if values else None
         return result
 
@@ -419,6 +450,9 @@ def week_table(folder, play, stages, heaps, light):
                    last_quarter_elapsed_ms=middle(table[-quarter:], "elapsed_ms"),
                    playback_seconds=play["elapsed"]/1000,
                    stages={name: middle(table, f"stage_{name}_ms") for name in names},
+                   counters={m: middle(table, f"n_{m}") for m in metrics},
+                   alloc_lower_bound_mb=middle(table, "alloc_lower_bound_mb"),
+                   post_gc_floor_mb=middle(table, "post_gc_floor_mb"),
                    month_end_warnings=warnings)
     return table, summary
 
@@ -535,6 +569,15 @@ def render(d):
            '<h1>Player performance</h1>',
            f'<p>Build {fmt(meta["revision"])} · {fmt(meta["configuration"])} · {fmt(meta["backend"])}. '
            'All durations are milliseconds. This instrumented session includes measurement overhead.</p>']
+    cost = "" if light else " (includes probe cost)"
+    if "play" in d:
+        summary = d["weekly_summary"]
+        def split(groups):
+            return ([name, g["ordinary"], g["month_end"]] for name, g in groups.items())
+        table("Weekly stage medians"+cost, "Stage|Ordinary week ms|Month-end week ms",
+              split(dict(whole_week=summary["elapsed_ms"], **summary["stages"])))
+        table("Workload counters per week, median", "Counter|Ordinary week|Month-end week",
+              split(summary["counters"]))
     if "clean_pair" in d:
         table("Repeat launches" if light else "Clean against profiled time per stage",
               "Stage|Launch 1|Others min|Others max|Others median|Ratio|Launch 1 ordinary|Others ordinary|"
@@ -549,7 +592,8 @@ def render(d):
     elif not light:
         out.append("<p>No clean baseline. Method and stage times include probe cost and cannot be read as clean speed.</p>")
     cards = [("Complete frames",d["frames"]),("P95 update gap",d["gap"]["p95"]),
-             ("Gaps ≥100 ms",d["above_100"]),("Peak managed MB",d["heap_mb"][1])]
+             ("Gaps ≥100 ms",d["above_100"]),("Peak managed MB",d["heap_mb"][1]),
+             ("Slowest 20 gaps with a collection",d["slow_with_collection"])]
     out.append('<section>'+"".join(f"<div>{k}<b>{fmt(v)}</b></div>" for k,v in cards)+"</section>")
     if "play" in d:
         p = d["play"]
@@ -585,14 +629,19 @@ def render(d):
         out.append("<p>Manual session. The timeline covers recorded frames and actions. No weekly completeness claim applies.</p>")
     table("Lifecycle", "Marker|Clock from recorder start", d["markers"])
     stat_table("Update cadence", {"Gap":d["gap"]})
-    table("Longest intervals between updates", "Frame|Start|Gap|Update to end|Mount|Directory|Painting|Decode|Atlas|Refresh|GC Δ",
-          (r.values() for r in d["slow"]))
-    out.append("<p>Each gap extends to the next Update. Timed sections on the main thread can nest. GC Δ counts collections since the prior frame end. Correlation alone cannot identify the cause of a stall.</p>")
+    table("Longest intervals between updates", "Frame|Start|Gap|Update to end|Mount|Directory|Painting|Decode|Atlas|Refresh|GC Δ|Collection",
+          ([*list(r.values())[:-1], {True:"collection", False:"", None:None}[r["collection"]]] for r in d["slow"]))
+    out.append("<p>Each gap extends to the next Update. Timed sections on the main thread can nest. GC Δ counts collections since the prior frame end. Correlation alone cannot identify the cause of a stall. Collection marks a generation 0 count that rose between the prior frame end and the end of the frame owning the gap. A collection after that frame end is not marked.</p>")
     stat_table("Main thread work per active frame", d["spans"])
     out.append("<p>Unity frame timing values can arrive late or repeat. Only positive samples appear. A dash means no positive observation. A zero wait can indicate an idle counter. Use distributions to assess these counters.</p>")
     stat_table("Unity frame timing samples",d["counters"],totals=False)
     table("Managed memory", "Start MB|Peak MB|End MB|GC 0|GC 1|GC 2",[d["heap_mb"]+d["collections"]])
     out.append("<p>Managed heap samples use decimal MB. Heap changes include collections and cannot establish allocated bytes or a leak. Unity can share collection counts between generations.</p>")
+    if "play" in d:
+        table("Managed allocation per week, median", "Measure|Ordinary week MB|Month-end week MB",
+              ([label, d["weekly_summary"][key]["ordinary"], d["weekly_summary"][key]["month_end"]] for label, key in
+               (("Allocation lower bound", "alloc_lower_bound_mb"), ("Floor after a collection", "post_gc_floor_mb"))))
+        out.append("<p>The lower bound sums heap rises between consecutive frames in a week. Collections hide allocation, so actual allocation can be higher. The floor is the smallest heap on a frame where a collection happened.</p>")
     stat_table("UI and simulation intervals",d["events"])
     out.append(f'<p>Input rows measure UI dispatch to the next recorded frame end. Scripted requests start in the driver. Neither measures physical input, first visible change or monitor presentation. Inputs without a later frame end {d["inputs_without_end"]}. Open intervals at exit {fmt(", ".join(d["unfinished"]) or "none")}.</p>')
     if "load" in d:
@@ -602,7 +651,7 @@ def render(d):
     if manual is not None:
         out.append(f'<h2>Manual {"Deep" if meta.get("mode")=="deep" else "Standard"} intervals</h2><p>{manual["closed_blocks"]} closed intervals covered {fmt(manual["wall_ms"])} ms of probe wall time. Only closed intervals count. The final open interval is excluded, including {manual["ignored_open_rows"]} unclosed method rows. These intervals can include setup, pauses and partial weeks. They cannot establish weekly equivalence.</p>')
     if manual or ("play" in d and not light):
-        table("Simulation methods by self time","Method|Calls|Self across threads|Peak call",
+        table("Simulation methods by self time"+cost,"Method|Calls|Self across threads|Peak call",
               (r.values() for r in d.get("play",manual)["methods"]))
         out.append("<p>Self time excludes instrumented child calls. Parallel workers overlap, so cumulative method time can exceed elapsed time. Use stage and frame intervals for wall time.</p>")
     return "".join(out)+"</main></html>"
@@ -629,6 +678,7 @@ def build(folder, project=None, weeks=None, visits=None, baselines=()):
         with (folder/"load.jsonl").open(encoding="utf-8-sig") as f:
             loads = [json.loads(line) for line in f if line.strip()]
         live = [r for r in loads if r["phase"]=="unity"]
+        result["load_baseline"] = load_baseline(folder, loads)
         result["load"] = {k:stats(r[k] for r in live if k in r) for k in
                           ("cpu","diskBusy","freeMB","playerPeakWorkingSetBytes","playerPrivateBytes")}
     # Run the existing weekly exporter against a copy. Invalid input must
@@ -656,7 +706,8 @@ def build(folder, project=None, weeks=None, visits=None, baselines=()):
                 shutil.copyfile(folder/"days.txt",scratch/"days.txt")
             else:
                 outputs.append("days.txt")
-            load = week_load(log, result["clock_anchor"], live) if live and anchor else None
+            load = (week_load(log, result["clock_anchor"], live, result["load_baseline"]["cores"])
+                    if live and anchor else None)
             table, summary = weekly(scratch, meta, play, mode, weeks, load)
             result.update(play=play, weekly=table, weekly_summary=summary)
             if baselines:

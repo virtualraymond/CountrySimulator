@@ -235,6 +235,46 @@ class ReportTests(unittest.TestCase):
             self.assertTrue(summary["warnings"])
             self.assertIsNone(summary["overhead_pct"])
 
+    def test_overhead_exclude_list(self):
+        listed = dict(sha256="list")
+        run = self.fixture("budgeted", exclude=listed)
+        clean = self.fixture("clean", mode="clean", elapsed_ms=80)
+        same = self.fixture("same", exclude=listed)
+        report.export(run, baselines=[clean], repeats=[same])
+        self.assertEqual(json.loads((run / "report.json").read_text(encoding="utf8"))["overhead_pct"], 50)
+        other = self.fixture("other", exclude=dict(sha256="different"))
+        absent = self.fixture("absent")
+        for repeat in (other, absent):
+            report.export(run, baselines=[clean], repeats=[repeat])
+            summary = json.loads((run / "report.json").read_text(encoding="utf8"))
+            self.assertIsNone(summary["overhead_pct"])
+            self.assertTrue(summary["warnings"])
+
+    def test_unattributed_share(self):
+        self.assertIsNone(report.summarize(self.main)["unattributed"]["method"])
+        run = self.fixture("rooted", weeks=4)
+        path = run / "manifest.json"
+        manifest = json.loads(path.read_text(encoding="utf8"))
+        root = "L.WeeklySchedule.Run(NativeWorld)"
+        for i, key in ((2, root), (3, root + ".Invoke(string)")):
+            manifest.append(dict(id=i, key=key, included=True, file="a.cs", line=i, reason="automatic"))
+        path.write_text(json.dumps(manifest), encoding="utf8")
+        for table, data in {
+            "weeks": "2,500,0,0,0,1,0,0,0\n3,500,0,0,0,1,0,0,0\n4,500,0,0,0,1,0,0,0",
+            "methods": "1,0,2,1,100,10,100,0,0\n2,0,2,1,100,30,100,0,0\n3,0,2,1,100,20,100,0,0\n"
+                       "4,0,2,1,200,100,200,0,0\n4,0,3,1,90,90,90,0,0",
+        }.items():
+            with (run / (table + ".csv")).open("a", encoding="utf8") as stream:
+                stream.write("\n" + data)
+        summary = report.summarize(run)
+        result = summary["unattributed"]
+        self.assertEqual(result["method"], root)
+        self.assertEqual(result["all"], dict(self_ns=160, total_ns=500, share=.32))
+        self.assertEqual(result["ordinary"], dict(self_ns=60, total_ns=300, share=.2))
+        self.assertEqual(result["month_end"], dict(self_ns=100, total_ns=200, share=.5))
+        top = {r["id"]: r for r in summary["method_split"]}
+        self.assertEqual((top[2]["ordinary_self_ns"], top[2]["month_end_self_ns"]), (20, 100))
+
     def test_interrupted(self):
         failed = self.fixture("failed", complete=False, weeks=2)
         summary = report.summarize(failed)
