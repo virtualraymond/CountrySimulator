@@ -3,9 +3,13 @@ name: ledger-test
 description: Select and run relevant Ledger tests, summarize failures and compare recorded results by test name and failure evidence.
 ---
 
+Prioritize fast iteration with small reversible commits. During implementation only compile. At the end the lead reuses valid evidence and runs targeted automated correctness checks once for the changed behavior. After fixes rerun only failed checks. Never launch a full suite manually.
+
+Raymond owns playtesting. Only Raymond initiates and batches performance tests, profiling, traces and runtime comparisons. Never launch them automatically, even for debugging, review or close-out. Default to static analysis and saved evidence. Label unmeasured effects as estimates.
+
 Check [coordination](../ledger-coordination/SKILL.md) before launches. For UI scope and signoff follow [UI checks](../ledger-ui-check/SKILL.md).
 
-Prefer [Real Earth](../../../docs/ledger/SETUP.md#test-map-selection) for representative tests where supported. Preserve explicit choices, required fixtures, mandatory suites and matched benchmark conditions. Existing permissions still apply.
+Prefer [Real Earth](../../../docs/ledger/SETUP.md#test-map-selection) for representative tests where supported. Preserve explicit choices, required fixtures and matched conditions for requested benchmarks. Existing permissions still apply.
 
 Follow the [native checks and failure comparison procedure](../../../docs/ledger/workflows/ledger-test.md).
 
