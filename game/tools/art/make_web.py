@@ -161,6 +161,35 @@ def encode(img, width, has_alpha, lossless=False, market=False, action=False):
     return buf.getvalue(), height
 
 
+# The Registry crops retain their source sheet gutters. Trim only on export.
+REGISTRY = {
+    f"action-reg-{folder}-{name}": (f"_original/building-registry/{folder}/{name}.png", widths)
+    for folder, names, widths in (
+        ("buttons", "brass brass-hover pewter pewter-hover", (48, 96)),
+        ("symbols", "add open", (48, 96)),
+        ("methods", "ship planting", (48, 96)),
+        ("method-variants", "iron-frame fruit subsistence", (48, 96)),
+        ("surfaces", "employment reserves state state-hover", (192, 352)),
+        ("surfaces", "tooltip-cloth tooltip-rim", (96, 192)),
+        ("vignettes", "shipyard wheat fishing food subsistence", (192, 384)),
+    )
+    for name in names.split()
+}
+
+
+def registry_crop(img, name):
+    bounds = img.getchannel("A").point([0] * 8 + [255] * 248).getbbox()
+    if not bounds:
+        raise ValueError(f"Empty Registry master: {name}")
+    crop = img.crop(bounds)
+    if name.startswith("action-reg-vignettes-"):
+        return crop
+    extent = max(crop.size) + 2
+    square = Image.new("RGBA", (extent, extent))
+    square.paste(crop, ((extent - crop.width) // 2, (extent - crop.height) // 2))
+    return square
+
+
 def load_previous(manifest_path):
     try:
         with open(manifest_path, "r", encoding="utf-8") as f:
@@ -231,6 +260,11 @@ def main(argv=None):
 
     manifest_path = os.path.join(out_dir, "manifest.json")
     previous = load_previous(manifest_path)
+    # A checkout may carry the published WebPs without the local PNG archive.
+    # Keep those entries through stale-file cleanup when no master is available.
+    for name, (master, _) in REGISTRY.items():
+        if name not in catalogued and (name in previous or os.path.isfile(os.path.join(masters, master))):
+            source.append({"category": "buildingactions", "name": name, "master": master})
     images, problems = [], []
     made = skipped = 0
     seen = set()
@@ -245,7 +279,12 @@ def main(argv=None):
             continue
         seen.add(name)
         src_path = os.path.join(masters, rec["master"])
+        registry = REGISTRY.get(name)
         if not os.path.isfile(src_path):
+            if registry and name in previous and outputs_present(previous[name], out_dir):
+                images.append(previous[name])
+                skipped += 1
+                continue
             problems.append(f"{name}: master missing at {rec['master']}")
             continue
         uses = PROFILES[cat]
@@ -259,6 +298,8 @@ def main(argv=None):
         if cat == "construction" and name == "queue-progress-leading-edge":
             uses = ["queueEdge"]
         key = settings_key(cat, uses) + ("-center1" if market else "-action2" if cat == "buildingactions" else "")
+        if registry:
+            key = settings_key(cat, uses) + f"-registry-trim8-{registry[1][-1]}"
         if not args.force and prev and prev.get("sourceHash") == src_hash and prev.get("settings") == key \
                 and outputs_present(prev, out_dir):
             images.append(prev)
@@ -270,12 +311,14 @@ def main(argv=None):
             has_alpha = im.mode in ("RGBA", "LA", "PA") or "transparency" in im.info
             img = im.convert("RGBA" if has_alpha else "RGB")
         mw, mh = img.size
+        if registry:
+            img = registry_crop(img, name)
         files = []
         os.makedirs(os.path.join(out_dir, cat), exist_ok=True)
         for use in uses:
-            for scale, want in enumerate(sizes(cat, use), 1):
+            for scale, want in enumerate(registry[1] if registry else sizes(cat, use), 1):
                 width = min(want, mw)
-                data, height = encode(img, width, has_alpha, use in ("nativeBuilding", "nativeAction", "queueProgress", "queueEdge"), market, use == "nativeAction")
+                data, height = encode(img, width, has_alpha, use in ("nativeBuilding", "nativeAction", "queueProgress", "queueEdge"), market, use == "nativeAction" and not registry)
                 rel = f"{cat}/{name}-{width}.webp"
                 # The same width can serve two uses (never happens with today's table,
                 # but a capped size could collide): write once, list under both.
