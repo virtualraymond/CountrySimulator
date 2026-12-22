@@ -21,7 +21,7 @@ static class FlatCampaign
             world.CompactTrade(); NativeMigration.EnableOrigins(world); world.EnableAccountRows();
             return new Transactions(world,w=>NativeWeek.Run(w,new JArray()),reuseColumns:true);
         }
-        var start=SaveEnvelope.NewGame(content,setup,(string)setup.Nations.First()["id"],"1","standard",false);
+        var start=SaveEnvelope.NewGame(content,setup,(string)setup.Nations.First()["id"],"1","standard");
         if(flat)
         {
             var text=JObject.Parse(start.Serialize());

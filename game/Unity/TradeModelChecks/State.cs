@@ -13,7 +13,7 @@ static class SavedState
         string content=args[1],map=args[2]; int weeks=int.Parse(args[3]);
         var catalog=JArray.Parse(File.ReadAllText(Path.Combine(content,"catalog.json")));
         var setup=new CampaignSetup(content,catalog.OfType<JObject>().Single(x=>(string)x["id"]==map));
-        var world=new NativeWorld(SaveEnvelope.NewGame(content,setup,(string)setup.Nations.First()["id"],"1","standard",false),NativeData.Load(content,setup));
+        var world=new NativeWorld(SaveEnvelope.NewGame(content,setup,(string)setup.Nations.First()["id"],"1","standard"),NativeData.Load(content,setup));
         world.CompactTrade(); NativeMigration.EnableOrigins(world); world.EnableAccountRows();
         using var tx=new Transactions(world,w=>NativeWeek.Run(w,new JArray()),reuseColumns:true);
         for(int d=0;d<7*weeks;d++)tx.StepDay();

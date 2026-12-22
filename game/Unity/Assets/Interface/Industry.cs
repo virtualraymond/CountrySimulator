@@ -1857,7 +1857,7 @@ namespace Ledger.Player
                         double supply=(double)infra["supply"],used=(double)infra["used"];
                         bool full=(bool)infra["full"];
                         string sources=$"Roads {(double)infra["roads"]:N1} · Railways {(double)infra["rail"]:N1} · Ports {(double)infra["port"]:N1}";
-                        string fee=$"Fee this week £{(double)infra["fee"]:N3} per bulk unit loaded or unloaded";
+                        string fee=$"Fee next week £{(double)infra["fee"]:N3} per bulk unit loaded or unloaded";
                         Summary(economy,"ui-ic-rail","Infrastructure",$"{used:N1} / {supply:N1}",
                             $"{used:N2} used of {supply:N2} supplied\n{sources}\n{fee}");
                         Summary(economy,"ui-ic-coin","Taxes /wk",book["taxes"]==null?"—":"£"+Qty((double)book["taxes"]),"Weekly taxes in this state");

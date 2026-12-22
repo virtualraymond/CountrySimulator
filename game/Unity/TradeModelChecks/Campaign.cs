@@ -17,7 +17,7 @@ static class TradeCampaign
         string content=args[1],map=args[2],seed=args[3]; int weeks=int.Parse(args[4]),mode=int.Parse(args[5]); string output=args[6];
         var catalog=JArray.Parse(File.ReadAllText(Path.Combine(content,"catalog.json")));
         var setup=new CampaignSetup(content,catalog.OfType<JObject>().Single(x=>(string)x["id"]==map));
-        var save=SaveEnvelope.NewGame(content,setup,(string)setup.Nations.First()["id"],seed,"standard",false);
+        var save=SaveEnvelope.NewGame(content,setup,(string)setup.Nations.First()["id"],seed,"standard");
         var world=new NativeWorld(save,NativeData.Load(content,setup));
         world.CompactTrade(); NativeMigration.EnableOrigins(world); world.EnableAccountRows();
         using var tx=new Transactions(world,w=>NativeWeek.Run(w,new JArray()),reuseColumns:true);
@@ -114,7 +114,7 @@ static class TradeCampaign
         }
         void Play(Transactions tx,int weeks){for(int d=0;d<7*weeks;d++)tx.StepDay();}
         string Hash(Transactions tx)=>GameTables.HashText(tx.Snapshot().Serialize());
-        using var first=Open(SaveEnvelope.NewGame(content,setup,(string)setup.Nations.First()["id"],"1","standard",false));
+        using var first=Open(SaveEnvelope.NewGame(content,setup,(string)setup.Nations.First()["id"],"1","standard"));
         Play(first,before);
         string text=first.Snapshot().Serialize();
         using var second=Open(new SaveEnvelope(text));

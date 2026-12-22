@@ -97,7 +97,7 @@ static class RuleAudit
         string content=args[1],map=args[2],seed=args[3]; int weeks=int.Parse(args[4]);
         var catalog=JArray.Parse(File.ReadAllText(Path.Combine(content,"catalog.json")));
         var setup=new CampaignSetup(content,catalog.OfType<JObject>().Single(x=>(string)x["id"]==map));
-        var save=SaveEnvelope.NewGame(content,setup,(string)setup.Nations.First()["id"],seed,"standard",false);
+        var save=SaveEnvelope.NewGame(content,setup,(string)setup.Nations.First()["id"],seed,"standard");
         var world=new NativeWorld(save,NativeData.Load(content,setup));
         world.CompactTrade(); NativeMigration.EnableOrigins(world); world.EnableAccountRows();
         using var tx=new Transactions(world,w=>NativeWeek.Run(w,new JArray()),reuseColumns:true);

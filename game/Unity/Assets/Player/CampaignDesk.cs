@@ -222,7 +222,6 @@ namespace Ledger.Player
             nation = save.Nation;
             keyboardState=null;spaceHeld=false;
             seed = save.Random.Seed;
-            network = (bool?)save.State["trade"]?["network"] == true;
             var diff = save.Inbox.OfType<JObject>().FirstOrDefault(cmd => (string)cmd["kind"] == "progress_setup");
             int selectedLevel = diff == null ? (int?)save.State["setup"]?["difficulty"] ?? 1 :
                 labels["difficulties"].Children<JObject>().ToList().FindIndex(d => (string)d["id"] == (string)diff["args"]["difficulty"]);
@@ -365,7 +364,7 @@ namespace Ledger.Player
             }
             if (Environment.GetCommandLineArgs().Contains("-ledgerLayoutCheck"))
             {
-                Debug.Log($"Layout opening map={setup.Map} nation={nation} seed={seed} network={network} difficulty={level} week={session.DisplayDay.Week} day={session.DisplayDay.DayOfWeek}");
+                Debug.Log($"Layout opening map={setup.Map} nation={nation} seed={seed} difficulty={level} week={session.DisplayDay.Week} day={session.DisplayDay.DayOfWeek}");
                 if (Environment.GetEnvironmentVariable("LEDGER_CHECK_OVERVIEWS") == "1" || Environment.GetEnvironmentVariable("LEDGER_CHECK_QUEUE") == "1")
                 {
                     await CheckInteractions();

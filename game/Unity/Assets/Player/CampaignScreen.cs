@@ -174,7 +174,6 @@ namespace Ledger.Player
         string directory;
         string nation;
         string seed = "1";
-        bool network;
         int level = 1;
         int map;
 
@@ -289,10 +288,10 @@ namespace Ledger.Player
                 await Task.Run(() =>
                 {
                     var selected = new CampaignSetup(directory,entry);
-                    var save = SaveEnvelope.NewGame(directory,selected,"usa","1","standard",true);
+                    var save = SaveEnvelope.NewGame(directory,selected,"usa","1","standard");
                     var storage = new SaveSlots(Path.Combine(temp,"LedgerBenchmark"));
                     using var run = new CampaignSession(directory,temp,storage,selected,save,true,true);
-                    Debug.Log("Ledger benchmark Earth 1836 usa network=true seed=1, settlement only");
+                    Debug.Log("Ledger benchmark Earth 1836 usa seed=1, settlement only");
                     var watch = new System.Diagnostics.Stopwatch();
                     for (int w=0;w<weeks;w++)
                     {
@@ -457,23 +456,6 @@ namespace Ledger.Player
             DrawOptions();
             right.Add(info);
             Describe(info);
-            if (setup.UsesEarthAtlas)
-            {
-                var trade = WelcomeGroup(right,"ui-rail-trade","Trade");
-                var toggle = new Toggle("Living trade network (experimental)") { value=network };
-                toggle.labelElement.style.minWidth = 260;
-                toggle.style.color = (Color)new Color32(236,228,207,255);
-                var check = toggle.Q("unity-checkmark");
-                if (check != null)
-                {
-                    check.style.backgroundColor = (Color)new Color32(31,40,43,255);
-                    check.style.unityBackgroundImageTintColor = Brass;
-                    Edge(check,new Color32(149,123,76,255),1,2);
-                }
-                toggle.RegisterValueChangedCallback(e => network=e.newValue);
-                trade.Add(toggle);
-                Text(trade,"This option no longer changes how trade works.",12);
-            }
             var difficulties = (JArray)labels["difficulties"];
             var difficulty = WelcomeGroup(right,"ui-rail-setup","Difficulty");
             for (int i=0; i<difficulties.Count; i++)
@@ -682,7 +664,7 @@ namespace Ledger.Player
                 var selected=setup;
                 StartEarth(selected);
                 generation=earthGeneration;
-                var save = await Task.Run(() => SaveEnvelope.NewGame(directory, selected, nation, seed, difficulty, network));
+                var save = await Task.Run(() => SaveEnvelope.NewGame(directory, selected, nation, seed, difficulty));
                 if (this == null || generation!=earthGeneration) return;
                 await Connect(save, selected, true);
                 if(this==null)return;
