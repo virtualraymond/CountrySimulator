@@ -34,32 +34,45 @@ namespace Ledger.Simulation
         readonly Workspace serial;
         Workspace[] workers;
 
+        internal sealed class SourceColumn
+        {
+            internal readonly int[] Src;
+            internal readonly double[] Floor;
+            internal int Count;
+            internal SourceColumn(int capacity)
+            {
+                Src=new int[capacity];
+                Floor=new double[capacity];
+            }
+        }
+
         // Scheduled trade and investment searches each own a separate set of
         // blocks. Standalone queries never borrow a campaign's matrices.
         internal sealed class RouteStorage
         {
             internal NativeFreight.Planner.Cells Freight;
             internal double[] BoughtVolume;
-            internal NativeRoutes.Pending[] Pending;
+            internal List<TradeRow>[] Pending;
             internal NativeRoutes.Factors[] Factors;
             internal NativeTraders.InventoryScratch Inventory;
-            internal readonly Dictionary<(int,int,int,int),TradeRow> ByKey=new();
+            internal readonly Dictionary<ulong,TradeRow> ByKey=new();
             internal readonly List<(TradeRow Route,int WasKept)> Changes=new();
             readonly Dictionary<int,Row[]> blocks=new Dictionary<int,Row[]>();
             // Sources are snapshots scoped to one scheduled search. Reuse
             // only their storage. Reachability and all costs are recomputed.
-            readonly List<List<(int Src,double Floor)>> columns=new();
-            internal List<(int Src,double Floor)> Column(int index,int capacity)
+            readonly List<SourceColumn> columns=new();
+            internal readonly List<(int Kind,int Dst,SourceColumn Column)> Requests=new();
+            internal SourceColumn Column(int index,int capacity)
             {
-                if(index==columns.Count)columns.Add(new List<(int,double)>(capacity));
+                if(index==columns.Count)columns.Add(new SourceColumn(capacity));
                 var column=columns[index];
-                column.Clear();
+                column.Count=0;
                 return column;
             }
             int size;
             internal Row[] Begin(int kind,int states)
             {
-                if(size!=states){blocks.Clear();columns.Clear();size=states;}
+                if(size!=states){blocks.Clear();columns.Clear();Requests.Clear();size=states;}
                 if(!blocks.TryGetValue(kind,out var rows))
                     return blocks[kind]=new Row[(states+63)/64];
                 foreach(var row in rows)
@@ -360,20 +373,63 @@ namespace Ledger.Simulation
             return row;
         }
 
-        internal List<(int Src,double Floor)> Sources(int good,int destination)
+        internal SourceColumn AllocateColumn() =>
+            storage?.Column(columnCount++,gold.Length)??new SourceColumn(gold.Length);
+
+        internal SourceColumn Sources(int good,int destination)
         {
             var graph=graphs[Kind(good)];
             PrepareSources(graph);
-            int n=gold.Length;
-            var result=storage?.Column(columnCount++,n)??new List<(int,double)>(n);
+            var result=AllocateColumn();
+            FillColumn(graph,destination,result);
+            return result;
+        }
+
+        internal void FillColumns(List<(int Kind,int Dst,SourceColumn Column)> requests,int count)
+        {
+            if(requests.Count==0)return;
+            bool prepared=true;
+            var kinds=new HashSet<int>();
+            foreach(var request in requests)
+            {
+                if(!kinds.Add(request.Kind))continue;
+                var graph=graphs[request.Kind];
+                PrepareSources(graph);
+                prepared&=graph.Prepared;
+            }
+            count=prepared ? Math.Min(8,Math.Min(count,requests.Count)) : 1;
+            void Fill(int worker)
+            {
+                for(int i=worker;i<requests.Count;i+=count)
+                {
+                    var request=requests[i];
+                    FillColumn(graphs[request.Kind],request.Dst,request.Column);
+                }
+            }
+            // An unprepared graph still needs the shared serial workspace.
+            if(count==1)Fill(0);
+            else System.Threading.Tasks.Parallel.For(0,count,Fill);
+        }
+
+        void FillColumn(Graph graph,int destination,SourceColumn result)
+        {
+            int n=gold.Length,count=0;
+            var sources=result.Src;
+            var floors=result.Floor;
             for(int src=0;src<n;src++)
             {
-                if(src==destination){result.Add((src,0));continue;}
-                var row=graph.Prepared ? graph.Rows[src/64] : Solve(graph,src,serial);
-                int cell=(src&63)*n+destination;
-                if(!double.IsPositiveInfinity(row.Cost[cell]))result.Add((src,row.Floor[cell]));
+                double floor=0;
+                if(src!=destination)
+                {
+                    var row=graph.Prepared ? graph.Rows[src/64] : Solve(graph,src,serial);
+                    int cell=(src&63)*n+destination;
+                    if(double.IsPositiveInfinity(row.Cost[cell]))continue;
+                    floor=row.Floor[cell];
+                }
+                sources[count]=src;
+                floors[count++]=floor;
             }
-            return result;
+            result.Count=count;
         }
 
         public double Floor(int good, int src, int dst) => Solve(good, src).Floor[(src&63)*gold.Length+dst];
