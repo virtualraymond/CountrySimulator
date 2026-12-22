@@ -944,14 +944,24 @@ namespace Ledger.Player
                     Require(!busy && session.Clock.Next.Index==reviewDay && openPanel=="desk","paused gear "+gear);
                     if(clockOnly)Debug.Log($"HUD gear {gear+1} verified {shown} and paused on day {reviewDay}");
                 }
-                Press(barPlay);
-                Require(speed==WheelRates[0] && barPressed==barPlay && barRun.text=="1 week per second","resume");
-                await Shot("running");
-                Press(barPause);
-                Require(speed==0 && barPressed==barPause && barRun.text=="(Paused)","final pause");
+                if(clockOnly)
+                    Debug.Log("HUD clock paused-only review skipped resume and running capture");
+                else
+                {
+                    Press(barPlay);
+                    Require(speed==WheelRates[0] && barPressed==barPlay && barRun.text=="1 week per second","resume");
+                    await Shot("running");
+                    Press(barPause);
+                    Require(speed==0 && barPressed==barPause && barRun.text=="(Paused)","final pause");
+                }
             }
             finally { if(speed!=0)RequestPause(); }
             await Shot(null);
+            if(clockOnly)
+            {
+                RequireOpening();
+                Require(!busy && session.Clock.Next.Index==reviewDay,"clock day unchanged after final capture");
+            }
             Require(speed==0 && openPanel=="desk" && page.Q("atlas-state")!=null,"final desk");
             Debug.Log(clockOnly?"HUD clock reviewed with unchanged orders":"HUD controls reviewed with unchanged orders");
         }
