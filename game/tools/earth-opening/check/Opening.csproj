@@ -5,8 +5,8 @@
     <LangVersion>9.0</LangVersion>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../../Unity/Assets/Simulation/**/*.cs" />
-    <Compile Include="obj/ObservedSession.cs" />
+    <Compile Include="../../../Unity/Assets/Simulation/**/*.cs" Exclude="../../../Unity/Assets/Simulation/Native/NativeClearing.cs;../../../Unity/Assets/Simulation/Native/NativeServices.cs;../../../Unity/Assets/Simulation/Markets/OrderBook.cs" />
+    <Compile Include="obj/ObservedSession.cs;obj/NativeClearing.cs;obj/NativeServices.cs;obj/OrderBook.cs" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
   </ItemGroup>
   <Target Name="ObserveOpening" BeforeTargets="CoreCompile">
