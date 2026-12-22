@@ -92,7 +92,7 @@ LOCAL = [
     ("Freight/FlatDispatch", 'int week=Scalar.Integer(world["week"]);', "long profileShipments=0;"),
     ("Freight/FlatDispatch", "var lot=new ShipmentLedger.Shipment { Route=null,Nation=n,Good=g,Source=src,Destination=dst,", "profileShipments++;"),
     ("Events", "JArray keep=null;", "long profileApplied=0;"),
-    ("Events", 'Apply(w,reasons,scratch,card,Scalar.Text(chosen?choice:choices?.First),chosen?"choose":"default");', "profileApplied++;"),
+    ("Events", 'Apply(w,reasons,scratch,card,Scalar.Text(chosen?choice:ExpiryChoice(card,choices)),chosen?"choose":"default");', "profileApplied++;"),
 ]
 
 
@@ -106,6 +106,9 @@ LOCAL_ALTERNATES = {
     ("Clearing", "if(book.BuyCount!=0)SettleBook(w, reasons, scratch, book, book.Price, c);"):
         ("if(book.SellerFill>0 && book.BuyerFill>0)SettleBook(w, reasons, scratch, book, book.Price, c);",
          "if(book.SellerFill>0 && book.BuyerFill>0)profileSettlements++;"),
+    ("Events", 'Apply(w,reasons,scratch,card,Scalar.Text(chosen?choice:ExpiryChoice(card,choices)),chosen?"choose":"default");'):
+        ('Apply(w,reasons,scratch,card,Scalar.Text(chosen?choice:choices?.First),chosen?"choose":"default");',
+         "profileApplied++;"),
 }
 
 
