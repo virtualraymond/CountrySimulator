@@ -494,7 +494,7 @@ namespace Ledger.Player
                 {
                     var command=JObject.FromObject(new {kind="set_works_pause",nation,args=new{paused=!paused}});
                     // Research does not consume construction policy. Other reports may.
-                    IssueLocal(command,"research");
+                    IssueLocal(command,"research",current:true);
                     pendingPause=!paused;
                     pending="Construction order queued.";
                     lastOutline=null;

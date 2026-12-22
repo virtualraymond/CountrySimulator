@@ -178,7 +178,7 @@ namespace Ledger.Player
                     if (!(action["cmd"] is JObject command)) return;
                     var order = (JObject)command.DeepClone();
                     order["nation"] = session.View["nation"];
-                    session.Issue(order);
+                    session.IssueChecked(order);
                     button.text = "Queued · " + action["label"];
                     button.SetEnabled(false);
                 });

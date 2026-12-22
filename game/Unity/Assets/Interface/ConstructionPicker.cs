@@ -358,7 +358,7 @@ namespace Ledger.Player
                 double count=Math.Min(Math.Max(1,size),best.room);
                 var args=new JObject {["type"]=type,["state"]=best.id,["size"]=count};
                 if(front)args["front"]=true;
-                session.Issue(JObject.FromObject(new {kind="state_build",nation,args}));
+                session.IssueChecked(JObject.FromObject(new {kind="state_build",nation,args}));
                 SyncBuildOrders(active.Clock.Next.Week);
                 RefreshBuildRoom();
                 BuildSubmitted?.Invoke();
