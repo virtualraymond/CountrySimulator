@@ -1,6 +1,6 @@
 # Ledger of Nations v2: architecture
 
-Unity is the player target. In the guarded checkout, Unity/Assets/Simulation owns native rules and time, Player drives playback, Interface owns screens and RealEarth owns map rendering. Check which modules are present before making claims about a build. Unity/*Checks contains .NET probes. Unity/Parity and Unity/Tools provide comparison and content utilities where integrated. See Unity/Handoff/VERIFY.md when present for required inputs.
+Unity is the player target. In the private checkout, Unity/Assets/Simulation owns native rules and time, Player drives playback, Interface owns screens and RealEarth owns map rendering. Check which modules are present before making claims about a build. Unity/*Checks contains .NET probes. Unity/Parity and Unity/Tools provide comparison and content utilities where integrated. See Unity/Handoff/VERIFY.md when present for required inputs.
 
 ## JavaScript reference architecture
 

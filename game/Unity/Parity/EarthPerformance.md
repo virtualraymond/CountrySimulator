@@ -1,6 +1,6 @@
 # Earth performance comparisons
 
-Work in the guarded game checkout. Use the coordination skill to post a simulation window and notify other active sessions before advancing time. Clear your own notice on exit, including failure. Hold timing during other simulations, heavy builds, or high CPU, disk or memory pressure.
+Work in the private game checkout. Use the coordination skill to post a simulation window and notify other active sessions before advancing time. Clear your own notice on exit, including failure. Hold timing during other simulations, heavy builds, or high CPU, disk or memory pressure.
 
 ## Find repeated work
 

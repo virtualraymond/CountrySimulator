@@ -1,6 +1,6 @@
 # Tool inventory
 
-Search by path, exported name or test. G is the guarded game at `e7a589fbd072da8434f88b161a765fd2a7697f32`, K is the desktop Kingdom Simulator project, P is [Perf](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Documents/ChatGPT/Perf/README.md). Paths in each row use its root. [Tools and tests](code-tools-tests.md) describes individual game commands. The contracts below apply to the rows grouped by subsystem.
+Search by path, exported name or test. G is the private game at `e7a589fbd072da8434f88b161a765fd2a7697f32`, K is the desktop Kingdom Simulator project, P is [Perf](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Documents/ChatGPT/Perf/README.md). Paths in each row use its root. [Tools and tests](code-tools-tests.md) describes individual game commands. The contracts below apply to the rows grouped by subsystem.
 
 ## Verification and retention
 

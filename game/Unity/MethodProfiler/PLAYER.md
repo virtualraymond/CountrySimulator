@@ -20,7 +20,7 @@ This single file combines two generated reports with a separately prepared analy
 
 ### Rebuild offline in PowerShell 7
 
-From the guarded game folder run this example with Python 3. It copies the recorded data to a fresh folder, omits private save directories and existing HTML, and needs no Unity installation or game launch. For another capture, set `$source` to its folder. Use a writable copy because the reader publishes files into its input directory.
+From the private game folder run this example with Python 3. It copies the recorded data to a fresh folder, omits private save directories and existing HTML, and needs no Unity installation or game launch. For another capture, set `$source` to its folder. Use a writable copy because the reader publishes files into its input directory.
 
 ```powershell
 $tool = 'Unity/MethodProfiler'
@@ -56,7 +56,7 @@ If the reader rejects missing frames, a player exception, a `rejected` marker or
 
 ## Prepare and build
 
-Start in a guarded game folder. Read STATUS, follow ledger-coordination and obtain separate permission for game time. Stage a new copy for each build. The installed Earth input must match the workload. Preserve its printed hash. Use PowerShell 7 on Windows, Python 3, Node, .NET 8 and the Windows IL2CPP editor indicated by the project. Record the exact revisions and preserve dirty source changes. Use a cleared compile window for the Weaver and Unity.
+Start in a private game folder. Read STATUS, follow ledger-coordination and obtain separate permission for game time. Stage a new copy for each build. The installed Earth input must match the workload. Preserve its printed hash. Use PowerShell 7 on Windows, Python 3, Node, .NET 8 and the Windows IL2CPP editor indicated by the project. Record the exact revisions and preserve dirty source changes. Use a cleared compile window for the Weaver and Unity.
 
 ```powershell
 $tool = 'Unity/MethodProfiler'

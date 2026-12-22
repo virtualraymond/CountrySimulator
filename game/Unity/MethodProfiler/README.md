@@ -12,7 +12,7 @@ For a new capture, [prepare the campaign player](PLAYER.md#prepare-and-build) wi
 
 ## Prepare a stage
 
-From the guarded game folder, use PowerShell with Git, Python 3, Node, the .NET 8 SDK and the Unity editor version in `Unity/ProjectSettings/ProjectVersion.txt` with Windows IL2CPP support. Check STATUS, follow the project coordination rules and get clearance separately for builds and game time. During a timing hold, defer compilation, linking and player runs. Archive any local changes alongside the capture.
+From the private game folder, use PowerShell with Git, Python 3, Node, the .NET 8 SDK and the Unity editor version in `Unity/ProjectSettings/ProjectVersion.txt` with Windows IL2CPP support. Check STATUS, follow the project coordination rules and get clearance separately for builds and game time. During a timing hold, defer compilation, linking and player runs. Archive any local changes alongside the capture.
 
 ```powershell
 $tool = 'Unity/MethodProfiler'
