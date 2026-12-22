@@ -52,7 +52,10 @@ namespace Ledger.Player
         VisualElement mapSurface, mapTools, stateCard;
         bool toolsVisible;
         VisualElement hoverCard;
-        Label hoverTitle, hoverCountry, hoverPeople;
+        Label hoverTitle, hoverCountry, hoverPeople, hoverTip, hoverJoin;
+        Image hoverFlag;
+        bool deskHover;
+        int flagOwner = -1;
         int cardState = -1, cardOwner;
 
         void CreateHoverCard(VisualElement surface)
@@ -68,11 +71,22 @@ namespace Ledger.Player
             style.paddingLeft = style.paddingRight = 15;
             style.paddingTop = style.paddingBottom = 10;
             Edge(hoverCard, Brass, 1, 5);
+            hoverFlag = new Image { scaleMode = ScaleMode.ScaleToFit };
+            hoverFlag.style.width = 23;
+            hoverFlag.style.height = 15;
+            hoverFlag.style.flexShrink = 0;
+            hoverFlag.style.marginRight = 6;
+            hoverFlag.style.display = DisplayStyle.None;
+            hoverCard.Add(hoverFlag);
             hoverTitle = Text(hoverCard, "", 21, true);
             hoverTitle.style.unityFontStyleAndWeight = FontStyle.Bold;
+            hoverJoin = Text(hoverCard, "in", 13);
+            hoverJoin.style.color = (Color)new Color32(197, 187, 164, 255);
+            hoverJoin.style.flexShrink = 0;
+            hoverJoin.style.display = DisplayStyle.None;
             hoverCountry = Text(hoverCard, "", 16);
             hoverPeople = Text(hoverCard, "", 15);
-            var tip = Text(hoverCard, "Click to select   ·   Scroll to zoom", 14);
+            var tip = hoverTip = Text(hoverCard, "Click to select   ·   Scroll to zoom", 14);
             tip.style.color = (Color)new Color32(196, 201, 189, 255);
             tip.style.paddingTop = 7;
             tip.style.borderTopColor = (Color)new Color32(180, 155, 104, 128);
@@ -84,30 +98,98 @@ namespace Ledger.Player
             }
         }
 
+        // Reuse the mounted labels. Only crossing the desk boundary changes their layout.
+        void SetAtlasHoverLayout(bool desk)
+        {
+            if (deskHover == desk) return;
+            deskHover = desk;
+            var style = hoverCard.style;
+            style.flexDirection = desk ? FlexDirection.Row : FlexDirection.Column;
+            style.alignItems = desk ? Align.Center : Align.Stretch;
+            if (desk)
+            {
+                style.width = StyleKeyword.Auto;
+                style.height = 36;
+                style.backgroundImage = StyleKeyword.None;
+                style.backgroundColor = (Color)new Color32(31, 31, 37, 238);
+            }
+            else
+            {
+                style.width = 300;
+                style.height = StyleKeyword.Auto;
+                style.maxWidth = Length.Percent(90);
+                style.backgroundImage = Lacquer(true);
+                style.backgroundColor = Color.clear;
+            }
+            style.paddingLeft = style.paddingRight = desk ? 10 : 15;
+            style.paddingTop = style.paddingBottom = desk ? 0 : 10;
+            Edge(hoverCard, Brass, 1, desk ? 2 : 5);
+            hoverFlag.style.display = hoverJoin.style.display = DisplayStyle.None;
+            hoverTip.style.display = hoverPeople.style.display = desk ? DisplayStyle.None : DisplayStyle.Flex;
+            hoverPeople.text = "";
+            hoverTitle.style.fontSize = desk ? 14 : 21;
+            hoverCountry.style.fontSize = desk ? 14 : 16;
+            hoverCountry.style.unityFontStyleAndWeight = desk ? FontStyle.Bold : FontStyle.Normal;
+            Color pale = new Color32(236, 227, 202, 255), gold = new Color32(229, 190, 121, 255);
+            hoverTitle.style.color = desk ? pale : gold;
+            hoverCountry.style.color = desk ? gold : pale;
+            void Fit(Label label)
+            {
+                label.style.minWidth = 0;
+                label.style.whiteSpace = desk ? WhiteSpace.NoWrap : WhiteSpace.Normal;
+                label.style.overflow = desk ? Overflow.Hidden : Overflow.Visible;
+                label.style.textOverflow = desk ? TextOverflow.Ellipsis : TextOverflow.Clip;
+            }
+            Fit(hoverTitle);
+            Fit(hoverCountry);
+        }
+
+        void HideAtlasHover()
+        {
+            if (cardState >= 0) hoverCard.style.display = DisplayStyle.None;
+            cardState = -1;
+        }
+
         void UpdateHoverCard()
         {
             int index = terrain.HoveredState;
             var cursor = terrain.Pointer;
             if (plannerPreview != null)
             {
+                HideAtlasHover();
                 plannerPreview(index);
                 return;
             }
-            if (lensValues == null || index < 0 || !cursor.HasValue)
+            if (index < 0 || !cursor.HasValue || (deskHover ? openPanel != "desk" || lensValues != null : lensValues == null))
             {
-                if (cardState >= 0) hoverCard.style.display = DisplayStyle.None;
-                cardState = -1;
+                HideAtlasHover();
                 return;
             }
             int owner = atlasOwners[index];
-            if (cardState != index || hoverPeople.text != lensValues[index] || owner != cardOwner)
+            bool changed = cardState != index || owner != cardOwner;
+            if (changed || (!deskHover && hoverPeople.text != lensValues[index]))
             {
                 var state = setup.Tables["states"][index];
                 cardOwner = owner;
                 hoverTitle.text = (string)state["name"];
                 hoverCountry.text = AtlasCountry(owner);
-                hoverPeople.text = lensValues[index];
-                hoverPeople.style.display = hoverPeople.text == hoverCountry.text ? DisplayStyle.None : DisplayStyle.Flex;
+                if (deskHover)
+                {
+                    if (flagOwner != owner)
+                    {
+                        string id = owner < 0 ? null : (string)setup.Tables["nations"][owner]["id"];
+                        hoverFlag.image = id == null ? null : Painting("fl-" + id);
+                        if (id == "usa" && hoverFlag.image == null) hoverFlag.image = OpeningStarsAndStripes();
+                        flagOwner = owner;
+                    }
+                    hoverFlag.style.display = hoverFlag.image == null ? DisplayStyle.None : DisplayStyle.Flex;
+                    hoverJoin.style.display = owner < 0 ? DisplayStyle.None : DisplayStyle.Flex;
+                }
+                else
+                {
+                    hoverPeople.text = lensValues[index];
+                    hoverPeople.style.display = hoverPeople.text == hoverCountry.text ? DisplayStyle.None : DisplayStyle.Flex;
+                }
                 cardState = index;
                 hoverCard.style.display = DisplayStyle.Flex;
             }
@@ -119,6 +201,15 @@ namespace Ledger.Player
             // inside the open area even when UI Toolkit scales the whole panel.
             float right = outline?.layout.x > 0 ? outline.layout.x - 8 : bounds.width - 10;
             float floor = bounds.height - 72;
+            if (deskHover)
+            {
+                float limit = Mathf.Min(440, right - 72);
+                if (limit < 120) { HideAtlasHover(); return; }
+                if (hoverCard.style.maxWidth.value.value != limit) hoverCard.style.maxWidth = limit;
+                // Until layout measures a new name, reserve its full possible width.
+                w = changed ? limit : Mathf.Min(w, limit);
+                h = 36;
+            }
             float left = x + 20 + w < right ? x + 20 : x - 20 - w;
             float top = y + 16 + h < floor ? y + 16 : y - 16 - h;
             left = Mathf.Clamp(left, 72, Mathf.Max(72, right - w));
@@ -126,6 +217,14 @@ namespace Ledger.Player
                 top = stateCard.layout.y - h - 10;
             float ceiling = toolsVisible && mapTools.parent != null && mapTools.layout.height > 0
                 ? mapTools.layout.yMax + 8 : 98;
+            if (deskHover && ceiling + h > floor) { HideAtlasHover(); return; }
+            if (deskHover && toolsVisible && top < ceiling && stateCard.layout.y - h - 10 < ceiling)
+            {
+                // The controls wrap on short displays. Use the space beside the state card.
+                float start = stateCard.layout.xMax + 8;
+                if (start + w > right) { HideAtlasHover(); return; }
+                left = Mathf.Max(start, left);
+            }
             top = Mathf.Clamp(top, ceiling, Mathf.Max(ceiling, floor - h));
             if (hoverCard.style.left.value.value != left) hoverCard.style.left = left;
             if (hoverCard.style.top.value.value != top) hoverCard.style.top = top;
@@ -145,7 +244,10 @@ namespace Ledger.Player
             selectAtlasState=null;
             atlasSelection=-1;
             mapSurface = mapTools = stateCard = hoverCard = null;
-            hoverTitle = hoverCountry = hoverPeople = null;
+            hoverTitle = hoverCountry = hoverPeople = hoverTip = hoverJoin = null;
+            hoverFlag = null;
+            deskHover = false;
+            flagOwner = -1;
             cardState = -1;
             toolsVisible = false;
             terrain?.Dispose();
@@ -214,6 +316,7 @@ namespace Ledger.Player
             if (terrain == null) CreateAtlas(root);
             page.style.backgroundColor = Color.clear;
             terrain.Hover(null);
+            SetAtlasHoverLayout(desk);
             UpdateHoverCard();
             root.Add(mapSurface);
             if(openPanel=="state" && keyboardState!=null)

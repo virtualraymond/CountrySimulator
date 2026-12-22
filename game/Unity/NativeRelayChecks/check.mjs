@@ -5,22 +5,18 @@ import { resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { decodeValue } from '../../saves/codec.js';
 import { legGraph, relayOffers } from '../../core/trade/legs.js';
+import { loadTraders } from '../NativeRouteChecks/rules.mjs';
 import '../../core/stages/politics.js';
 
 const cwd = import.meta.dirname;
 const dir = resolve(process.argv[2] ?? resolve(cwd, '../Assets/StreamingAssets/Ledger'));
 const read = name => readFileSync(resolve(dir, name));
-const file = new URL('../../core/trade/traders.js', import.meta.url);
-const source = readFileSync(file, 'utf8').replace(/from '([.][^']+)'/g,
-  (_, path) => "from '" + new URL(path, file).href + "'") + `
-export { ownOutput, spareGoods };
+const { reference, ownOutput, spareGoods, offerPacket } = await loadTraders(`
 export function reference(ctx, ...args) {
   candidateUnits = true;
   try { withRates(ctx.world, () => reviewOffers(ctx, ...args)); }
   finally { candidateUnits = false; }
-}`;
-const { reference, ownOutput, spareGoods, offerPacket } =
-  await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
+}`);
 execFileSync('dotnet', ['build','-c','Release','--nologo','-p:NuGetAudit=false'], { cwd, stdio: 'inherit' });
 for (const { id } of JSON.parse(read('catalog.json'))) {
   const tables = JSON.parse(read(id + '.runtime.json'));

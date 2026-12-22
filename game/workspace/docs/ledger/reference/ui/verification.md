@@ -323,6 +323,16 @@ Private revision `ef4a7fc1` · Paused USA. Evidence under `%TEMP%/01a295d8-527e-
 
 The packaged icons matched `art/uiicons/ui-rail-diplomacy-96.webp` and `art/uiic/ui-ic-ship-64.webp` byte for byte. No artwork changed. National diplomatic Influence and a national convoy pool remain separate missing mechanics. No visual parity signoff.
 
+## Validations 158–160 · Desk hover and national rows
+
+USA evidence under `%TEMP%/01a295d8-527e-72c2-bcce-ed2e36451147/`. Each route folder includes `check.log`.
+
+| Validation | Verified behavior and limits | Evidence |
+|---|---|---|
+| 158 | With `LEDGER_UI_DESK_HOVER=1`, the North Carolina strip showed the flag, state and country at 3840 × 2160 and 1024 × 768. Hit testing reached the map through the strip, which disappeared on pointer leave. Map controls passed with 28 and 23 Turmoil figures respectively. The 4K overlay regression passed. Only the hover subject overlaps `Victoria-3/24-usa-paused.jpg`. The camera and map differ, and Ledger omits unsupported incorporation status. | `validation158/hud-map-review/` and `validation158/hud-map-small/` contain `hud-map-review-*-desk-NC.png`. See also `validation158/hud-map-details/hud-map-details-hover.png`. |
+| 159 · `03906428` | At 4K, every live publication from week 0 through the week 5 cap recorded maximum movement 0.000 across 86 fixed boxes including 25 labels and 20 icons. No annual rerun. Both sizes also recorded 0.000 at opening, with cloned wide amounts, growth, rank, strain and debt, with positive weekly balance, and after restoration. The cloned cases test layout only. | `validation159/hud-year-review/check.log` for live weeks. `validation159/hud-controls-review/` and `validation159/hud-controls-small/` contain `hud-geometry-opening.png` and `hud-geometry-fixture.png`. |
+| 160 | All 77 synthetic HUD hover points passed at 4K. The alert tray was empty. This run does not establish small-screen coverage or parity. | `validation160/hud-controls-review/check.log` and `hud-hover-*.png` |
+
 ## Validations 116–133 and 136–137 · Coordinator checks
 
 Evidence folders below are relative to `%TEMP%/01a295d8-527e-72c2-bcce-ed2e36451147/`. Each pass has a `check.log` in the named folder or its individual route folders. PNG headers confirmed 3840 × 2160 except for the small map runs at 1024 × 768. Desktop reference capture remains paused. Matching references and visual parity remain unresolved. These observations do not confer signoff.
