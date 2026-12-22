@@ -73,6 +73,7 @@ partial class NavigationDesk
         internal string route;
         internal int week,orders;
         internal long? figures;
+        public bool refused;
         internal Action reopen;
     }
 
@@ -193,6 +194,7 @@ partial class NavigationDesk
                 visit.route=name;
                 visit.week=session.DisplayDay.Week;
                 visit.figures=figures;
+                visit.refused=false;
                 openPanel=name;
                 mountedView=view;
                 visit.orders=owner.OrderVersion;
@@ -712,14 +714,14 @@ partial class NavigationDesk
             bool refused=false;
             try{session.Issue((JObject)command.DeepClone());}
             catch(InvalidOperationException){refused=true;}
-            Require(refused && session.OrderVersion==version && session.PendingOrders.Count==count,
+            Require(refused && activeVisit.refused && session.OrderVersion==version && session.PendingOrders.Count==count,
                 "order accepted from an outdated report");
             session.IssueChecked((JObject)command.DeepClone());
             Sent();
             Require(session.OrderVersion==version+1,"checked order refused");
         });
         Idle();
-        Require(activeVisit.figures==null,"order refresh missing");
+        Require(activeVisit.figures==null && !activeVisit.refused,"order refresh missing");
         session.Issue((JObject)command.DeepClone());
         Sent();
         Idle();

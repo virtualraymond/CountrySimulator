@@ -29,6 +29,7 @@ namespace Ledger.Player
             public VisualElement content, plans;
             public int week, orders;
             public long? figures; // Day of an outdated report, null when current.
+            public bool refused; // An order was refused from this outdated report.
             public Action reopen;
         }
         readonly List<Visit> visits=new List<Visit>();
@@ -692,7 +693,8 @@ namespace Ledger.Player
             var content=page.Children().FirstOrDefault(x=>x.name!="plans");
             var plans=page.Q("plans");
             reopen??=()=>Go(route);
-            activeVisit=route=="desk"?null:new Visit{route=route,selection=selection,week=panelWeek,orders=session.OrderVersion,figures=figures,content=content,plans=plans,reopen=reopen,
+            activeVisit=route=="desk"?null:new Visit{route=route,selection=selection,week=panelWeek,orders=session.OrderVersion,figures=figures,content=content,plans=plans,
+                refused=!mounting && figures!=null && activeVisit?.refused==true,reopen=reopen,
                 state=route=="state"?keyboardState:null};
             page.Clear();
             var root=actions=new VisualElement();

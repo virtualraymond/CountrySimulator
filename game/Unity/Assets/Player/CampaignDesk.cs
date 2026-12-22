@@ -979,6 +979,7 @@ namespace Ledger.Player
             {
                 var then=new GameDate((int)(shown/SimulationDay.DaysPerWeek));
                 outdated=$"Figures from Day {shown%SimulationDay.DaysPerWeek+1}, Week {then.WeekOfMonth+1}, Month {then.Month+1}, {then.Year}. Updating…";
+                if(activeVisit.refused)outdated+=" Choose again in a moment.";
             }
             feedback.text = opening ?? string.Join("\n", new[] { outdated, events, WatchWarnings(view), session.Warning,
                 orderDebug ? pending : null, orderDebug ? (string)view["orderDiagnostics"] : null, (string)view["result"],
@@ -1170,6 +1171,8 @@ namespace Ledger.Player
             if(activeVisit?.figures==null)return null;
             // A focused field would block the refresh.
             page.focusController?.focusedElement?.Blur();
+            activeVisit.refused=true;
+            Refresh();
             return "These figures are being updated. Choose again in a moment.";
         }
 
