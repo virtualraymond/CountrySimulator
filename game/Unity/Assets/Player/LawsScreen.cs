@@ -1601,8 +1601,10 @@ namespace Ledger.Player
             return line;
         }
 
-        static void CampaignSummary(VisualElement page,JObject view,JObject model,JArray groups,JObject campaign,Action back,bool stacked)
+        static void CampaignSummary(VisualElement page,JObject view,JObject model,JToken running,JObject campaign,Action back,bool stacked,
+            out VisualElement warnings,out VisualElement cancellation,out VisualElement negotiation)
         {
+            warnings=cancellation=negotiation=page;
             CampaignScreen.Edge(page,Gold,1,3);
             page.style.backgroundImage=CampaignScreen.Lacquer(true);
             page.style.unityBackgroundImageTintColor=new Color(.73f,.79f,.83f);
@@ -1611,9 +1613,8 @@ namespace Ledger.Player
             var head=CampaignRow(page);
             head.style.backgroundImage=CampaignScreen.Lacquer();
             head.style.minHeight=38;
-            var running=groups.SelectMany(g=>g["steps"]).FirstOrDefault(s=>(bool?)s["running"]==true);
             string seal=running==null?"ui-ic-scales":"law-"+((string)running["id"]).Replace('.','-');
-            int diameter=stacked?48:34;
+            int diameter=stacked?38:34;
             var emblem=CampaignScreen.Art(head,seal,diameter,diameter);
             if(emblem.image==null){
                 emblem.RemoveFromHierarchy();
@@ -1624,7 +1625,7 @@ namespace Ledger.Player
                 copy.style.marginTop=copy.style.marginBottom=2;
                 return copy;
             }
-            var title=Caption(head,"Enacting · "+campaign["name"],true,19);
+            var title=Caption(head,"Enacting · "+campaign["name"],true,stacked?17:19);
             title.style.marginLeft=8;
             title.style.flexGrow=1;
             title.style.flexBasis=0;
@@ -1633,7 +1634,6 @@ namespace Ledger.Player
                 CampaignScreen.Edge(emblem,Gold,1,diameter/2);
                 emblem.style.backgroundColor=Ink;
                 head.style.paddingTop=head.style.paddingBottom=3;
-                Caption(page,balance).style.unityTextAlign=TextAnchor.MiddleCenter;
             }else{
                 Caption(head,balance).style.marginRight=16;
                 var previous=ActionButton(head,"Back",back);
@@ -1669,9 +1669,22 @@ namespace Ledger.Player
                 }
                 return cell;
             }
+            var odds=campaign["forecast"];
+            string checkpoint=$"Next checkpoint in {campaign["next"]} paid weeks";
+            string weekly=$"Enactment {Money(model["cost"])} per week";
+            // In the inspector reserve the live controls in reading order before the forecast.
+            VisualElement summary=null;
+            if(stacked){
+                summary=Cell(23);
+                Caption(summary,checkpoint,true);
+                warnings=new VisualElement();
+                cancellation=new VisualElement();
+                columns.Add(warnings);
+                columns.Add(cancellation);
+            }
             var progress=Cell(19);
-            void Pips(string caption,int filled,int total,Color tint){
-                var line=CampaignRow(progress);
+            void Pips(VisualElement host,string caption,int filled,int total,Color tint){
+                var line=CampaignRow(host);
                 line.style.paddingLeft=line.style.paddingRight=0;
                 Caption(line,$"{caption} {filled} of {total}").style.flexGrow=1;
                 for(int i=0;i<total;i++){
@@ -1707,14 +1720,19 @@ namespace Ledger.Player
                         stage.style.borderBottomColor=Gold;
                     }
                 }
-            }else Pips("Phase",(int)campaign["phase"],(int)campaign["phases"],Gold);
-            Pips("Setbacks",(int)campaign["setbacks"],(int)campaign["limit"],new Color32(205,94,73,255));
+            }else Pips(progress,"Phase",(int)campaign["phase"],(int)campaign["phases"],Gold);
+            Pips(summary??progress,"Setbacks",(int)campaign["setbacks"],(int)campaign["limit"],new Color32(205,94,73,255));
+            if(stacked){
+                Caption(summary,weekly,true);
+                negotiation=new VisualElement();
+                columns.Add(negotiation);
+            }
             var funding=Cell(17);
-            Caption(funding,$"Enactment {Money(model["cost"])} per week",true);
+            if(!stacked)Caption(funding,weekly,true);
             Caption(funding,"Spent "+Money(campaign["spent"]));
-            var odds=campaign["forecast"];
+            if(stacked)Caption(funding,balance);
             var schedule=Cell(23);
-            Caption(schedule,$"Next checkpoint in {campaign["next"]} paid weeks",true);
+            if(!stacked)Caption(schedule,checkpoint,true);
             Caption(schedule,$"Every {odds["interval"]} paid weeks · {campaign["checks"]} completed");
             var outlook=Cell(20);
             Caption(outlook,"Chance of enactment "+Percent(odds["win"]),true);
@@ -1760,18 +1778,18 @@ namespace Ledger.Player
             page.style.paddingRight = 12;
             page.style.paddingBottom = 18;
             root.Add(page);
+            VisualElement warningHost=page,cancellationHost=page,negotiationHost=page;
             var activeCampaign=view["laws"]?["campaign"] as JObject;
+            JToken runningLaw=null;
             if(activeCampaign!=null && view["laws"]["groups"] is JArray available && available.Count>0)
-                CampaignSummary(page,view,(JObject)view["laws"],available,activeCampaign,back,stackedCampaign);
+            {
+                runningLaw=available.SelectMany(g=>g["steps"]).FirstOrDefault(s=>(bool?)s["running"]==true);
+                CampaignSummary(page,view,(JObject)view["laws"],runningLaw,activeCampaign,back,stackedCampaign,
+                    out warningHost,out cancellationHost,out negotiationHost);
+            }
             else{
                 ActionButton(page, "Back", back);
                 Text(page, "Laws and enactment", 28, true);
-            }
-            // Keep the warning and action together directly below the inspector progress.
-            var cancellationHost=page;
-            if(stackedCampaign && (bool?)activeCampaign?["canCancel"]==true){
-                cancellationHost=new VisualElement();
-                page.Add(cancellationHost);
             }
             if (view["result"]?.Type == JTokenType.String && !string.IsNullOrWhiteSpace((string)view["result"]))
                 Text(page, (string)view["result"], 17, true);
@@ -1783,7 +1801,7 @@ namespace Ledger.Player
             string nation = (string)view["nation"];
             if(activeCampaign==null)Text(page, $"Legitimacy {(double?)model["legitimacy"]:N0}   ·   Treasury {Money(view["treasury"])}   ·   Enactment {Money(model["cost"])} per week");
             if ((double?)view["treasury"] < (double?)model["cost"])
-                Text(page, "The treasury cannot cover the next paid week. Restore funding to keep enactment moving.", 16, true);
+                Text(warningHost, "The treasury cannot cover the next paid week. Restore funding to keep enactment moving.", 16, true);
             // A campaign accepts one concession across all opponents. Match the
             // command identifiers, since different groups can request the same law.
             System.Collections.Generic.List<(Button button,JObject args)> promises=null;
@@ -1817,7 +1835,7 @@ namespace Ledger.Player
                     }
                 }
             }
-            void Order(VisualElement target, string caption, string kind, object args)
+            Button Order(VisualElement target, string caption, string kind, object args)
             {
                 var box = new VisualElement();
                 target.Add(box);
@@ -1849,6 +1867,7 @@ namespace Ledger.Player
                     box.style.alignSelf=stackedCampaign?Align.Stretch:Align.Center;
                     action.style.paddingLeft=action.style.paddingRight=16;
                 }
+                return action;
             }
             if (model["demand"] is JObject demand)
             {
@@ -1868,8 +1887,8 @@ namespace Ledger.Player
             }
             if (model["campaign"] is JObject campaign)
             {
-                if ((bool)campaign["stalled"]) Text(page, "Enactment halted. The treasury cannot pay.", 16, true);
-                if ((bool)campaign["needsMovement"]) Text(page, "Restore legitimacy to 25 or secure an active movement’s support.", 16, true);
+                if ((bool)campaign["stalled"]) Text(warningHost, "Enactment halted. The treasury cannot pay.", 16, true);
+                if ((bool)campaign["needsMovement"]) Text(warningHost, "Restore legitimacy to 25 or secure an active movement’s support.", 16, true);
                 foreach (var mod in campaign["modifiers"])
                     Text(page, $"{mod["name"]} · Success {Percent(mod["success"])} · Speed {Percent(mod["speed"])}");
                 var opponents = (JArray)campaign["opponents"];
@@ -1881,7 +1900,7 @@ namespace Ledger.Player
                         offers.style.display=DisplayStyle.None;
                         bool expanded=false,reveal=false;
                         Label arrow=null;
-                        var toggle=ActionButton(page,"",()=>{
+                        var toggle=ActionButton(negotiationHost,"",()=>{
                             expanded=!expanded;
                             reveal=expanded;
                             arrow.text=expanded?"▼":"▶";
@@ -1920,7 +1939,7 @@ namespace Ledger.Player
                         plate.style.position=Position.Absolute;
                         plate.style.right=plate.style.top=0;
                         counter.BringToFront();
-                        page.Add(offers);
+                        negotiationHost.Add(offers);
                         offers.RegisterCallback<GeometryChangedEvent>(evt=>{
                             if(!reveal||evt.newRect.height<=0)return;
                             reveal=false;
@@ -1953,8 +1972,9 @@ namespace Ledger.Player
                 {
                     var footer=CampaignRow(cancellationHost);
                     footer.style.backgroundColor=new Color(0,0,0,.22f);
-                    var warning=Text(footer, "Abandoning forfeits money spent." + ((int)campaign["checks"] > 0 ?
-                        $" This proposal will be locked for {campaign["cooldown"]} weeks." : ""));
+                    string lockNotice=runningLaw!=null && (int)campaign["checks"]>0 ?
+                        $"This proposal will be locked for {campaign["cooldown"]} weeks." : "";
+                    var warning=Text(footer, "Abandoning forfeits money spent." + (lockNotice.Length>0?" "+lockNotice:""));
                     warning.style.fontSize=14;
                     if(stackedCampaign){
                         footer.style.flexDirection=FlexDirection.Column;
@@ -1963,9 +1983,11 @@ namespace Ledger.Player
                         warning.style.flexBasis=0;
                         warning.style.flexGrow=1;
                     }
-                    Order(footer, "Abandon enactment", "cancelCampaign", new { });
+                    var abandon=Order(footer, "Abandon enactment", "cancelCampaign", new { });
+                    abandon.tooltip=$"Cease Enacting {campaign["name"]}\nAll progress and money spent will be lost." +
+                        (lockNotice.Length>0?"\n"+lockNotice:"");
                 }
-                else Text(page, "A foreign demand prevents cancellation.", 16, true);
+                else Text(cancellationHost, "A foreign demand prevents cancellation.", 16, true);
             }
 
             if(campaignOnly)return;
