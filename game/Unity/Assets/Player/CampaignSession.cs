@@ -336,7 +336,7 @@ namespace Ledger.Player
             Check();
             context.Read(w, nation, panel, view);
             Check();
-            industry.Read(w, nation, panel, view);
+            industry.Read(w, nation, panel, view, selectedGoodOnly: true);
             Check();
             laws.Read(w, nation, panel, view);
             Check();
