@@ -25,14 +25,14 @@ namespace Ledger.Simulation
             double share=producer.Got/sold;
             NativeTraders.Purchases purchases=null;
             var rows=freight.Prepared;
-            int remaining=freight.CompactCount;
+            int at=0;
             for(int i=freight.CompactCell;i<rows.Length;i+=freight.Width)
             {
                 ref readonly var cell=ref rows[i];
                 for(int j=0;j<cell.Count;j++)
                 {
                     ref readonly var row=ref cell.Rows[j];
-                    double got=--remaining==0 && freight.LastFill>=0 ? freight.LastFill : row.Quantity*freight.Share;
+                    double got=freight.Filled ? freight.Fills[at++] : row.Quantity;
                     if(!(got>0))continue;
                     PayFreight(w,reasons,scratch,c,ref purchases,s,n,producer.Id,share,
                         row.Nation,row.Tag,row.Quantity,got,got*book.Price);

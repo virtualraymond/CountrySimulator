@@ -15,6 +15,7 @@ namespace Ledger.Simulation.Markets
         public int Id, Profession, Building, Tag;
         public double Quantity, CurrentUse, Bid, Wanted, Got;
         internal double Priority;
+        internal double Rank;
 
         internal double Demand(double price) => price <= Bid ? Quantity :
             Type == Holder.Households ? Quantity * Bid / price : 0;
@@ -80,6 +81,50 @@ namespace Ledger.Simulation.Markets
         // Pack only books that actually enter bisection. Small books already
         // fit in a few cache lines. The final recording pass uses the full rows.
         const int PackAt=8;
+        // One reserve per market. Services keep a reserve per seller.
+        double parity=double.PositiveInfinity,pooled=-1;
+        internal bool Ranked;
+        // Cargo without a booking. It counts towards demand and the price and
+        // keeps the merchants' place, but it never takes or pays for freight.
+        int unbooked=-1;
+
+        internal void AddUnbooked(double quantity,double bid)
+        {
+            int i=AddBuy(Holder.Trader,-1,quantity,bid,BuyerClass.Trader);
+            if(i<0)return;
+            unbooked=i; buyers[i].Rank=double.NegativeInfinity; Ranked=true;
+        }
+
+        // Every seller keeps the same part of its stock. Its share of the
+        // market's sales stands in for its own. All goods offers are posted.
+        internal void Pool(double sales,double importParity)
+        {
+            for(int j=0;j<SellCount;j++)
+            {
+                ref Sell s=ref sellers[j];
+                s.Sales=SellTotal>0 ? Math.Max(0,sales)*(s.Quantity/SellTotal) : 0;
+                s.Anchor=0;
+            }
+            pooled=Math.Max(0,sales);
+            parity=importParity>0 ? importParity : double.PositiveInfinity;
+        }
+
+        double Reserve(in PriceCurve curve,double p,double anchor) =>
+            curve.ReserveRatio(p>=parity && parity<anchor ? p/parity : p/anchor);
+
+        // One total for the search, the final offer and every seller's part.
+        double Pooled(double p,in PriceCurve curve)
+        {
+            double basis=sellers[0].Price;
+            return p<basis*curve.Top ? Math.Max(0,SellTotal-pooled*(curve.Cover*Reserve(curve,p,basis))) : SellTotal;
+        }
+
+        // Lowest price with an offer, including the step at import parity.
+        double Ask(in PriceCurve curve,in Sell s)
+        {
+            double ask=curve.ShelfPrice(s.Price,s.Quantity,s.Normal);
+            return parity<s.Price && ask>parity ? Math.Max(parity,curve.ShelfPrice(parity,s.Quantity,s.Normal)) : ask;
+        }
         (double Quantity,double Bid,bool Household)[] bids;
         (double Quantity,double Normal,double Price,double Ceiling)[] asks;
 
@@ -103,7 +148,7 @@ namespace Ledger.Simulation.Markets
                     bids[i]=(b.Quantity,b.Bid,b.Type==Holder.Households);
                 }
             }
-            if(SellCount>=PackAt)
+            if(SellCount>=PackAt && pooled<0)
             {
                 if(asks==null || asks.Length<SellCount)asks=new (double,double,double,double)[sellers.Length];
                 for(int i=0;i<SellCount;i++)
@@ -158,6 +203,8 @@ namespace Ledger.Simulation.Markets
             // if a reserve overflows. A later seller cannot undo coverage.
             bool finite=SellTotal<double.PositiveInfinity;
             if(finite && wanted==0)return true;
+            // All sellers offer the same part of their stock at one price.
+            if(pooled>=0 && finite)return Pooled(p,curve)>=wanted;
             if(SellCount<PackAt)return Supply(p,curve)>=wanted;
             double total=0,last=double.NaN,reserve=0;
             for(int j=0;j<SellCount;j++)
@@ -169,7 +216,7 @@ namespace Ledger.Simulation.Markets
                     if(last!=a.Price)
                     {
                         last=a.Price;
-                        reserve=curve.Cover*curve.ReserveRatio(p/last);
+                        reserve=curve.Cover*Reserve(curve,p,last);
                     }
                     double keep=a.Normal*reserve;
                     if(keep>0)amount=Math.Max(0,amount-keep);
@@ -197,6 +244,7 @@ namespace Ledger.Simulation.Markets
             BuyCount = SellCount = 0;
             lowestBid=double.PositiveInfinity;
             highestBid=0;hasHouseholds=false;
+            parity=double.PositiveInfinity;pooled=-1;Ranked=false;unbooked=-1;
             BuyTotal = SellTotal = Price = Rationed = SoldTotal = ShelfLeft = NormalTotal = 0;
             UniformFills = false;
             OfferAtPrice = null;
@@ -241,6 +289,8 @@ namespace Ledger.Simulation.Markets
             return SellCount++;
         }
 
+        internal void Rank(int i,double value){if(i>=0){buyers[i].Rank=value;Ranked=true;}}
+
         internal void SetSiteFill(int i, double amount)
         {
             if ((uint)i >= BuyCount || buyers[i].Type != Holder.Site || !IsService)
@@ -271,7 +321,7 @@ namespace Ledger.Simulation.Markets
                     if (last != s.Price)
                     {
                         last = s.Price;
-                        ratio = curve.ReserveRatio(p / last);
+                        ratio = Reserve(curve,p,last);
                     }
                     double keep = s.Normal * (curve.Cover * ratio);
                     if (keep > 0) amount = Math.Max(0, amount - keep);
@@ -281,6 +331,9 @@ namespace Ledger.Simulation.Markets
             }
             return total;
         }
+
+        // What the sellers of the last clearing would part with at a price.
+        internal double OfferedAt(double p,in PriceCurve curve) => SellCount==0 ? 0 : Supply(p,curve);
 
         double Demand(double p)
         {
@@ -318,7 +371,9 @@ namespace Ledger.Simulation.Markets
                 NormalTotal += s.Output >= 0 ? s.Output : s.Normal;
                 minAnchor = Math.Min(minAnchor, s.Price);
                 top = Math.Max(top, s.Price * curve.Top);
-                lowAsk = Math.Min(lowAsk, curve.ShelfPrice(s.Price, s.Quantity, s.Normal));
+                // Pooled sellers hold the same weeks of stock, so one lookup
+                // gives the lowest ask of them all.
+                if(j==0 || pooled<0)lowAsk = Math.Min(lowAsk, Ask(curve,s));
             }
             if (!(top > 0)) top = basis * curve.Top;
             double p;
@@ -343,7 +398,7 @@ namespace Ledger.Simulation.Markets
             {
                 double lo = Math.Max(floor, minAnchor * .001), hi = top;
                 if (lo >= hi) p = hi;
-                else if (Supply(lo, curve) >= Demand(lo)) p = lo;
+                else if ((pooled>=0 && SellTotal<double.PositiveInfinity ? Pooled(lo,curve) : Supply(lo, curve)) >= Demand(lo)) p = lo;
                 else
                 {
                     PrepareSearch(curve);
@@ -352,8 +407,18 @@ namespace Ledger.Simulation.Markets
                     bool single=SellCount==1;
                     ref readonly var first=ref sellers[0];
                     double ceiling=first.Price*curve.Top;
+                    // Goods need ten significant digits. Services keep the
+                    // full search, whose results other code compares exactly.
+                    // So does a price at import parity, where supply jumps.
+                    double close=pooled>=0 ? 1+1e-10 : 1;
+                    // So do two different bids that close together.
                     for (int step = 0; step < 60; step++)
                     {
+                        if(hi<=lo*close)
+                        {
+                            if(!(lo<parity && parity<=hi) && !SeveralBids(lo,hi))break;
+                            close=1;
+                        }
                         double mid = Math.Sqrt(lo * hi);
                         // Once rounding leaves both bounds unchanged, all
                         // remaining iterations would compare the same orders.
@@ -364,7 +429,7 @@ namespace Ledger.Simulation.Markets
                             double amount=first.Quantity;
                             if(mid<ceiling)
                             {
-                                double keep=first.Normal*(curve.Cover*curve.ReserveRatio(mid/first.Price));
+                                double keep=first.Normal*(curve.Cover*Reserve(curve,mid,first.Price));
                                 if(keep>0)amount=Math.Max(0,amount-keep);
                             }
                             covered=amount>=wantedAtMid;
@@ -416,7 +481,14 @@ namespace Ledger.Simulation.Markets
                 UniformFills=true;
                 return Price;
             }
-            double offered = Supply(p, curve, true), wanted = 0;
+            double offered, wanted = 0;
+            if(pooled>=0 && SellCount>0 && SellTotal<double.PositiveInfinity)
+            {
+                offered=Pooled(p,curve);
+                double part=SellTotal>0 ? offered/SellTotal : 0;
+                for(int j=0;j<SellCount;j++)sellers[j].Offered=sellers[j].Quantity*part;
+            }
+            else offered = Supply(p, curve, true);
             OfferAtPrice = offered;
             for (int i = 0; i < BuyCount; i++)
             {
@@ -434,6 +506,11 @@ namespace Ledger.Simulation.Markets
             }
             double sold = wanted;
             if (wanted > offered * (1 + 1e-12) + 1e-12) sold = Allocate(policy, offered, wanted);
+            if (unbooked >= 0)
+            {
+                buyers[unbooked].Got = sold = 0;
+                for (int i = 0; i < BuyCount; i++) sold += buyers[i].Got;
+            }
             Rationed = wanted - sold;
             SoldTotal = Math.Min(sold, offered);
             double ratio = offered > 0 ? SoldTotal / offered : 0;
@@ -475,12 +552,62 @@ namespace Ledger.Simulation.Markets
             return rank < 0 ? order.Length : rank;
         }
 
+        // Merchants together keep the freight their common bid won. The most
+        // profitable cargo takes it first. Other buyers are unaffected.
+        void BestCargoFirst()
+        {
+            double left=0,wanted=0; int n=0;
+            for(int i=0;i<BuyCount;i++)
+            {
+                ref Buy b=ref buyers[i];
+                if(b.Type!=Holder.Trader)continue;
+                left+=b.Got; wanted+=b.Wanted; b.Priority=-b.Rank; queue[n++]=i;
+            }
+            // Nothing to reorder when merchants get everything or nothing.
+            if(n<2 || !(left>0) || left>=wanted)return;
+            Array.Sort(queue,0,n,this);
+            for(int start=0;start<n;)
+            {
+                int end=start;
+                double total=0,rank=buyers[queue[start]].Rank;
+                while(end<n && buyers[queue[end]].Rank==rank)total+=buyers[queue[end++]].Wanted;
+                bool full=total<=left;
+                double share=full ? 1 : left/total,sum=0;
+                for(int k=start;k<end;k++)
+                {
+                    // The last of an equal group takes the rounding residue.
+                    ref Buy b=ref buyers[queue[k]];
+                    b.Got=full ? b.Wanted : k==end-1 ? Math.Min(b.Wanted,Math.Max(0,left-sum)) : b.Wanted*share;
+                    sum+=b.Got;
+                }
+                left=full ? left-total : 0;
+                start=end;
+            }
+        }
+
+        bool SeveralBids(double lo,double hi)
+        {
+            if(!hasHouseholds && lowestBid==highestBid)return false;
+            double seen=-1;
+            for(int i=0;i<BuyCount;i++)
+            {
+                double x=buyers[i].Bid;
+                if(buyers[i].Type==Holder.Households || !(x>=lo && x<=hi) || x==seen)continue;
+                if(seen>=0)return true;
+                seen=x;
+            }
+            return false;
+        }
+
         double Allocate(RationPolicy policy, double supply, double demand)
         {
             if(SellCount!=0 && policy.TiedService!=null)
             {
                 var result=policy.TiedService.Allocate(supply,demand);
                 if(result.Got>supply*(1+1e-9)+1e-12)throw new InvalidOperationException("Rations exceed offers");
+                // The first row stands for all booked cargo in this book.
+                for(int i=0;i<BuyCount;i++)buyers[i].Got=0;
+                buyers[0].Got=result.Got;
                 policy.OnRation?.Invoke(policy.ReportContext,this,policy.Law,demand-supply,result.Min,result.Max);
                 return result.Got;
             }
@@ -527,6 +654,7 @@ namespace Ledger.Simulation.Markets
                 left = full ? left - total : 0;
                 start = end;
             }
+            if(Ranked && supply>0)BestCargoFirst();
             double got = 0, min = 1, max = 0;
             for (int i = 0; i < BuyCount; i++)
             {
