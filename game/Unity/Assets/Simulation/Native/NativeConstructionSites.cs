@@ -100,7 +100,7 @@ namespace Ledger.Simulation
                     Private=!Yes(a["foreclosed"])&&(Scalar.OptionalInteger(a["ownerType"])??3)==3,
                     Ask=Read("cpAsk"),Post=Read("cpPost"),Cp=Read("cpWk"),Sector=Read("cpSector"),Pay=Read("payWk"),
                     Stall=Scalar.OptionalInteger(a["stall"])==1,Retool=Yes(a["retool"]),
-                    Rail=Scalar.Text(a["type"])=="railway"||Scalar.OptionalInteger(a["leg"])>=0,
+                    Rail=Scalar.Text(a["type"])=="railway",
                     All=Read("sizeAll",Read("size")),Size=Read("size"),Weeks=Read("weeks"),Rate=Read("rate",20),
                     Cash=Read("cash"),Credit=Read("credit"),Stuck=Read("stuck"),Fill=1,Materials=new ArraySegment<Sites.Material>(materials,used,mat.Count)
                 };

@@ -22,7 +22,6 @@ namespace Ledger.Simulation
 
         static JArray Projects(NativeWorld w,int n,int s,string type,ConstructionViews history,out double building)
         {
-            bool rail=type=="railway" && NativeConstruction.LinesOn(w);
             var projects=new JArray();
             building=0;
             foreach(JObject site in w.State["sites"] as JArray ?? new JArray())
@@ -30,11 +29,10 @@ namespace Ledger.Simulation
                 if((int)site["state"]!=s || (string)site["type"]!=type || Flag(site,"done") || Flag(site,"abandoned")) continue;
                 bool gov=(int?)site["ownerType"]==4 && (string)site["purpose"]=="state";
                 bool priority=Flag(site,"priority");
-                int leg=(int?)site["leg"]??-1;
                 double size=(double)site["size"];
-                bool group=gov && !Has(site["retool"]) && leg<0 && size==1 && !((double?)site["sizeAll"]>1);
+                bool group=gov && !Has(site["retool"]) && size==1 && !((double?)site["sizeAll"]>1);
                 var cancel=ConstructionViews.Cancellation(w,n,site);
-                building+=size/(rail && leg>=0?NativeConstruction.LegSize(w,leg):1);
+                building+=size;
                 var lead=group?projects.FirstOrDefault(p=>p["levels"]!=null && (bool)p["priority"]==priority):null;
                 if(lead!=null)
                 {
@@ -97,13 +95,12 @@ namespace Ledger.Simulation
                     built.TryGetValue(s,out var prior);
                     built[s]=prior+((double?)b[Flag(b,"plot") || type=="plots"?"built":"levels"]??0);
                 }
-                bool rail=type=="railway" && NativeConstruction.LinesOn(w);
                 foreach(var site in w.State["sites"] as JArray??new JArray())
                 {
                     if((string)site["type"]!=type || Flag(site,"done") || Flag(site,"abandoned"))continue;
-                    int s=(int)site["state"],leg=(int?)site["leg"]??-1;
+                    int s=(int)site["state"];
                     building.TryGetValue(s,out var prior);
-                    building[s]=prior+(double)site["size"]/(rail && leg>=0?NativeConstruction.LegSize(w,leg):1);
+                    building[s]=prior+(double)site["size"];
                 }
             }
             int end=target.HasValue?target.Value+1:t["states"].Count;
@@ -151,7 +148,7 @@ namespace Ledger.Simulation
                 if(stopped?.Invoke()==true)throw new OperationCanceledException();
                 var id=t["states"][s]["id"];
                 var q=row==null?new JObject { ["reason"]=f==null?"no_fiscal":"unknown_type",["cost"]=null,
-                    ["weeks"]=null,["leg"]=null,["end"]=null,["materials"]=new JArray() }:ConstructionViews.Choice(w,n,s,row);
+                    ["weeks"]=null,["materials"]=new JArray() }:ConstructionViews.Choice(w,n,s,row);
                 if(!planner){q.Remove("room"); q.Remove("type");}
                 q["state"]=id;
                 double crew=(double?)(row?["build"] as JObject)?["crewWeeks"]??(double?)row?["buildLabourWeeks"]??0;
@@ -162,8 +159,7 @@ namespace Ledger.Simulation
                     q["reason"]=f==null?"no_fiscal":NativeConstruction.Check(w,n,new JObject { ["type"]=type,["state"]=id,["size"]=size });
                     if(Has(q["cost"]))
                     {
-                        double scale=Has(q["leg"])?NativeConstruction.LegSize(w,(int)q["leg"]):1;
-                        q["cost"]=NativeInvestment.ProjectCost(w,type,s,size*scale);
+                        q["cost"]=NativeInvestment.ProjectCost(w,type,s,size);
                         foreach(var m in q["materials"]) m["qty"]=(double)m["qty"]*size;
                     }
                 }

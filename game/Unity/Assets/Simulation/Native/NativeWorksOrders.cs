@@ -13,26 +13,16 @@ namespace Ledger.Simulation
             var t=NativeData.Tables(w.Data);
             var project=c.Project;
             var staff=c.Staff;
-            int? rail=c.Leg;
-            double size=1;
-            if(rail is int l)
-            {
-                var leg=RouteUnits.For(t).GetLeg(l);
-                bool built=Scalar.OptionalFlag(t["legs"][l]["needsPass"])==true && At(w,w.State["legs"]["passBuilt"],l)>0;
-                double factor=built?3.5:leg.Rail;
-                if(factor>0 && leg.Length>0) size=leg.Length*factor;
-            }
             var projects=NativeAi.Hosts(w,scratch).Projects??=new Projects(w);
             projects.Observe(w);
             var order=WorksOrders.Build(Band(w,n),projects.Count(n)>0,projects.Started(n),
-                NativeInvestment.CapacityFor(w,n).Points,rail.HasValue,project.Whole,
+                NativeInvestment.CapacityFor(w,n).Points,false,project.Whole,
                 project.Max.HasValue,staff.Profession>=0,
                 Scalar.Real(result["score"]),Scalar.Real(result["bar"]),project.Scale,
                 c.Return,c.Hurdle,project.Max??double.PositiveInfinity,project.Room??double.PositiveInfinity,
-                staff.Profession>=0?staff.PerCap:0,staff.Free,size);
+                staff.Profession>=0?staff.PerCap:0,staff.Free,1);
             if(!order.Size.HasValue) return;
             var args=new JObject { ["state"]=t["states"][c.State]["id"],["type"]=c.Type,["size"]=order.Size.Value };
-            if(rail.HasValue) args["leg"]=t["legs"][rail.Value]["id"];
             if(NativeConstruction.Check(w,n,args)!=null || !NativeAi.Issue(w,n,"state_build",args)) return;
             BuildReason(w,reasons,n,args,new JArray(Factor("benefit_ratio",result["score"]),Factor("bar",result["bar"]),
                 Factor("cost_unit",project.Cost)));
@@ -93,13 +83,13 @@ namespace Ledger.Simulation
         public static int Run(NativeWorld w,JArray reasons,JObject scratch,int n,JObject d)
         {
             if(w.State["invest"] is not JObject) return 1;
+            Project(w,reasons,scratch,n,"freight");
             var all=NativeInvestment.WorksBids(w,reasons,scratch,n);
             var result=Score(w,n,d,all,NativeAi.Hosts(w,scratch).States[n].ToArray());
             Project(w,reasons,scratch,n,"construction");
             int index=Scalar.Integer(result["index"]);
             if(index>=0) Build(w,reasons,scratch,n,all[index],result);
             Project(w,reasons,scratch,n,"bureaucracy");
-            Project(w,reasons,scratch,n,"freight");
             Nudge(w,reasons,n,d,all,scratch);
             return Scalar.Integer(result["units"]);
         }
@@ -115,7 +105,7 @@ namespace Ledger.Simulation
             double gap=NativePublicServices.GovernmentGap(w,n);
             if(!(gap>1e-9)) return;
             var choices=NativeInvestment.WorksBids(w,reasons,scratch,n,true);
-            choices.RemoveAll(b=>!b.Project.Whole || b.Leg.HasValue || !(b.Project.Room>=1));
+            choices.RemoveAll(b=>!b.Project.Whole || !(b.Project.Room>=1));
             NativeInvestment.Repricing dependencies=null;
             if(choices.Count>=128)
             {

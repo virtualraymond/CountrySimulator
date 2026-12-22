@@ -41,13 +41,13 @@ namespace Ledger.Simulation
         public static JObject QueuedCheck(NativeWorld w,JArray reasons,JObject scratch,int n,JObject q)
         {
             string type=Scalar.Text(q["type"]);
-            if(Scalar.OptionalInteger(q["leg"])>=0 || type=="construction" || Yes(q["freight"]))
+            if(type=="construction" || Yes(q["freight"]))
                 return new JObject { ["size"]=q["size"] };
             var bids=QueuedBids(w,reasons,scratch,n,q);
             int state=Scalar.Integer(q["state"]);
             foreach(var c in bids)
             {
-                if(c.State!=state || c.Type!=type || c.Leg.HasValue)continue;
+                if(c.State!=state || c.Type!=type)continue;
                 var project=c.Project;
                 double minimum=project.Whole?1:.5;
                 string why=PlacementHold(c);
@@ -197,7 +197,7 @@ namespace Ledger.Simulation
                 queued=new Dictionary<(int,string),double>();
                 foreach(var q in orders)
                 {
-                    if(Scalar.OptionalInteger(q["leg"])>=0)continue;
+                    
                     var key=(Scalar.Integer(q["state"]),QueueSlot(Scalar.Text(q["type"])));
                     queued.TryGetValue(key,out double previous);
                     queued[key]=previous+Scalar.Real(q["size"]);
@@ -240,7 +240,7 @@ namespace Ledger.Simulation
                 {
                     foreach(var c in candidates)
                     {
-                        if(c.Leg.HasValue || !c.Project.Room.HasValue) continue;
+                        if(!c.Project.Room.HasValue) continue;
                         if(queued.TryGetValue((c.State,QueueSlot(c.Type)),out double held) && held>0)
                             c.Project.Room=Math.Max(0,c.Project.Room.Value-held);
                     }
@@ -292,8 +292,8 @@ namespace Ledger.Simulation
                     c.Return=quote.Return; c.Hurdle=quote.Hurdle;
                     if(audit!=null && !audit.Deferred) Funding(c.Report,quote);
                     if(!limits.TryGetValue(host,out var lim)) limits[host]=lim=CapacityFor(w,host);
-                    bool counts=!c.Leg.HasValue && c.Type!="railway";
-                    bool full=counts && !(lim.Open<lim.Limit);
+                    
+                    bool full=!(lim.Open<lim.Limit);
                     string why=quote.Why;
                     double planned=quote.Planned, k=quote.K;
                     if(why!=null || full)
@@ -315,10 +315,9 @@ namespace Ledger.Simulation
                     }
                     var spec=new JObject { ["state"]=s, ["type"]=c.Type, ["owner"]=n, ["size"]=size, ["cost"]=quote.Cost,
                         ["equity"]=equity, ["priority"]=false };
-                    if(c.Leg.HasValue) { spec["leg"]=c.Leg.Value; spec["end"]=c.End.Value; }
                     int site=NativeConstruction.StartSite(w,reasons,scratch,spec);
                     var because=new JArray(Factor("expected_return",c.Return),Factor("hurdle",c.Hurdle),
-                        Factor("investment_priority",it.Score),Factor("profit_trend",c.Leg.HasValue ? (JToken)0 : c.Trend),
+                        Factor("investment_priority",it.Score),Factor("profit_trend",c.Trend),
                         Factor("open_sites",lim.Open),Factor("site_limit",lim.Limit));
                     if(c.Host.HasValue)
                     {
@@ -331,7 +330,7 @@ namespace Ledger.Simulation
                     var item=Reason(w,n,c,"build"); item["amount"]=size; item["because"]=because; item["site"]=site;
                     reasons.Add(item);
                     audit?.Record(c,quote,it.Variation,it.Score,"highest_priority",true);
-                    if(counts) lim.Open++;
+                    lim.Open++;
                     int changed=0, moved=-1;
                     if(c.Book!=null)
                     {

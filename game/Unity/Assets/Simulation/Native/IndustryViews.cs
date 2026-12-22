@@ -158,15 +158,13 @@ namespace Ledger.Simulation
                         Sector(entry,type,(string)row["group"]??"");
                         if(owned && type!="school" && type!="trade_centre" && ConstructionViews.Crew(row)>0)
                         {
-                            // Only legacy rail quotes can initialize columns. Never write them to the published world.
-                            var source=type=="railway" && !NativeConstruction.RailReady(w) ? w.Fork() : w;
-                            var quote=ConstructionViews.Choice(source,n,selected,row);
+                            var quote=ConstructionViews.Choice(w,n,selected,row);
                             entry["reason"]=(string)quote["reason"]??((double?)quote["cost"]==null?"no_quote":null);
                             if((string)entry["reason"]==null)
                             {
                                 entry["cost"]=quote["cost"];
                                 entry["weeks"]=quote["weeks"];
-                                if(type!="railway" && quote["materials"] is JArray materials && materials.Count>0)
+                                if(quote["materials"] is JArray materials && materials.Count>0)
                                 {
                                     // Transfer the local quote's rows without cloning each material.
                                     quote["materials"]=null;

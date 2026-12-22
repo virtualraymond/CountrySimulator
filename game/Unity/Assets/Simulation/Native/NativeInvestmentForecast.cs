@@ -436,13 +436,13 @@ namespace Ledger.Simulation
                 {
                     int s=Scalar.Integer(q["state"]); string type=Scalar.Text(q["type"]);
                     var row=t.Find("buildings",type);
-                    if(nations[s]==n && Scalar.OptionalReal(q["size"])>0 && row!=null && row["output"]?.Type!=JTokenType.String && type!="railway")
+                    if(nations[s]==n && Scalar.OptionalReal(q["size"])>0 && row!=null && row["output"]?.Type!=JTokenType.String)
                         Add(s,type,Scalar.Real(q["size"]));
                 }
                 foreach(var q in SitesFor(world,n))
-                    if(Live(q) && !(q["retool"] is JObject) && !Yes(q["retool"]) && !(Scalar.OptionalInteger(q["leg"])>=0)) Include(q);
+                    if(Live(q) && !(q["retool"] is JObject) && !Yes(q["retool"])) Include(q);
                 foreach(var q in CurrentSites(world)?.Queue(n) ?? ((x["fiscal"] as JObject)?["queue"] as JArray??new JArray()))
-                    if(!(Scalar.OptionalInteger(q["leg"])>=0)) Include(q);
+                    Include(q);
                 if(pending!=null) foreach(var q in pending) Include(q);
             }
 

@@ -148,6 +148,13 @@ namespace Ledger.Simulation
             }
             var rail=buffers.Rail; var port=buffers.Port;
             for(int s=0;s<states;s++){rail[s].Clear();port[s].Clear();}
+            // Hiring expects each carrier's fees to go on, smoothed like its sales.
+            void Fade(List<int> ids)
+            {
+                foreach(int id in ids)
+                    if(Scalar.OptionalReal(rows[id]["fees"]) is double old)rows[id]["fees"]=old*.75;
+            }
+            Fade(transport.RailRows); Fade(transport.PortRows);
             void Gather(List<(int State,JObject Building)> from,List<int> ids,List<(int,double)>[] into)
             {
                 for(int i=0;i<from.Count;i++)
@@ -180,6 +187,7 @@ namespace Ledger.Simulation
                         {
                             double got=NativeTrade.PayAcross(w,reasons,scratch,Trader,n,Building,c.Id,
                                 part*c.Levels/levels,null,n,to,pay);
+                            rows[c.Id]["fees"]=(Scalar.OptionalReal(rows[c.Id]["fees"])??0)+.25*got;
                             var account=rows[c.Id]["acct"];
                             if(account!=null)WeeklyAccount.Add(account,WeeklyAccount.Field.Revenue,got);
                         }

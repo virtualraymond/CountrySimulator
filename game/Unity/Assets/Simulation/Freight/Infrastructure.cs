@@ -98,6 +98,11 @@ namespace Ledger.Simulation
             return used>0 ? supply/(1.2*used) : double.PositiveInfinity;
         }
 
+        internal static double Missing(NativeWorld w,int s) =>
+            Math.Max(0,1.2*Saved(w,"used",s)-Saved(w,"basic",s)-Saved(w,"rail",s)-Saved(w,"port",s));
+        internal static double LevelSupply(NativeWorld w,string type) =>
+            (Levels(NativeData.Tables(w.Data)).TryGetValue(type,out double v) ? v : 0)*PerInfra;
+
         // Fees one more railway or port level would earn a week. Carriers split a
         // state's fees by the space each supplies.
         internal static double LevelFees(NativeWorld w,int s,string type)

@@ -59,7 +59,6 @@ namespace Ledger.Player
                 }
                 levelChanges.TryGetValue((type,id),out double change);
                 levelChanges[(type,id)]=change+count;
-                if((int?)row["leg"]>=0)return;
                 var key=(Ledger.Simulation.BuildingViews.RoomGroup(type),id);
                 pendingRoom.TryGetValue(key,out double occupied);
                 pendingRoom[key]=occupied+count;
@@ -157,7 +156,7 @@ namespace Ledger.Player
         static string WeeklyEstimate(JToken quote)
         {
             if(!((double?)quote?["cost"] is double cost) || !((double?)quote["weeks"] is double weeks) || weeks<=0)return null;
-            return $"About £{cost/weeks:N2} per week for one "+((int?)quote["leg"]!=null?"rail project":"level")+" at full pace";
+            return $"About £{cost/weeks:N2} per week for one "+"level at full pace";
         }
 
         static double? ExpansionEarnings(JObject expansion,double existing)
@@ -301,7 +300,7 @@ namespace Ledger.Player
                     double earn=ExpansionEarnings(estimate?["expand"] as JObject,existing)??(double?)estimate?["bal"]??double.NegativeInfinity;
                     string why=(string)x["reason"];
                     why=RoomReason(why,estimate,capacity.HasValue?room:(double?)null,reserved);
-                    return new {id,name=(string)setup.Tables.Find("states",id)?["name"]??id,why,earn,room,leg=(int?)x["leg"]};
+                    return new {id,name=(string)setup.Tables.Find("states",id)?["name"]??id,why,earn,room};
                 }).Where(x=>state==null||x.id==state).OrderByDescending(x=>x.why==null).ThenByDescending(x=>x.earn).ThenBy(x=>x.name);
                 var best=rows.FirstOrDefault();
                 if(best==null||best.why!=null)
@@ -312,7 +311,6 @@ namespace Ledger.Player
                 }
                 double count=Math.Min(Math.Max(1,size),best.room);
                 var args=new JObject {["type"]=type,["state"]=best.id,["size"]=count};
-                if(best.leg.HasValue)args["leg"]=best.leg.Value;
                 if(front)args["front"]=true;
                 session.Issue(JObject.FromObject(new {kind="state_build",nation,args}));
                 SyncBuildOrders(active.Clock.Next.Week);
@@ -1171,8 +1169,7 @@ namespace Ledger.Player
                 var weeklyCosts=timed.Select(x=>(double)x["cost"]/(double)x["weeks"]).OrderBy(x=>x).ToArray();
                 static double Median(double[] sorted)=> (sorted[(sorted.Length-1)/2]+sorted[sorted.Length/2])/2;
                 static string Figure(double value)=>value>=100000?ConstructionScreen.DisplayMoney(value):$"£{value:N0}";
-                string unit=priced.Any(x=>(int?)x["leg"]!=null)?"project":"level";
-                estimate.text=prices.Length==0?"No construction estimate":$"{Figure(Median(prices))} per {unit}"+
+                estimate.text=prices.Length==0?"No construction estimate":$"{Figure(Median(prices))} per level"+
                     (weeks.Length==0?"":$" · {Median(weeks):0.#} wk · ≈{Figure(Median(weeklyCosts))}/wk");
                 defaultEstimate=estimate.text;
                 mapReadout=estimate;
@@ -1289,7 +1286,6 @@ namespace Ledger.Player
                 foreach(var r in ranking.Where(x=>x.allowed))
                 {
                     var args=new JObject {["state"]=r.id,["type"]=selected,["size"]=r.size};
-                    if(r.quote["leg"]?.Type==JTokenType.Integer)args["leg"]=r.quote["leg"];
                     orders.Add((r.id,r.room,args));
                 }
                 // Keep the originating state visible below the controls. This

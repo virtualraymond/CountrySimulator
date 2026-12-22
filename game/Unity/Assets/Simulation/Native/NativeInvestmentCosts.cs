@@ -63,7 +63,7 @@ namespace Ledger.Simulation
 
             internal Inspection(NativeWorld source)
             {
-                World=NativeConstruction.RailReady(source)?source:source.Fork();
+                World=source;
                 var state=World.State;
                 paths=state.Annotation<MarketPaths>();
                 index=state.Annotation<BuildingIndex>()==null?new BuildingIndex(World):null;
@@ -319,8 +319,7 @@ namespace Ledger.Simulation
         {
             var recipes=CostRecipes(w); int k=recipes.ServiceIndex("construction");
             int open=0;
-            foreach(var site in SitesFor(w,n)) if(Live(site) && !(site["retool"] is JObject) && !(Scalar.OptionalInteger(site["leg"])>=0)
-                && Scalar.Text(site["type"])!="railway" && Scalar.Text(site["type"])!="construction" &&
+            foreach(var site in SitesFor(w,n)) if(Live(site) && !(site["retool"] is JObject) && Scalar.Text(site["type"])!="construction" &&
                 (Scalar.OptionalInteger(site["ownerType"])??3)==3 && Nation(w,Scalar.Integer(site["state"]))==n) open++;
             double cp=0,cap=0,staffed=0;
             if(k>=0) foreach(var b in HostBuildings(w,n))
@@ -342,7 +341,7 @@ namespace Ledger.Simulation
             double levels=0;
             if(!(w.State["fiscal"]?["queue"] is JArray queue))return 0;
             foreach(var q in queue)
-                if(Scalar.Integer(q["state"])==s && !(Scalar.OptionalInteger(q["leg"])>=0) && QueueSlot(type)==QueueSlot(Scalar.Text(q["type"]))) levels+=Scalar.Real(q["size"]);
+                if(Scalar.Integer(q["state"])==s && QueueSlot(type)==QueueSlot(Scalar.Text(q["type"]))) levels+=Scalar.Real(q["size"]);
             return levels;
         }
     }

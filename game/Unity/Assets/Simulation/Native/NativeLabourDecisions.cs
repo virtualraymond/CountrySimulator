@@ -151,14 +151,16 @@ namespace Ledger.Simulation
                 }
                 bool under=required>0 && held<=1e-12;
                 var x=Price(w,b,lines,wage,under,!under && !(bool)row.Pinned,out double sold,prices,plan?.Methods[row.Index]);
-                row.Revenue=x.Revenue;row.Cost=x.Cost;row.Sold=sold;
+                // Carriers also earn fees, which their method's outputs do not show.
+                double fees=Scalar.OptionalReal(b["fees"])??0;
+                row.Revenue=x.Revenue+fees;row.Cost=x.Cost;row.Sold=sold;
                 double payroll=0;
                 for(int i=0;i<lines.Length;i++) payroll+=(under?lines[i].PerCap:Workers(i))*wage*lines[i].Ladder;
                 double basis=rev;
                 row.Under=under; row.DecisionMargin=row.Margin;
                 if(under)
                 {
-                    basis=x.LimitedRevenue;payroll*=Scalar.Real(b["capacity"]);
+                    basis=x.LimitedRevenue+fees;payroll*=Scalar.Real(b["capacity"]);
                     row.DecisionMargin=basis>0?(basis-(double)x.LimitedCost)/basis:-1;
                     row.DecisionRevenue=basis;row.DecisionCost=x.LimitedCost;
                 }

@@ -74,7 +74,7 @@ namespace Ledger.Simulation
         {
             public int State,ScanOrder;
             public string Type;
-            public int? Host,Leg,End;
+            public int? Host;
             public PrivateQuotes.Project Project;
             public (int Profession,double PerCap,double Free,double Pool) Staff;
             public double Return,Hurdle,Trend,Buys,Makes,Signal;
