@@ -31,7 +31,6 @@ namespace Ledger.RealEarth
         int chosen=-1,hovered=-1;
         public int LabelCount=>labels?.Count??0;
         double amplitude;
-        readonly string source;
         readonly Light sun;
         Indianapolis block,riverfront;
         // Display anchor on the interpolated Ohio River. The Ohio state
@@ -191,12 +190,31 @@ namespace Ledger.RealEarth
         public EarthCamera Camera => view.State;
         public readonly EarthGeography Geography;
 
+        internal static int[] BuildTriangles()
+        {
+            var triangles=new int[Columns*Rows*6];
+            for(int j=0,t=0;j<Rows;j++)
+            for(int i=0;i<Columns;i++)
+            {
+                int a=j*(Columns+1)+i, b=a+Columns+1;
+                triangles[t++]=a;triangles[t++]=a+1;triangles[t++]=b;
+                triangles[t++]=b;triangles[t++]=a+1;triangles[t++]=b+1;
+            }
+            return triangles;
+        }
+
         public EarthTerrain(EarthView view, Camera target, EarthGeography geography, IReadOnlyList<string> nations,
             string folder,int width,int height,string detailFolder=null,Newtonsoft.Json.Linq.JArray waterOverride=null, EarthActivity activity=null)
+            : this(null,view,target,geography,nations,folder,width,height,detailFolder,waterOverride,activity)
+        {
+        }
+
+        internal EarthTerrain(EarthPackage package,EarthView view, Camera target, EarthGeography geography,
+            IReadOnlyList<string> nations,string folder,int width,int height,string detailFolder=null,
+            Newtonsoft.Json.Linq.JArray waterOverride=null,EarthActivity activity=null)
         {
             this.view=view;
             Geography=geography;
-            source=folder;
             int indy=geography.Towns.IndexOf("Indianapolis");
             hasStreet=indy>=0;
             if(hasStreet)
@@ -225,22 +243,24 @@ namespace Ledger.RealEarth
                 root.GetComponent<MeshRenderer>().sharedMaterial=material;
                 root.GetComponent<MeshRenderer>().shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
                 root.GetComponent<MeshFilter>().sharedMesh=mesh;
-                var clock=System.Diagnostics.Stopwatch.StartNew();
-                bool high=SystemInfo.maxTextureSize>=16384;
                 var climate=System.Threading.Tasks.Task.Run(ReadClimate);
-                var heights=System.Threading.Tasks.Task.Run(()=>new EarthHeight(folder,high));
-                var land=System.Threading.Tasks.Task.Run(()=>EarthImages.Decode(Path.Combine(folder,"land.webp")));
-                var wash=System.Threading.Tasks.Task.Run(()=>EarthImages.Decode(Path.Combine(folder,"wash.webp")));
+                if(package==null)
+                {
+                    package=EarthPackage.Read(geography,folder,SystemInfo.maxTextureSize>=16384,
+                        waterOverride,System.Threading.CancellationToken.None);
+                    foreach(var step in package.Upload()){}
+                }
+                var paths=package.Paths;
                 elevation=EarthElevation.Open(detailFolder);
                 if(elevation!=null){elevation.Bind(material);view.Refresh=Refresh;}
-                var water=waterOverride??Newtonsoft.Json.Linq.JArray.Parse(File.ReadAllText(Path.Combine(folder,"water.json")));
-                Set("_Index",RegionMap.Index(geography,water,out var paths));
-                RegionMap.Outlines(geography,water,Set);
+                Set("_Index",package.Take("_Index"));
+                Set("_Cells",package.Take("_Cells"));
+                Set("_Edges",package.Take("_Edges"));
                 BindCoast(folder);
                 BindClimate(climate.GetAwaiter().GetResult());
-                bool waterPreview=Environment.GetEnvironmentVariable("LEDGER_WATER_PREVIEW")=="1";
-                material.SetFloat("_WaterPreview",waterPreview?1:0);
-                rivers=new EarthRivers(water,waterPreview);
+                material.SetFloat("_WaterPreview",package.WaterPreview?1:0);
+                rivers=package.Rivers;
+                rivers.CreateMesh();
                 if(Environment.GetEnvironmentVariable("LEDGER_MANAUS")=="1")
                 {
                     int town=geography.Towns.IndexOf("Manaus");
@@ -256,13 +276,11 @@ namespace Ledger.RealEarth
                         material.SetVector("_Forest",new Vector4((float)anchor.X,(float)anchor.Y,1/span,1));
                     }
                 }
-                long shapeMs=clock.ElapsedMilliseconds;
-                relief=heights.GetAwaiter().GetResult();
+                relief=package.Relief;
                 if(relief.Fallback!=null)Debug.LogWarning("Using compact Earth relief. "+relief.Fallback);
-                Set("_Height",relief.Upload());
-                Set("_Land",EarthImages.Surface(land.GetAwaiter().GetResult()));
-                Set("_Wash",EarthImages.Surface(wash.GetAwaiter().GetResult()));
-                Debug.Log($"Earth initialisation ms: vectors {shapeMs}, remaining decode and upload {clock.ElapsedMilliseconds-shapeMs}");
+                Set("_Height",package.Take("_Height"));
+                Set("_Land",package.Take("_Land"));
+                Set("_Wash",package.Take("_Wash"));
                 var streams=new GameObject("Watercourses",typeof(MeshFilter),typeof(MeshRenderer));
                 streams.transform.SetParent(root.transform,false);
                 streams.GetComponent<MeshFilter>().sharedMesh=rivers.Mesh;
@@ -278,21 +296,14 @@ namespace Ledger.RealEarth
                 labels=new EarthLabels(target,geography,paths);
                 Camera.PointerMoved=Hover;
                 Camera.SurfaceChanged=mix=>material.SetFloat("_Blend",(float)mix);
-                var triangles=new int[Columns*Rows*6];
-                for(int j=0,t=0;j<Rows;j++)
-                for(int i=0;i<Columns;i++)
-                {
-                    int a=j*(Columns+1)+i, b=a+Columns+1;
-                    triangles[t++]=a;triangles[t++]=a+1;triangles[t++]=b;
-                    triangles[t++]=b;triangles[t++]=a+1;triangles[t++]=b+1;
-                }
+                var triangles=package.Triangles;
                 // Prepare the approved prototype while the map opens, before accepting input.
                 if(hasStreet)
                 {
                     var prep=System.Diagnostics.Stopwatch.StartNew();
                     try
                     {
-                        block=new Indianapolis(source,root.transform,townPopulation);
+                        block=new Indianapolis(package,root.transform,townPopulation);
                         block.Hide();
                         Debug.Log($"Real Earth street preparation {prep.ElapsedMilliseconds} ms");
                         material.SetTexture("_Ground",block.Ground);
@@ -311,6 +322,7 @@ namespace Ledger.RealEarth
                     PrepareLighting(target);
             }
             catch { Dispose();throw; }
+            finally { package?.Dispose(); }
         }
 
         // Exercise the real shadow caster, terrain receiver and foliage passes

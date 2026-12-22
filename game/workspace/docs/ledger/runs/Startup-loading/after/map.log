@@ -1,0 +1,24 @@
+Real Earth country font PlayfairDisplay-Regular
+Street PNG matches LoadImage indy-block.png 1254x1254
+Street PNG matches LoadImage indy-surfaces.png 1254x1254
+Earth upload ms: index 33.8, outlines 36.7, height 300.9, land 43.9, wash 33.0, masonry 5.4, ground 8.5
+Earth initialisation ms: vectors 811, remaining decode and upload 458
+Real Earth selection passed 769 states
+Real Earth street preparation 33 ms
+Earth package constructor 262.8 ms
+Real Earth initialisation ms 262
+Real Earth rendered unity-world labels 39
+Real Earth rendered unity-political labels 5
+Real Earth rendered unity-russia labels 13
+Real Earth rendered unity-regional labels 5
+Real Earth rendered unity-midwest labels 17
+Real Earth rendered unity-physical labels 6
+Real Earth rendered unity-lakes labels 17
+Real Earth rendered unity-shore labels 2
+Real Earth rendered unity-alps labels 13
+Real Earth rendered unity-pacific labels 0
+Real Earth rendered unity-reset labels 39
+Real Earth rendered unity-town labels 0
+Real Earth rendered unity-square labels 0
+Real Earth rendered unity-street labels 0
+Real Earth check passed at 12 zoom levels, worst projection error 0.00147px
