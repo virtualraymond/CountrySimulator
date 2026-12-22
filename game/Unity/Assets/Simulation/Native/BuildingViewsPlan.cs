@@ -61,8 +61,8 @@ namespace Ledger.Simulation
 
         static void CompletePlan(NativeWorld world,int n,string type,int size,JObject plan,BuildingViews reader)
         {
-            // Rail checks can upgrade a legacy rail cache. Keep inspection isolated.
-            var w=NativeInvestment.ReportFork(world);
+            using var inspection=new NativeInvestment.Inspection(world);
+            var w=inspection.World;
             var t=NativeData.Tables(w.Data);
             var row=t.Find("buildings",type);
             var history=reader?.history??new ConstructionViews();

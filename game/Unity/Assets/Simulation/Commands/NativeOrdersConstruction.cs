@@ -21,6 +21,8 @@ namespace Ledger.Simulation
             return LegSize(w,t,new RouteUnits(t),leg);
         }
         public static bool LinesOn(NativeWorld w) => w.State["legs"] is JObject && Bulk(NativeData.Tables(w.Data))>0;
+        // Reading rail lines writes only when EnsureRail has columns to add.
+        internal static bool RailReady(NativeWorld w) => !(w.State["legs"] is JObject legs) || legs["railOwn"] is JObject || !LinesOn(w);
         static double LegSize(NativeWorld w,GameTables t,RouteUnits graph,int l) {
             var e=graph.GetLeg(l);
             double factor=At(w,w.State["legs"]["passBuilt"],l)>0&&Yes(t["legs"][l]["needsPass"])?3.5:e.Rail;
@@ -162,7 +164,7 @@ namespace Ledger.Simulation
                 }
             }
             var r=ConstructionOrders.Run(p,tables);
-            if(r["observeRail"]!=null){ p["legs"]=LegsAt(reasons==null && !(w.State["legs"]["railOwn"] is JObject)?w.Fork():w,tables,Scalar.Integer(r["observeRail"]));r=ConstructionOrders.Run(p,tables); }
+            if(r["observeRail"]!=null){ p["legs"]=LegsAt(reasons==null && !RailReady(w)?w.Fork():w,tables,Scalar.Integer(r["observeRail"]));r=ConstructionOrders.Run(p,tables); }
             if(reasons==null)return Scalar.Text(r["alert"]?["code"]);
             if(Yes(r["ensure"]))EnsureState(w);
             if(r["alert"] is JObject alert){ Emit(w,(JArray)w.State["alerts"],alert);return Scalar.Text(alert["code"]); }
