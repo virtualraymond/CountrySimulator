@@ -68,7 +68,7 @@ namespace Ledger.Simulation
 
         internal static void Select(GameTables tables, RouteCosts.Book book, JArray overrides, JArray exceptions,
             int keep, byte[] sell, Func<int, int, bool> Available, Dictionary<(int, int, int), Path> incumbents,
-            BinaryReader reader, bool fullWidth, Action<int, int, Path, RouteCosts.Breakdown> winner)
+            BinaryReader reader, bool fullWidth, Action<int, int, Path, RouteCosts.Breakdown> winner, double[] limits = null)
         {
             var graph = Graphs.GetValue(tables, t => new RouteUnits(t));
             var costs = new RouteCosts(tables, graph, book);
@@ -127,7 +127,7 @@ namespace Ledger.Simulation
                 }
                 if (!valid) continue;
                 var c = Quote(src, dst, route);
-                if (!(c.Landed < book.Expected[dst * goods + g])) continue;
+                if (!(c.Landed < (limits ?? book.Expected)[dst * goods + g])) continue;
                 // Blocks depend only on endpoints and good once all land modes
                 // are open. An equally cheap incumbent keeps its itinerary.
                 if (incumbents.TryGetValue((g, dst, src), out var prior) && Quote(src, dst, prior).Landed <= c.Landed)

@@ -42,6 +42,7 @@ namespace Ledger.Simulation
             internal readonly double[][] Values;
             internal RouteCosts.PostedRates Rates;
             internal readonly int[][] Stamps;
+            internal readonly double[] Least;
             // This worker alone owns its heap and uncommitted offers. A
             // retained route is detached before the next search can reuse it.
             internal readonly List<Candidate> Offers=new();
@@ -53,6 +54,7 @@ namespace Ledger.Simulation
                 States=states;
                 Bounds=new OfferHeap(states);
                 Values=new double[n][];
+                Least=new double[n];
                 Stamps=new int[n][];
                 for(int i=0;i<n;i++){Values[i]=new double[n];Stamps[i]=new int[n];}
             }
@@ -272,6 +274,7 @@ namespace Ledger.Simulation
                 }
                 var spare = w.Column<double>(scratch["inventory"]["spare"]);
                 var gap = w.Column<double>(scratch["inventory"]["gap"]);
+                var ceilings = w.Column<double>(w.State["markets"]["base"]);
                 int Law(int n) => book.Law?[n] ?? 0;
                 int Level(int n,int g,sbyte[] levels) => levels != null ? levels[n*goods+g] : Law(n) == 0 ? 0 : 1;
                 double Subsidy(int n,int g) => Tariffs.SubsidyRate(n,Level(n,g,book.ExportLevel));
@@ -334,6 +337,7 @@ namespace Ledger.Simulation
                     var multiplier=cache.Values;
                     var priced=cache.Stamps;
                     var bounds=cache.Bounds;
+                    var least=cache.Least;
                     // Offers survive only until this destination is ranked. The quote
                     // is a value, so every offer can use the same transient step buffer.
                     var steps=new RouteUnits.Steps();
@@ -406,6 +410,8 @@ namespace Ledger.Simulation
                             var factors=multiplier[dn];
                             var stamps=priced[dn];
                             double pd=sourcePrice[d];
+                            // A market that locals leave short may pay up to the ceiling.
+                            if(gap[d*goods+g]>FlowPlanning.Minimum)pd=Math.Max(pd,ceilings[d*goods+g]*Markets.PriceCurve.Ceiling);
                             bool plain = !book.Free && book.TradeAdvantage[dn] == 0;
                             top.Clear(); used=0;
                             stamp++;
@@ -459,10 +465,21 @@ namespace Ledger.Simulation
                             int valid=0;
                             bounds.Reset();
                             double bulk=graph.BulkAt(g);
-                            foreach (var (s,floor) in workers>1 ? columns[(paths.Kind(g),d)] : Sources(g,d))
+                            // Most sources cost too much at any duty. Reject them with
+                            // a lower bound on price and freight before the exact one,
+                            // which still decides every source that is left.
+                            for(int sn=0;sn<countries;sn++)
+                                least[sn]=sn==dn ? rates[sn] : rates[sn]*Math.Max((1-subsidy[sn])*(1-subvention),
+                                    !plain ? double.NegativeInfinity : stamps[sn]==g+1 ? factors[sn] :
+                                    (1-subvention)/(1-Tariffs.ExchangeFee)-subsidy[sn]);
+                            double carriage=bulk*(1-subvention)*(1-2e-9),most=pd;
+                            var nations=book.Nation;
+                            var column=workers>1 ? columns[(paths.Kind(g),d)] : Sources(g,d);
+                            for(int i=0;i<column.Count;i++)
                             {
-                                if (s == d) continue;
-                                int sn = book.Nation[s];
+                                var (s,floor)=column[i];
+                                int sn = nations[s];
+                                if (sourcePrice[s]*least[sn]*(1-2e-9)+floor*carriage >= most || s == d) continue;
                                 double x = sourcePrice[s] * rates[sn];
                                 double cut = sn == dn ? 0 : subvention;
                                 if (x * (1-cut) >= pd) continue;

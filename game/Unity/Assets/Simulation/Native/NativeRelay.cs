@@ -80,6 +80,12 @@ namespace Ledger.Simulation
             var inventory = scratch["inventory"];
             var spare = w.Column<double>(inventory["spare"]);
             var makers = w.Column<byte>(inventory["makers"]);
+            // A market that locals leave short may pay up to the ceiling.
+            var gap = w.Column<double>(inventory["gap"]);
+            var bases = w.Column<double>(w.State["markets"]["base"]);
+            var limits = (double[])book.Expected.Clone();
+            for (int i = 0; i < limits.Length; i++)
+                if (gap[i] > FlowPlanning.Minimum) limits[i] = Math.Max(limits[i], bases[i] * Markets.PriceCurve.Ceiling);
             var sell = new byte[spare.Length];
             for (int i = 0; i < sell.Length; i++)
                 if (spare[i] > 0 || makers[i] != 0) sell[i] = 1;
@@ -101,7 +107,7 @@ namespace Ledger.Simulation
             using var reader = new BinaryReader(new MemoryStream(bytes, false));
             ReviewOffers.Select(tables, book, trade["overrides"] as JArray, trade["exceptions"] as JArray,
                 3, sell, Available, incumbents, reader, true,
-                (src, dst, path, cost) => keep(book.Nation[dst], src, dst, path, cost));
+                (src, dst, path, cost) => keep(book.Nation[dst], src, dst, path, cost), limits);
         }
     }
 }

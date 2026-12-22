@@ -195,10 +195,6 @@ namespace Ledger.Simulation
 
                         }
                         if (changed) Quote(k,costs.NationOfEnd(r.Src),costs.NationOfEnd(r.Dst));
-                        // Compute need after repricing. Pay reduces it serially.
-                        need[k]=orders[k]>0 ? orders[k]*r.CostN : 0;
-                        if (r.Src>=0 && waitingQty[k]>0)
-                            need[k]+=waitingQty[k]*(r.FreightUnit*Tariffs.FxRate(book.Par,costs.NationOfEnd(r.Dst),r.Nation));
                         if (!Kept(r)) margin[k]=r.Margin;
                     }
                 }
@@ -259,34 +255,53 @@ namespace Ledger.Simulation
 
             void Orders()
             {
-                var paid=Pay();
-                var services=tables.Has("services") ? tables.Rows("services") :
-                    tables.Rows("goods").Where((_,i)=>MarketOrder.ServiceSlot(tables,i));
-                var ids=services.Select(s=>Scalar.Text(s["id"])).ToArray();
-                int road=Array.IndexOf(ids,"haulage"), ship=Array.IndexOf(ids,"shipping");
-                int[] svc={road,road,road,Array.IndexOf(ids,"railfreight"),ship,ship};
+                var svc=modeService;
+                int road=svc[RouteUnits.Road],ship=svc[RouteUnits.Sea];
                 // Scoped to the campaign's current week through service settlement.
                 var freight=workspace.Freight;
                 // Network pooling groups across routes, so it uses one list per cell.
                 int blocks=Scalar.OptionalFlag(trade["network"])==true ? 1 : Blocks;
-                freight.Reset(S*ids.Length,activeCount,blocks);
+                int width=S*serviceCount;
+                freight.Reset(width,activeCount,blocks);
+                freight.Ranks=CargoRanks();
                 scratch.RemoveAnnotations<NativeTraders.FreightOrders>();
                 scratch.AddAnnotation(freight);
-                var reports=Cells.Buffer(ref workspace.Reports,blocks);
+                var room=freightRoom;
+                var cash=A(w.State["nations"]["ownersCash"]);
+                var bookings=workspace.Bookings??=new FreightBookings();
+                bookings.Begin(activeCount,blocks);
                 if(blocks==1)PostRange(0);
                 else System.Threading.Tasks.Parallel.For(0,blocks,PostRange);
+                // A merchant buys only what every leg of its route can carry.
+                bookings.Book(freight.Ranks,orders,waitingQty,room,activeCount,blocks);
+                var need=workspace.Need;
+                Spread(blocks,(begin,end)=>
+                {
+                    for(int k=begin;k<end;k++)
+                    {
+                        need[k]=bookings.Bought[k]>0 ? bookings.Bought[k]*rows[k].CostN : 0;
+                        if(bookings.Moved[k]>0)need[k]+=bookings.Moved[k]*
+                            (rows[k].FreightUnit*Tariffs.FxRate(book.Par,costs.NationOfEnd(rows[k].Dst),rows[k].Nation));
+                    }
+                });
+                var paid=Pay();
+                freight.Unserved=bookings.Leftover(orders,wishes,waitingQty,paid,width);
+                var reports=Cells.Buffer(ref workspace.Reports,blocks);
+                if(blocks==1)Finish(0);
+                else System.Threading.Tasks.Parallel.For(0,blocks,Finish);
+                void Spread(int count,Action<int,int> run)
+                {
+                    if(count<=1){run(0,activeCount);return;}
+                    System.Threading.Tasks.Parallel.For(0,count,b=>run(activeCount*b/count,activeCount*(b+1)/count));
+                }
                 void PostRange(int block)
                 {
-                    var changes=reports[block]??=new List<(int,string,double,string,double)>();
-                    changes.Clear();
-                    int offset=block*freight.Width;
+                    int offset=block*width;
                     int end=activeCount*(block+1)/blocks;
                     for(int k=activeCount*block/blocks;k<end;k++)
                     {
                         var r=rows[k]; var path=paths[k]; var u=units[k];
-                        double order=orders[k]*paid[k], waiting=waitingQty[k];
-                        r.Order = order; r.SeedFlow = freight.Seeds[k]=Math.Min(order,r.SeedAnchor);
-                        r.Unpaid = waiting-waiting*paid[k];
+                        bool posting=orders[k]>0 || waitingQty[k]>0 || wishes[k]>0;
                         int count=path.Legs.Length;
                         // The weekly fork owns these buffers. Every slot is
                         // overwritten below, including a possible sea extension.
@@ -294,11 +309,13 @@ namespace Ledger.Simulation
                         var fill=r.Fill?.Length==size?r.Fill:new double[size];
                         var overflow=r.FillRoad?.Length==count?r.FillRoad:new double[count];
                         var rail=r.FillRail2?.Length==count?r.FillRail2:new double[count];
-                        bool posting=order>0 || waiting>0;
+                        bookings.Open(block,k);
                         void Post(int state,int service,int slot,double a,double b)
                         {
                             if (service<0 || !posting) return;
-                            freight.Add(offset+state*ids.Length+service,k,k*64+slot,a,b);
+                            int cell=state*serviceCount+service;
+                            if(orders[k]>0 || waitingQty[k]>0)freight.Add(offset+cell,k,k*64+slot,a,b);
+                            if(a*b>0)bookings.Add(block,cell,a*b);
                         }
                         for (int i=0;i<count;i++)
                         {
@@ -315,8 +332,7 @@ namespace Ledger.Simulation
                                 Post(b>a ? edge.To : edge.From,service,i,share*(second?Math.Max(a,b):1),unitsHere);
                                 if (second) Post(b>a ? edge.From : edge.To,service,32+i,share*Math.Min(a,b),unitsHere);
                             }
-                            else if(posting && service>=0)
-                                freight.Add(offset+start*ids.Length+service,k,k*64+i,share,unitsHere);
+                            else Post(start,service,i,share,unitsHere);
                             rail[i]=buy && second ? 0 : 1;
                             if (share<1) Post(start,road,16+i,1-share,u.Road[i]);
                         }
@@ -326,7 +342,21 @@ namespace Ledger.Simulation
                             Post(path.Sea.Port,ship,count,r.SeaUnits,path.Sea.Steam ? 1 : .5);
                         }
                         r.Fill=fill; r.FillRoad=overflow; r.FillRail2=rail;
-
+                        bookings.Close(block,k,orders[k]+waitingQty[k],room,cash[r.Nation]>0);
+                    }
+                }
+                void Finish(int block)
+                {
+                    var changes=reports[block]??=new List<(int,string,double,string,double)>();
+                    changes.Clear();
+                    int end=activeCount*(block+1)/blocks;
+                    for(int k=activeCount*block/blocks;k<end;k++)
+                    {
+                        var r=rows[k];
+                        double order=bookings.Bought[k]*paid[k];
+                        r.Order = order; r.SeedFlow = freight.Seeds[k]=Math.Min(order,r.SeedAnchor);
+                        // Goods without a booking stay at their source unpaid.
+                        r.Unpaid = waitingQty[k]-bookings.Moved[k]*paid[k];
                         double flow=flows[k];
                         if (Blocked(r) && !prior[k]) changes.Add((k,"blocked",flow,r.Blocked,0));
                         double noted=r.Noted??double.NaN;
