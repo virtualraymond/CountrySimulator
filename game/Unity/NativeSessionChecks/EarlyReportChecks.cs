@@ -153,6 +153,276 @@ internal static class EarlyReportChecks
         early.Issue((JObject)command.DeepClone());
     }
 
+    static void Goods(CampaignSession session,string nation)
+    {
+        const string grain="ui/good|grain";
+        JObject Read(string route,bool hit,GoodsRequest? request=null)
+        {
+            session.ReuseGoods=false;
+            var expected=session.Inspect(route,false,()=>false,request);
+            int before=session.GoodsHits;
+            session.ReuseGoods=true;
+            var actual=session.Inspect(route,false,()=>false,request);
+            if(!JToken.DeepEquals(expected,actual) ||
+                !Annotations(expected,out _).SequenceEqual(Annotations(actual,out _)))
+                throw new InvalidDataException("Goods mismatch "+route+" "+Difference(expected,actual,"$"));
+            if(session.GoodsHits!=before+(hit?1:0))
+            {
+                var nodes=actual.DescendantsAndSelf().ToArray();
+                string annotations=string.Join(",",nodes.SelectMany(t=>t.Annotations<object>()).Select(a=>a.GetType().FullName).Distinct());
+                throw new InvalidDataException($"Unexpected Goods reuse {route} expected hit={hit} day={session.DisplayDay.Index} nodes={nodes.Length} objects={nodes.OfType<JObject>().Count()} annotations={annotations}");
+            }
+            return actual;
+        }
+        string beforeReads=Hash(session.Snapshot().Serialize());
+        var opening=Read(grain,false);
+        string other=(string)opening["commodities"].First(x=>(string)x["id"]!="grain")["id"];
+        var held=opening.DeepClone();
+        Read("ui/good|"+other,false);
+        ((JArray)Read(grain,true)["commodities"]).Clear();
+        Read(grain,true);
+        Read("ui/good",false);
+        Read("ui/good|missing-id",false);
+        Read(grain,false);
+        try
+        {
+            session.Inspect(grain,false,()=>true);
+            throw new InvalidDataException("Cancelled Goods read succeeded");
+        }
+        catch(OperationCanceledException) { }
+        Read(grain,true);
+        for(int tab=0;tab<4;tab++)
+        foreach(bool partners in new[]{false,true})
+        {
+            var selection=new GoodsRequest("grain","",tab,partners);
+            if(tab==1 && !partners)
+            {
+                // World requires both partner lists. The UI requests them together.
+                for(int i=0;i<2;i++)
+                    if((string)Read(grain,false,selection)["goodsFallback"]!="incomplete")
+                        throw new InvalidDataException("Expected incomplete Goods fallback without partners");
+                continue;
+            }
+            var projected=Read(grain,false,selection);
+            if(projected["goodsFallback"]!=null || (bool?)projected["goodsReport"]?["complete"]!=true)
+                throw new InvalidDataException($"Missing Goods projection tab={tab}, partners={partners}");
+            Read(grain,true,selection);
+        }
+        foreach(var bad in new[]{new GoodsRequest(other,"",1,false),new GoodsRequest("grain","",4,false)})
+            for(int i=0;i<2;i++)
+                if(Read(grain,false,bad)["goodsFallback"]==null)throw new InvalidDataException("Missing Goods fallback");
+        string state=(string)opening["states"].First(x=>(string)x!=(string)opening["capital"]);
+        var local=new GoodsRequest("grain",state,1,true);
+        string stateRoute=grain+"|"+state;
+        Read(stateRoute,false,local);
+        Read(stateRoute,true,local);
+        Read(stateRoute,false);
+        try
+        {
+            session.Inspect(stateRoute,false,()=>true,local);
+            throw new InvalidDataException("Cancelled typed Goods read succeeded");
+        }
+        catch(OperationCanceledException) { }
+        // Refresh the typed entry so the alternate tab evicts the untyped report.
+        var reference=Read(stateRoute,true,local);
+        var alternate=new GoodsRequest("grain",state,3,true);
+        var otherTab=Read(stateRoute,false,alternate);
+        var frozen=reference.DeepClone();
+        ((JArray)reference["commodities"]).Clear();
+        if(beforeReads!=Hash(session.Snapshot().Serialize()))throw new InvalidDataException("Goods reads changed save");
+        long day=session.DisplayDay.Index;
+        int version=session.OrderVersion;
+        void Miss(GoodsRequest selection,long index,int orders)
+        {
+            if(session.TryTakeGoods(stateRoute,selection,index,orders,out var miss) || miss!=null)
+                throw new InvalidDataException($"Unexpected Goods transfer day={index} orders={orders}");
+        }
+        Miss(local,day,version);
+        JObject taken;
+        // Pause inside the worker to prove the handoff does not require its monitor.
+        using(var entered=new ManualResetEventSlim())
+        using(var release=new ManualResetEventSlim())
+        {
+            var step=session.StartStep(false,7,()=>
+            {
+                entered.Set();
+                if(!release.Wait(TimeSpan.FromSeconds(10)))throw new TimeoutException("Blocked Goods transfer");
+                return false;
+            });
+            try
+            {
+                if(!entered.Wait(TimeSpan.FromSeconds(10)))throw new TimeoutException("Missing Goods worker");
+                Miss(local,day+1,version);
+                Miss(local,day,version+1);
+                Miss(new GoodsRequest("grain",state,2,true),day,version);
+                if(!session.TryTakeGoods(stateRoute,local,day,version,out taken))
+                    throw new InvalidDataException("Missing Goods transfer");
+                Miss(local,day,version);
+                release.Set();
+                step.GetAwaiter().GetResult();
+                if(session.DisplayDay.Index!=day || session.Clock.Next.Index!=day+7)
+                    throw new InvalidDataException("Max step did not pin the accepted Goods day");
+                if(!session.TryTakeGoods(stateRoute,alternate,day,version,out var after) ||
+                    !JToken.DeepEquals(otherTab,after) || !Annotations(otherTab,out _).SequenceEqual(Annotations(after,out _)))
+                    throw new InvalidDataException("Missing Goods transfer before acceptance");
+                Miss(alternate,day,version);
+                Miss(local,day,version);
+            }
+            finally
+            {
+                release.Set();
+                try { step.GetAwaiter().GetResult(); }
+                finally { session.AcceptStep(); }
+            }
+        }
+        Miss(local,day,version);
+        Miss(alternate,day,version);
+        Read(stateRoute,false,local);
+        session.StartStep(false,0,()=>false).GetAwaiter().GetResult();
+        Miss(local,session.DisplayDay.Index,session.OrderVersion);
+        session.AcceptStep();
+        if(!JToken.DeepEquals(frozen,taken) || !Annotations(frozen,out _).SequenceEqual(Annotations(taken,out _)))
+            throw new InvalidDataException("Transferred Goods changed across publications");
+        ((JArray)taken["commodities"]).Clear();
+        Read(stateRoute,false,local);
+        Read(stateRoute,true,local);
+        // A failed step must drop the pinned report even before the desk accepts it.
+        var cancelled=session.StartStep(false,7,()=>throw new OperationCanceledException());
+        try
+        {
+            cancelled.GetAwaiter().GetResult();
+            throw new InvalidDataException("Expected cancelled Goods step");
+        }
+        catch(OperationCanceledException)
+        {
+            Miss(local,session.DisplayDay.Index,version);
+        }
+        finally { session.AcceptStep(); }
+        Read(stateRoute,false,local);
+        // The first cancellation probe is at ReadPublished entry. Issue at the
+        // next one, inside Describe, before the report is eligible for admission.
+        int probes=0;
+        var market=new GoodsRequest("grain","",1,true);
+        session.Inspect(grain,false,()=>
+        {
+            if(++probes==2)
+                session.Issue(JObject.FromObject(new{kind="setTariffLevel",nation,args=new{good="grain",level=1}}));
+            return false;
+        },market);
+        if(probes<2 || session.OrderVersion!=version+1 || session.PendingOrders.Count==0)
+            throw new InvalidDataException("Goods read did not queue the concurrent order");
+        Read(grain,false,market);
+        Read(grain,true,market);
+        Read(stateRoute,false,local);
+        Read(stateRoute,true,local);
+        Read(grain,false);
+        Read(grain,true);
+        session.StartStep(false,1,()=>false).GetAwaiter().GetResult();
+        Miss(local,session.DisplayDay.Index,session.OrderVersion);
+        session.AcceptStep();
+        Read(grain,false);
+        Read(grain,true);
+        for(int i=0;i<2;i++)
+        {
+            session.StartStep(true,0,()=>false).GetAwaiter().GetResult();
+            session.AcceptStep();
+            Read(grain,false);
+            Read(grain,true);
+        }
+        if(!JToken.DeepEquals(opening,held))throw new InvalidDataException("Opening Goods report mutated");
+        Console.WriteLine($"Goods parity passed, {session.GoodsHits} hits");
+    }
+    static void GoodsHistory(string root,string content,string map,string nation)
+    {
+        const string route="ui/good|grain";
+        var market=new GoodsRequest("grain","",1,true);
+        static void Step(CampaignSession session,bool week=true)
+        {
+            session.StartStep(week,week?0:1,()=>false).GetAwaiter().GetResult();
+            session.AcceptStep();
+        }
+        static void Match(JObject expected,JObject actual,string label)
+        {
+            if(actual==null || !JToken.DeepEquals(expected,actual) ||
+                !Annotations(expected,out _).SequenceEqual(Annotations(actual,out _)))
+                throw new InvalidDataException($"Goods {label} differs "+(actual==null?"missing":Difference(expected,actual)));
+        }
+        static string State(CampaignSession session)=>Hash(session.Snapshot().Serialize());
+        JObject Check(CampaignSession reference,CampaignSession cached,string label)
+        {
+            string hash=State(reference);
+            if(hash!=State(cached) || !reference.PendingOrders.SequenceEqual(cached.PendingOrders,JToken.EqualityComparer))
+                throw new InvalidDataException($"Goods {label} continuation mismatch");
+            var expected=reference.Inspect(route,false,()=>false,market);
+            int hits=cached.GoodsHits;
+            Match(expected,cached.Inspect(route,false,()=>false,market),label);
+            if(cached.GoodsHits!=hits)throw new InvalidDataException($"Goods {label} stale hit");
+            try
+            {
+                cached.Inspect(route,false,()=>true,market);
+                throw new InvalidDataException($"Goods {label} ignored cancellation");
+            }
+            catch(OperationCanceledException) { }
+            Match(expected,cached.Inspect(route,false,()=>false,market),label);
+            if(cached.GoodsHits!=hits+1)
+            {
+                var nodes=expected.DescendantsAndSelf().ToArray();
+                throw new InvalidDataException($"Goods {label} expected repeat hit, nodes={nodes.Length}, objects={nodes.OfType<JObject>().Count()}, chars={expected.ToString(Newtonsoft.Json.Formatting.None).Length}");
+            }
+            if(hash!=State(reference) || hash!=State(cached))
+                throw new InvalidDataException($"Goods {label} reads changed save");
+            Console.WriteLine($"Goods {label} {hash}, hits={cached.GoodsHits}, pending={cached.PendingOrders.Count}");
+            return expected;
+        }
+        string save;
+        using(var reference=Fresh(Path.Combine(root,"reference"),content,map,nation))
+        using(var cached=Fresh(Path.Combine(root,"cached"),content,map,nation))
+        {
+            reference.ReuseGoods=false;
+            cached.ReuseGoods=true;
+            CampaignSession.EarlyRequest delayed=null;
+            JObject held=null;
+            for(int week=1;week<=53;week++)
+            {
+                Step(reference);
+                Step(cached);
+                if(week is 1 or 4 or 52 or 53)
+                {
+                    var expected=Check(reference,cached,$"week {week}");
+                    if(week==1)
+                    {
+                        held=expected;
+                        delayed=new CampaignSession.EarlyRequest(cached.DisplayDay.Index,route,false,market);
+                        cached.earlyRequest=delayed;
+                        try { Step(cached,false); }
+                        finally { cached.earlyRequest=null; }
+                        Step(reference,false);
+                    }
+                }
+                if(week==4)Match(held,delayed.result,"delayed week 1");
+            }
+            Step(reference,false);
+            Step(cached,false);
+            IssueBoth(reference,cached,JObject.FromObject(new{kind="setTariffLevel",nation,args=new{good="grain",level=1}}));
+            Check(reference,cached,"midweek");
+            save=cached.Snapshot().Serialize();
+        }
+        CampaignSession Reload(string name,bool reuse)
+        {
+            string path=Path.Combine(root,name);
+            var catalog=JArray.Parse(File.ReadAllText(Path.Combine(content,"catalog.json")));
+            var setup=new CampaignSetup(content,catalog.OfType<JObject>().Single(x=>(string)x["id"]==map));
+            return new CampaignSession(content,path,new SaveSlots(Path.Combine(path,"slots")),setup,new SaveEnvelope(save),false)
+                {AutosaveEnabled=false,ReuseGoods=reuse};
+        }
+        using var baseline=Reload("reference",false);
+        using var resumed=Reload("cached",true);
+        Check(baseline,resumed,"reload");
+        Step(baseline);
+        Step(resumed);
+        Check(baseline,resumed,"after reload close");
+    }
+
     static void Costs(CampaignSession session,string[] names)
     {
         Console.WriteLine("source,week,first_ms,second_ms");
@@ -184,6 +454,24 @@ internal static class EarlyReportChecks
     {
         string map=args.ElementAtOrDefault(3)??"earth1836";
         string nation=args.ElementAtOrDefault(4)??"usa";
+        if(args.ElementAtOrDefault(6)=="goods-history")
+        {
+            GoodsHistory(Path.Combine(args[0],"goods-history"),args[1],map,nation);
+            return;
+        }
+        if(args.ElementAtOrDefault(6)=="goods")
+        {
+            using var session=Fresh(Path.Combine(args[0],"goods"),args[1],map,nation);
+            Goods(session,nation);
+            return;
+        }
+        if(args.ElementAtOrDefault(6)=="goods-costs")
+        {
+            using var session=Fresh(Path.Combine(args[0],"goods-costs"),args[1],map,nation);
+            Costs(session,Enumerable.Repeat("ui/good|grain",10).ToArray());
+            Console.WriteLine($"Goods hits {session.GoodsHits}");
+            return;
+        }
         if(args.ElementAtOrDefault(6)=="costs")
         {
             using var session=Fresh(Path.Combine(args[0],"costs"),args[1],map,nation);

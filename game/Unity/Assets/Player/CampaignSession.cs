@@ -52,6 +52,7 @@ namespace Ledger.Player
         bool reading, repaying;
         JObject latest, displayed;
         SimulationDay displayedDay;
+        bool automaticStep;
         public JObject View => displayed ?? latest;
         public SimulationDay DisplayDay => displayed == null ? Clock.Next : displayedDay;
 
@@ -95,12 +96,13 @@ namespace Ledger.Player
 
         internal Task StartStep(bool week, int days, Func<bool> stopped)
         {
-            if (displayed != null) throw new InvalidOperationException("Step already running");
-            displayedDay = Clock.Next;
             int beforeStep;
             lock (orders)
             {
                 if (repaying) throw new InvalidOperationException("Repayment in progress.");
+                if (displayed != null) throw new InvalidOperationException("Step already running");
+                displayedDay = Clock.Next;
+                automaticStep = !week && days>0;
                 displayed = latest;
                 // A tooltip may still be reading the inbox. Orders accepted
                 // before this click belong to this opening, even in that case.
@@ -110,10 +112,18 @@ namespace Ledger.Player
             {
                 lock (worker)
                 {
-                    lock (orders)
-                        for (int i = 0; i < beforeStep; i++) transaction.Issue(orders.Dequeue());
-                    if (days == 0) Advance(week);
-                    else PlayDays(days, stopped);
+                    try
+                    {
+                        lock (orders)
+                            for (int i = 0; i < beforeStep; i++) transaction.Issue(orders.Dequeue());
+                        if (days == 0) Advance(week);
+                        else PlayDays(days, stopped);
+                    }
+                    catch
+                    {
+                        lock(orders) InvalidateGoods();
+                        throw;
+                    }
                 }
             });
         }
@@ -122,6 +132,8 @@ namespace Ledger.Player
         {
             lock (orders)
             {
+                InvalidateGoods();
+                automaticStep = false;
                 displayed = null;
                 FlushOrders();
                 if (displayedDay.Week != Clock.Next.Week) SyncPending();
@@ -301,6 +313,142 @@ namespace Ledger.Player
             latest = view;
         }
 
+        // The orders gate protects ownership only. No JSON traversal or copying under it.
+        // Each session fixes the viewer, content and map. A step pins the accepted day
+        // until acceptance, even when several private days finish first.
+        internal bool ReuseGoods = Environment.GetEnvironmentVariable("LEDGER_DISABLE_GOODS_REUSE") != "1";
+        internal int GoodsHits { get; private set; }
+        sealed class GoodsSnapshot
+        {
+            readonly string panel;
+            readonly GoodsRequest? request;
+            readonly long day;
+            readonly int version;
+            internal readonly JObject View;
+
+            internal GoodsSnapshot(string panel,GoodsRequest? request,long day,int version,JObject source)
+            {
+                this.panel=panel;
+                this.request=request;
+                this.day=day;
+                this.version=version;
+                View=(JObject)source.DeepClone();
+            }
+
+            internal bool Matches(string route,GoodsRequest? selection,long index,int order)
+            {
+                if(panel!=route || day!=index || version!=order || request.HasValue!=selection.HasValue)return false;
+                if(!request.HasValue)return true;
+                var a=request.Value;
+                var b=selection.Value;
+                return a.Good==b.Good && a.State==b.State && a.Tab==b.Tab && a.Partners==b.Partners;
+            }
+
+            internal static bool Fits(JObject source)
+            {
+                // Conservative allowance per JSON node plus UTF-16 storage. Decline
+                // unknown annotations and mutable values rather than sharing aliases.
+                long remaining=1024*1024-2048; // Include the snapshot and bounded route and request strings.
+                foreach(var token in source.DescendantsAndSelf())
+                {
+                    remaining-=token is JObject ? 1024 : 224;
+                    if(token is JProperty p)remaining-=2L*p.Name.Length;
+                    if(token is JValue value)
+                    {
+                        if(value.Value is string s)remaining-=2L*s.Length;
+                        else if(value.Value!=null && !value.Value.GetType().IsValueType)return false;
+                    }
+                    if(remaining<0)return false;
+                    // Parsed table labels carry immutable Json.NET source coordinates.
+                    if(token.Annotation<object>()!=null)
+                        foreach(var annotation in token.Annotations<object>())
+                            if(annotation.GetType().FullName!="Newtonsoft.Json.Linq.JToken+LineInfoAnnotation")return false;
+                }
+                return true;
+            }
+        }
+
+        GoodsSnapshot recentGood,previousGood;
+        long goodsGeneration;
+
+        void InvalidateGoods()
+        {
+            recentGood=previousGood=null;
+            goodsGeneration++;
+        }
+
+        GoodsSnapshot DetachGoods(string panel,GoodsRequest? request,long day,int version)
+        {
+            if(previousGood?.Matches(panel,request,day,version)==true)
+            {
+                var older=previousGood;
+                previousGood=null;
+                return older;
+            }
+            if(recentGood?.Matches(panel,request,day,version)!=true)return null;
+            var newest=recentGood;
+            recentGood=previousGood;
+            previousGood=null;
+            return newest;
+        }
+
+        internal bool TryTakeGoods(string panel,GoodsRequest request,long day,int orders,out JObject view)
+        {
+            view=null;
+            if(!System.Threading.Monitor.TryEnter(this.orders))return false;
+            try
+            {
+                if(!ReuseGoods || disposed || displayed==null || !automaticStep || displayedDay.WeekEnd ||
+                    displayedDay.Index!=day || orders!=OrderVersion || this.orders.Count!=0 || pendingOrders.Count!=0)return false;
+                view=DetachGoods(panel,request,day,orders)?.View;
+                return view!=null;
+            }
+            finally { System.Threading.Monitor.Exit(this.orders); }
+        }
+
+        JObject ReadGoods(NativeWorld w,string panel,GoodsRequest? request,Func<bool> stopped)
+        {
+            long day,generation;
+            bool accepted;
+            int version;
+            GoodsSnapshot snapshot;
+            lock(orders)
+            {
+                day=DisplayDay.Index;
+                version=OrderVersion;
+                generation=goodsGeneration;
+                // Issue may have queued an order since ReadPublished set reading.
+                // Until FlushOrders, its version is newer than the world being read.
+                accepted=displayed==null && orders.Count==0;
+                snapshot=accepted ? DetachGoods(panel,request,day,version) : null;
+            }
+            // An in-progress clone is exclusively worker-owned, even if a step starts.
+            JObject view;
+            if(snapshot!=null)
+            {
+                view=(JObject)snapshot.View.DeepClone();
+                GoodsHits++;
+            }
+            else
+            {
+                view=Describe(w,panel,false,stopped,request);
+                if(!accepted || (request.HasValue && (view["goodsFallback"]!=null ||
+                    (bool?)view["goodsReport"]?["complete"]!=true)) || !GoodsSnapshot.Fits(view))return view;
+                snapshot=new GoodsSnapshot(panel,request,day,version,view);
+            }
+            if(stopped?.Invoke()==true)throw new OperationCanceledException();
+            lock(orders)
+            {
+                if(!disposed && ReuseGoods && displayed==null && orders.Count==0 && generation==goodsGeneration &&
+                    version==OrderVersion && day==Clock.Next.Index)
+                {
+                    previousGood=recentGood;
+                    recentGood=snapshot;
+                }
+            }
+            return view;
+        }
+
         JObject Describe(NativeWorld w, string panel, bool omitHouseholds=false, Func<bool> stopped=null, GoodsRequest? goodsRequest=null)
         {
             void Check()
@@ -390,10 +538,13 @@ namespace Ledger.Player
         }
 
         public JObject Inspect(string panel) => Inspect(panel,false);
-        internal JObject Inspect(string panel,bool omitHouseholds) => ReadPublished(w=>Describe(w,panel,omitHouseholds));
+        internal JObject Inspect(string panel,bool omitHouseholds) => Inspect(panel,omitHouseholds,null);
 
         internal JObject Inspect(string panel,bool omitHouseholds,Func<bool> stopped,GoodsRequest? goodsRequest=null) =>
-            ReadPublished(w=>Describe(w,panel,omitHouseholds,stopped,goodsRequest),stopped);
+            ReadPublished(w=>ReuseGoods && !omitHouseholds && panel!=null && panel.Length<=256 &&
+                (panel=="ui/good" || panel.StartsWith("ui/good|",StringComparison.Ordinal))
+                ? ReadGoods(w,panel,goodsRequest,stopped)
+                : Describe(w,panel,omitHouseholds,stopped,goodsRequest),stopped);
 
         internal JObject Estimates(int week,Func<bool> stopped) =>
             ReadPublished(w=>(int)w.State["week"]==week ? construction.Estimates(w,nation,stopped) : null,stopped);
@@ -434,6 +585,7 @@ namespace Ledger.Player
                 lock (orders)
                 {
                     if (displayed != null) throw new InvalidOperationException("Wait for the simulation step to finish.");
+                    InvalidateGoods();
                     reading = repaying = true;
                 }
                 try
@@ -472,12 +624,13 @@ namespace Ledger.Player
             var order = CommandInbox.Label(command, nextSequence, true);
             lock (orders)
             {
+                InvalidateGoods();
                 orders.Enqueue(order);
                 pendingOrders.Add(order);
                 FlushOrders();
+                nextSequence++;
+                System.Threading.Interlocked.Increment(ref orderVersion);
             }
-            nextSequence++;
-            System.Threading.Interlocked.Increment(ref orderVersion);
         }
 
         internal SaveSlots.Campaign SaveInfo() =>
@@ -514,6 +667,7 @@ namespace Ledger.Player
             if (transaction.Next.Index != day.Index) throw new InvalidOperationException("Campaign clock mismatch");
             // Later days in a multi-day batch no longer match the displayed publication.
             earlyWindow=displayed!=null && displayedDay.Index==day.Index && !day.WeekEnd;
+            if(displayed==null)lock(orders) InvalidateGoods();
             try { LastStage = transaction.StepDay(); }
             finally { earlyWindow=false; }
         }
@@ -537,6 +691,7 @@ namespace Ledger.Player
             lock(worker)
             {
                 if (disposed) return;
+                lock(orders) InvalidateGoods();
                 autosave.GetAwaiter().GetResult();
                 transaction.Dispose();
                 disposed = true;
