@@ -1981,7 +1981,7 @@ namespace Ledger.Player
                         var options=(JObject)view["stateConstruction"];
                         var location=new JObject[]{state};
                         var present=new HashSet<string>(here.Select(x=>(string)x["type"]));
-                        var cards=here.Concat(options.Properties().Where(x=>!present.Contains(x.Name) && x.Name!="wagonyard").Select(x=>(JObject)x.Value)).ToList();
+                        var cards=here.Concat(options.Properties().Where(x=>!present.Contains(x.Name)).Select(x=>(JObject)x.Value)).ToList();
                         SyncBuildOrders(session.DisplayDay.Week);
                         void RenderCards(){
                             deck.Clear();
@@ -2125,7 +2125,7 @@ namespace Ledger.Player
                                     var option=options[type];
                                     if((double?)option?["room"] is double availableRoom)knownRoom[(type,sid)]=availableRoom;
                                     double sent=PendingRoom(type,sid);
-                                    string reason=session.Ended?"Campaign ended.":FixedBuildingNote(type)??((string)option?["reason"] switch {
+                                    string reason=session.Ended?"Campaign ended.":FixedBuildingNote(type)??((option==null?"fixed":(string)option["reason"]) switch {
                                         "not_own"=>"You do not control "+State(sid)+".",
                                         "locked" when (string)option["requiredTech"] is string tech=>"Research "+Name("techs",tech)+" first.",
                                         "locked" when t.Find("buildings",type) is JObject definition && (bool?)definition["start"]!=true &&

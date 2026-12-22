@@ -542,7 +542,7 @@ namespace Ledger.Player
             Button Tile(string name)=>dock.Query<Button>().ToList()
                 .FirstOrDefault(b=>b.Query<Label>().ToList().Any(x=>x.text==name));
             foreach(var (tab,building) in new[]{("Mines","Coal mine"),("Public","School"),("Town services","Tenements"),
-                ("Transport","Railway"),("Works","Clothing works"),("Land","Grain farm")})
+                ("Transport","Port"),("Works","Clothing works"),("Land","Grain farm")})
             {
                 await activate(dock.Query<Button>().ToList().FirstOrDefault(b=>b.text==tab));
                 if(Tile(building)==null)
