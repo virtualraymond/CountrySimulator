@@ -215,6 +215,7 @@ namespace Ledger.RealEarth
             if(z>4 && z<760)foreach(int i in order)StateName(i,false);
             foreach(var sea in waters)
             {
+                if(state.Americas && sea.location.X>0)continue;
                 float span=(float)sea.span*k;
                 float size=Mathf.Min(26*unit,span/(Width(sea.text)+.8f));
                 float alpha=Mathf.InverseLerp(11,17,size/unit)*Mathf.InverseLerp(.76f,.4f,span/(float)state.Width);

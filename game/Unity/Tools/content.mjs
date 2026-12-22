@@ -22,7 +22,7 @@ import { DIFFS } from '../../ui/screens/setup.js';
 import { FORK_NAMES, START } from '../../ui/screens/paths.js';
 import { saveContent } from './save-content.mjs';
 import { writeNativeData } from './native-data.mjs';
-import { MAPS } from '../../ui/session.js';
+import { MAPS } from './campaigns.mjs';
 import { loadSource, loadTables } from '../../data/load.js';
 import { canonicalJson, hashText } from '../../core/hash.js';
 
@@ -34,8 +34,6 @@ const nativeOnly=!process.argv[2] || process.argv.includes('--native-only') || c
   /(?:^|[\\/])StreamingAssets(?:[\\/]|$)/i.test(target);
 await mkdir(target, { recursive: true });
 if(campaignPreview&&(await readdir(target)).length)throw Error('Preview directory must be empty');
-if (MAPS.length !== 2 || MAPS[0].id !== 'earth1836' || MAPS[1].id !== 'aurelith')
-  throw Error('Expected Earth 1836 and Aurelith in campaign order');
 const selection=process.argv.find(v=>v.startsWith('--seed-map='))?.slice(11);
 const seedInput=process.argv.find(v=>v.startsWith('--seed-input='))?.slice(13);
 if ((selection || seedInput) && (!campaignPreview || !process.argv.includes('--simulation-only') ||
