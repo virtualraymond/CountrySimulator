@@ -80,6 +80,7 @@ namespace Ledger.Simulation
             public double Return,Hurdle,Trend,Buys,Makes,Signal;
             public double? Priority;
             public bool Fresh;
+            public double Fees;
             // The funding loop already owns this bid. Keep repricing state
             // here and expose it to report readers only when a report exists.
             public ForecastBook Book;
@@ -397,7 +398,8 @@ namespace Ledger.Simulation
             bool useBest=!(ringed && bid.Existing);
             double localRevenue=fresh?0:Revenue(false);
             double bestRevenue=useBest?Revenue(true):0;
-            double local=localRevenue,best=bestRevenue;
+            // Carriers also collect the state's cargo fee, per unit run like their sales.
+            double local=localRevenue+(fresh?0:bid.Fees),best=bestRevenue+(useBest?bid.Fees:0);
             void Charge(double cost)
             {
                 if(!fresh)local-=cost;
@@ -575,7 +577,6 @@ namespace Ledger.Simulation
             var output=new List<Bid>();
             var inputs=new ScoreInputs { World=w,Demand=demand,Prices=priceScan,Goods=ng,
                 SellOrders=sellOrders,HasLocal=hasLocal,PrivateRank=privateRank,Need=need,Confidence=conf };
-            double[] railCapacity=null;
             var audit=scratch?.Annotation<NativeInvestmentAudit>();
             // Unbuilt proposals avoid mutable building metrics. Resolve
             // every lazy lookup before the join, including national demand.
@@ -692,10 +693,8 @@ namespace Ledger.Simulation
                     }
                     double crew=bill.CrewWeeks;
                     double duration=bill.Years(rate,Math.Min(fill,pointFill));
-                    if(type=="railway" && x["legs"] is JObject &&
-                        RailCandidates(w,t,recipes,s,host==n?null:host,row,r,conf,need,cost,signal,duration,output,privateRank?fc:null,report,audit?.Deferred==true,ref railCapacity)) continue;
-                    // Regular projects also depend on the inputs of the local
-                    // construction sector. Rail lines use their own bill above.
+                    // Projects also depend on the inputs of the local
+                    // construction sector.
                     if(pointShortage) signal=1;
                     bool fresh=all[i]<=0 && !(demand.Live(s,j)>0);
                     bool ringed=natCap[j]>0 && !fresh;
@@ -709,6 +708,7 @@ namespace Ledger.Simulation
                     // A detailed report exposes its bid to subsequent UI requests.
                     var bid=report || rows==null ? new Bid() : rows.Take();
                     bid.ScanOrder=output.Count;
+                    bid.Fees=Infrastructure.LevelFees(w,s,type);
                     bid.Keys=Keys(r);
                     bid.Inputs=inputs;bid.Recipe=r;bid.Current=current;
                     bid.TypeIndex=j;bid.Main=main;bid.CrewWeeks=crew;

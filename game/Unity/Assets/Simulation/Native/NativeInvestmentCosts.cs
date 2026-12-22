@@ -263,7 +263,6 @@ namespace Ledger.Simulation
         internal sealed class SiteRows
         {
             readonly Dictionary<int,List<JToken>> hosts=new(), states=new(), owners=new(), orders=new();
-            internal readonly RailPipeline Rail=new();
             internal readonly HashSet<int> Busy=new();
             int next;
             static void Add(Dictionary<int,List<JToken>> map,int id,JToken row)
@@ -294,8 +293,6 @@ namespace Ledger.Simulation
                     Add(states,s,site);
                     if(Scalar.OptionalInteger(site["owner"]) is int owner)Add(owners,owner,site);
                     if(site["retool"] is JObject tool && Live(site)) Busy.Add(Scalar.Integer(tool["b"]));
-                    if(Scalar.Text(site["type"])!="railway" || !(Scalar.OptionalInteger(site["leg"]) is int leg)) continue;
-                    if(Live(site))Rail.Add(leg,Scalar.Real(site["size"]));
                 }
             }
             internal IEnumerable<JToken> Rows(int key) =>

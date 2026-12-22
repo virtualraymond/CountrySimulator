@@ -198,15 +198,17 @@ export function build({ legacy = read('tools/methods-legacy.json'), goods = read
   /** { inputs, outputs } of a V3 recipe at our units; a service building's goods at the one money rate svcK */
   function convert(b, p, signed) {
     const k = svcK[b];
-    const side = (m) => {
+    const side = (m, out) => {
       const r = {};
       for (const [g, q] of Object.entries(m)) {
-        const o = ourGood(g);
-        r[o] = (r[o] ?? 0) + (k != null ? k * q * V3P[g] / price[o] : q * V3P[g] / V3P[v3Of(o)] * V3_QTY * W2M);
+        // Railways sell the good transportation at Victoria 3's own quantities (Raymond, 22 Dec 2026).
+        const rail = out && b === 'railway' && g === 'transportation';
+        const o = rail ? g : ourGood(g);
+        r[o] = (r[o] ?? 0) + (rail ? q * V3_QTY * W2M : k != null ? k * q * V3P[g] / price[o] : q * V3P[g] / V3P[v3Of(o)] * V3_QTY * W2M);
       }
       return Object.entries(r).map(([good, v]) => ({ good, qty: r3(v) })).filter((x) => (signed ? x.qty !== 0 : x.qty > 0));
     };
-    return { inputs: side(p.in), outputs: side(p.out) };
+    return { inputs: side(p.in), outputs: side(p.out, true) };
   }
   const staffOf = (emp) => {
     const r = {};

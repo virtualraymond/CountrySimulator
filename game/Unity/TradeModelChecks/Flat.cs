@@ -81,6 +81,19 @@ static class FlatCampaign
                 exporting.Add(from); importing.Add(to);
             }
             int busy=0; for(int s=0;s<used.Length;s++)if(used[s]>.9*(basic[s]+rail[s]+port[s]))busy++;
+            int G=tables["goods"].Count,tr=tables["goods"].IndexOf("transportation");
+            var asked=C(w.State["markets"]["localWanted"]); var waiting=C(w.State["markets"]["localWait"]); var price=C(w.State["markets"]["price"]);
+            double ask=0,got=0,worth=0,offered=0;var sells=C(w.State["markets"]["sellOrd"]);
+            for(int s=0;s<used.Length;s++){int i=s*G+tr;ask+=asked[i];offered+=sells[i];got+=Math.Max(0,asked[i]-waiting[i]);worth+=asked[i]*price[i];}
+            double railSales=0,portSales=0;
+            foreach(var b in (JArray)w.State["buildings"])
+            {
+                string type=(string)b["type"];
+                if(type!="railway" && type!="port" || b["acct"]==null)continue;
+                double revenue=WeeklyAccount.Optional(b["acct"],WeeklyAccount.Field.Revenue)??0;
+                if(type=="railway")railSales+=revenue; else portSales+=revenue;
+            }
+            Console.WriteLine($"week {week} transportation: asked {ask:F0} sold {got:F0} price {(ask>0?worth/ask:0):F3} offered {offered:F0} urban centres {((JArray)w.State["buildings"]).Count(b=>(string)b["type"]=="urban_centre")} railways {((JArray)w.State["buildings"]).Count(b=>(string)b["type"]=="railway")}; port revenue {portSales:F1} railway revenue {railSales:F1}");
             double fees=0,railFee=0,portFee=0,roadFee=0;
             for(int i=0;i<list.Count;i++)
             {

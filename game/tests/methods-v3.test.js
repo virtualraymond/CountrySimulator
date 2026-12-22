@@ -32,14 +32,16 @@ const staffWant = (emp) => { const r = {}; for (const [p, q] of Object.entries(e
 
 test('every row that names a V3 production method has its recipe and staff: inputs, outputs (not services) and staff / 1000', { skip: !V3 }, () => {
   let n = 0;
-  const kOf = (b) => { const [row, pm] = SERVICE_BASE[b] ?? []; if (!row) return null; const r = methods.find((m) => m.id === row); return r.outputs.reduce((a, o) => a + o.qty * price[o.good], 0) / val3(V3.pms[pm].out); };
+  // Railways sell a good now, so their input scale comes from the row of before, as in the generator.
+  const before = JSON.parse(fs.readFileSync(new URL('../tools/methods-prev.json', import.meta.url), 'utf8')).methods;
+  const kOf = (b) => { const [row, pm] = SERVICE_BASE[b] ?? []; if (!row) return null; const r = (b === 'railway' ? before : methods).find((m) => m.id === row); return r.outputs.reduce((a, o) => a + o.qty * price[o.good], 0) / val3(V3.pms[pm].out); };
   for (const r of [...methods, ...steps]) {
     if (!r.v3pm) continue;
     const p = V3.pms[r.v3pm];
     assert.ok(p, `${r.id}: ${r.v3pm} is a V3 production method`);
     const k = kOf(r.building), isStep = !!r.delta, d = isStep ? r.delta : r;
     sameMap(asMap(d.inputs), expectSide(p.in, k, isStep), `${r.id} inputs`);
-    if (r.building !== 'construction' || isStep) sameMap(asMap(d.outputs), expectSide(p.out, k, isStep), `${r.id} outputs`);
+    if (r.building !== 'construction' || isStep) sameMap(asMap(d.outputs), r.building === 'railway' ? Object.fromEntries(Object.entries(p.out).map(([g, q]) => [g, Math.round(q * V3_QTY * W2M * 1000) / 1000])) : expectSide(p.out, k, isStep), `${r.id} outputs`);
     sameMap(asMap(d.staff), staffWant(p.emp), `${r.id} staff`);
     n++;
   }

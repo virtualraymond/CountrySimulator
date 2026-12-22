@@ -161,32 +161,26 @@ namespace Ledger.Simulation
             return 1+sum;
         }
 
-        internal static JArray Freight(NativeWorld w,JObject scratch,int n,int[] states,Recipes recipes)
+        // Where space is short: a railway, or a port on the coast. Every coastal
+        // land block without a port also needs one.
+        internal static JArray Freight(NativeWorld w,int[] states)
         {
-            var x=w.State;
+            var needs=new JArray();
             var t=NativeData.Tables(w.Data);
-            var input=new ProductionInputs(x,t,recipes,plan:scratch.Annotation<ProductionPlan>(),native:w);
-            var services=new[]{"haulage","shipping","railfreight"}.Select(recipes.ServiceIndex).ToArray();
-            var firms=new JArray();
-            foreach(var b in NativeAi.Hosts(w,scratch).Firms[n])
-            {
-                int s=Scalar.Integer(b["state"]);
-                if(Flag(b["closed"]) || !(Scalar.OptionalReal(b["capacity"])>0) || Owner(w,s)!=n) continue;
-                if(!recipes.ForBuilding(b).Outputs.Any(o=>o.IsService && services.Contains(o.Index))) continue;
-                firms.Add(new JObject { ["s"]=s, ["type"]=b["type"], ["method"]=b["method"],
-                    ["capacity"]=b["capacity"],["moth"]=Scalar.OptionalReal(b["moth"])??0,
-                    ["bloc"]=Bloc(w,n,Scalar.Text(b["type"])),["scale"]=input.EconomyOfScale(b) });
-            }
-            var ports=NativeAi.Hosts(w,scratch).Ports(w);
-            var rows=new JArray();
+            var blocks=TradeBlocks.For(w);
+            void Add(int s,string type,double ratio) => needs.Add(new JObject { ["s"]=s,["type"]=type,["ratio"]=ratio,["size"]=1 });
+            bool Coastal(int s) => t["states"][s]["seaZone"] is JToken zone && zone.Type!=JTokenType.Null;
+            var done=new HashSet<int>();
             foreach(int s in states)
             {
-                var row=new JArray(s);
-                foreach(int k in services) row.Add(k<0?0:At(w,x["services"]["demand"],s*recipes.ServiceCount+k));
-                row.Add(ports[s]); row.Add(At(w,x["legs"]["portUsed"],s)); row.Add(At(w,x["legs"]["held"],s*4+3));
-                rows.Add(row);
+                int block=blocks.Of[s];
+                if(Coastal(s) && blocks.PortState[block]<0 && done.Add(block))Add(s,"port",0);
+                double ratio=Infrastructure.Cover(w,s);
+                if(!(ratio<1))continue;
+                Add(s,"railway",ratio);
+                if(Coastal(s))Add(s,"port",ratio);
             }
-            return (JArray)CarrierNeeds.Run(new JObject { ["states"]=rows,["firms"]=firms },t)["needs"];
+            return needs;
         }
 
         static bool Paused(NativeWorld w,int n)
@@ -254,12 +248,12 @@ namespace Ledger.Simulation
             }
             else
             {
-                if(x["legs"]?["held"] is not JObject) return;
-                foreach(JObject item in Freight(w,scratch,n,states,recipes))
+                if(x["infra"] is not JObject) return;
+                foreach(JObject item in Freight(w,states))
                 {
                     int s=Scalar.Integer(item["s"]); string type=Scalar.Text(item["type"]);
                     if(Busy(s,type)) continue;
-                    if(type!="railway") item["room"]=NativeConstruction.LimitRoom(w,s,type)-NativeInvestment.QueuedLevels(w,s,type);
+                    item["room"]=NativeConstruction.LimitRoom(w,s,type)-NativeInvestment.QueuedLevels(w,s,type);
                     rows.Add(item);
                 }
                 packet["step"]=3; packet["critical"]=.8;

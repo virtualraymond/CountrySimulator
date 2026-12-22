@@ -41,7 +41,7 @@ namespace Ledger.Simulation
         public static JObject QueuedCheck(NativeWorld w,JArray reasons,JObject scratch,int n,JObject q)
         {
             string type=Scalar.Text(q["type"]);
-            if(Scalar.OptionalInteger(q["leg"])>=0 || type=="railway" || type=="construction" || Yes(q["freight"]))
+            if(Scalar.OptionalInteger(q["leg"])>=0 || type=="construction" || Yes(q["freight"]))
                 return new JObject { ["size"]=q["size"] };
             var bids=QueuedBids(w,reasons,scratch,n,q);
             int state=Scalar.Integer(q["state"]);

@@ -88,6 +88,27 @@ namespace Ledger.Simulation
             building["method"]?.Type==JTokenType.String && all.TryGetValue(Scalar.Text(building["method"]),out double v) ? v :
                 all.TryGetValue(type,out double first) ? first : 0;
 
+        static double Saved(NativeWorld w,string key,int s) =>
+            w.State["infra"]?[key] is JObject column && w.Column<double>(column) is var values && s<values.Length ? values[s] : 0;
+
+        // Public works order more infrastructure when a fifth more cargo would not fit.
+        internal static double Cover(NativeWorld w,int s)
+        {
+            double used=Saved(w,"used",s),supply=Saved(w,"basic",s)+Saved(w,"rail",s)+Saved(w,"port",s);
+            return used>0 ? supply/(1.2*used) : double.PositiveInfinity;
+        }
+
+        // Fees one more railway or port level would earn a week. Carriers split a
+        // state's fees by the space each supplies.
+        internal static double LevelFees(NativeWorld w,int s,string type)
+        {
+            if(type!="railway" && type!="port" || w.State["infra"]==null)return 0;
+            var all=Levels(NativeData.Tables(w.Data));
+            double level=(all.TryGetValue(type,out double v) ? v : 0)*PerInfra;
+            double supply=Saved(w,"basic",s)+Saved(w,"rail",s)+Saved(w,"port",s);
+            return supply+level>0 ? 2*Saved(w,"half",s)*Saved(w,"used",s)*level/(supply+level) : 0;
+        }
+
         // Ends below zero are overseas and use no space here.
         internal bool Fits(int src,int dst,double bulk) =>
             (src<0 || Used[src]+bulk<=Supply[src]+1e-9) && (dst<0 || Used[dst]+bulk<=Supply[dst]+1e-9);
