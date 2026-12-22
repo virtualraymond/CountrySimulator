@@ -52,7 +52,7 @@ A method is listed when it averages at least `--min-calls-per-week` calls (defau
 
 An explicit `[Profile]` attribute keeps its probe. Other listed methods appear in the manifest and the report's **Excluded** view with reason `budget`, and the report header counts them. The Weaver writes `manifest.budget.json` beside the manifest with the list path, rule, matched count and unknown keys. run.json or player.json records the list path and SHA-256.
 
-The time of an excluded method moves into its callers' self time, or goes unmeasured where no caller has a probe. The effect of a budget on profiler overhead is unmeasured. A capture made with a budget holds no calls for the excluded methods, so a list built from it omits them. Compare captures only when they used the same list.
+The time of an excluded method moves into its callers' self time, or goes unmeasured where no caller has a probe. The effect of a budget on profiler overhead is unmeasured. A capture made with a budget holds no calls for the excluded methods, so a list built from it omits them. Compare captures only when they used the same list. `report.py` enforces this for `--repeat`: a repeat whose `run.json` exclude sha256 differs is refused. Clean baselines carry no list and are accepted.
 
 ## Check correctness on .NET 8
 
@@ -110,7 +110,7 @@ python "$tool/report.py" "$scratch/standard-1" --repeat "$scratch/standard-2" --
 python "$tool/report.py" "$scratch/standard-1" --compare "$scratch/earlier-standard"
 ```
 
-Open report.html offline or use report.json and hotspots.csv. Comparison adds comparison.csv. Week 0 aggregates recorded weeks. Compare complete profiles by signature across revisions with identical mode, backend, configuration, scenario, seed, weeks and final world hash. Use alternating clean and profiled runs of the same revision for overhead. Repeat each option once per additional run. Overhead uses the ratio of median measured elapsed times and includes legacy Earth tracing in profiled players. A profile alone cannot prove a speedup.
+Open report.html offline or use report.json and hotspots.csv. Comparison adds comparison.csv. Week 0 aggregates recorded weeks. Compare complete profiles by signature across revisions with identical mode, backend, configuration, scenario, seed, weeks and final world hash. Use alternating clean and profiled runs of the same revision for overhead. Repeat each option once per additional run. Overhead uses the ratio of median measured elapsed times and includes legacy Earth tracing in profiled players. A profile alone cannot prove a speedup. report.html opens with stage timers, workload counters and the unattributed share (self over inclusive time of `WeeklySchedule.Run`, all, ordinary and month-end weeks), then ordinary against month-end medians. The method sections follow, labelled as including probe cost.
 
 - run.json stores capture settings, metric definitions and completion. manifest.json maps included IDs to signatures and staged source locations and records selection reasons. IDs are local to each build.
 - weeks.csv records wall time, GC deltas, allocation availability and dropped samples. methods.csv records per-thread calls, inclusive time, self time, maximum, bytes and suspensions. Times use nanoseconds. Self excludes measured children on the same thread. Parallel totals overlap and can exceed wall time. Iterator suspension excludes time between yields.
@@ -140,3 +140,7 @@ python Unity/MethodProfiler/Weaver/check.py
 dotnet run --project Unity/MethodProfiler/RuntimeTests
 dotnet run --project Unity/MethodProfiler/RuntimeTests -p:CleanCheck=true
 ```
+
+## Windows CPU sampling (unverified)
+
+`sample_player.ps1` wraps one `player_launch.ps1` capture in a Windows Performance Recorder CPU sampling session (`wpr -start CPU -filemode`, stopped to `cpu.etl` in the capture folder), then `sample_report.py` exports samples with `xperf -a dumper` using only the player's local `GameAssembly.pdb` (no symbol server) and writes `cpu_samples.csv`, `sample_summary.json` and `sample.html` (top 40 functions by self samples; IL2CPP names demangled heuristically). It takes the same parameters as `player_launch.ps1`, needs an elevated shell, a profiling hold in STATUS and a light or clean Master build with its `Ledger_BackUpThisFolder_ButDontShipItWithYourGame` folder. It has never been run: the dumper layout, symbol resolution, trace size and sampling overhead are unverified and unmeasured. `test_sample_report.py` covers the reader on a synthetic fixture only. Only Raymond starts a sampling run.
