@@ -69,7 +69,7 @@ Late weeks took less time in every pair, but two pairs under changing load canno
 [Codex benchmark](../../../../.agents/skills/runtime-benchmark/SKILL.md) and [Claude benchmark](../../../../.claude/skills/runtime-benchmark/SKILL.md) link the performance reference that indexes this report.
 
 - Change — Use [Program.cs](Program.cs) and [Replay.csproj](Replay.csproj) to compare two versions of the route search on one world without game time. [collect.py](collect.py) turns logs named `t-WORLD-NN-BUILD.txt` into a table, and [summary.py](summary.py) reports medians per pair.
-- Verification — Run `python -B summary.py times.csv` from this folder. It prints the frozen-world medians and rejects a file with an incomplete pair. Run `python -B player_summary.py player-weeks.csv` for the player table. It rejects missing weeks.
+- Verification — Run `python -B summary.py times.csv` from this folder. It prints the frozen-world medians and rejects a file with an incomplete pair. Run [player_summary.py](player_summary.py) with `python -B player_summary.py player-weeks.csv` for the player table. It rejects missing weeks.
 - Limits — No player timing or hash comparison beyond 20 weeks. Random price changes stand in for real weeks. Saves came from the older trade rules. The delivered merge itself was not replayed, though its three route files are identical to the replayed code.
 - Maintenance — Added this report to the [performance reference](../../reference/performance.md#freight-and-trade). The [trade design](../../reference/trade.md) needed no change because no rule or file role changed.
 
