@@ -11,6 +11,10 @@
   "pillow": "13.0.0"
  },
  "uses": {
+  "nativeHud": [
+   96,
+   176
+  ],
   "queueEdge": [
    49,
    98
@@ -75,9 +79,9 @@
   ]
  },
  "totals": {
-  "images": 879,
-  "files": 2446,
-  "bytes": 37477444,
+  "images": 935,
+  "files": 2558,
+  "bytes": 40591350,
   "firstScreenBytes": 6290818
  },
  "images": [
@@ -14517,6 +14521,1798 @@
     }
    ],
    "marketGood": true
+  },
+  {
+   "id": "hud-alert",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/alert.png",
+   "sourceSize": [
+    436,
+    433
+   ],
+   "sourceHash": "2265bd5ebbd97cdfd6d3178441b20da7d800b6c7895edbc7657bdd7b8ffc4d06",
+   "settings": "bf120257ed351002-trim1",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 96,
+     "height": 110,
+     "file": "hud/hud-alert-96.webp",
+     "bytes": 16304,
+     "hash": "d5aa2d98266b5b7a2348aded80c3abab2780f91a4d537ecda56b86ee02d543eb"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 176,
+     "height": 202,
+     "file": "hud/hud-alert-176.webp",
+     "bytes": 49424,
+     "hash": "ce77d358624d6ed2808a179571f88ed71bf7e0e641bd2ca83609ee26ff7fefad"
+    }
+   ]
+  },
+  {
+   "id": "hud-army",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/army.png",
+   "sourceSize": [
+    436,
+    423
+   ],
+   "sourceHash": "00c2c5205aaa8a119aab0df0f0e760753ae6afbe18c248f217d804d3b1c286b2",
+   "settings": "bf120257ed351002-trim1",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 96,
+     "height": 114,
+     "file": "hud/hud-army-96.webp",
+     "bytes": 14608,
+     "hash": "627d626a1dd0a88bde75d88eba61c5d936e59d6b9faf436afc4be01917aa2c13"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 176,
+     "height": 209,
+     "file": "hud/hud-army-176.webp",
+     "bytes": 40696,
+     "hash": "0c185d0cefa93706f07940959b7c1708ffb12aebce6bd12ff8c9858080a66e0c"
+    }
+   ]
+  },
+  {
+   "id": "hud-authority",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/authority.png",
+   "sourceSize": [
+    369,
+    415
+   ],
+   "sourceHash": "07b77648b412515b9ca5c4059a7976330a4ae30170ff019de01f09f36e018f74",
+   "settings": "bf120257ed351002-trim1",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 96,
+     "height": 108,
+     "file": "hud/hud-authority-96.webp",
+     "bytes": 16330,
+     "hash": "75106147bff6b99b7132973e3a95f83e961a8366f40a5758a9303c9b8e56524e"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 176,
+     "height": 199,
+     "file": "hud/hud-authority-176.webp",
+     "bytes": 48508,
+     "hash": "1b4f85313ebf343698b4f03a927c01483f25948b2e2b68ff793c020bae96835e"
+    }
+   ]
+  },
+  {
+   "id": "hud-briefcase",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/briefcase.png",
+   "sourceSize": [
+    426,
+    403
+   ],
+   "sourceHash": "3dc01af28645e98d4858f55011e0c6ec16a0725381134ca547b7be44f2dcee08",
+   "settings": "bf120257ed351002-trim1",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 96,
+     "height": 88,
+     "file": "hud/hud-briefcase-96.webp",
+     "bytes": 14576,
+     "hash": "127bb1459fc8a79d6d29e0b80246383c489c61ef15ea5406d440237ed19ef6de"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 176,
+     "height": 161,
+     "file": "hud/hud-briefcase-176.webp",
+     "bytes": 44844,
+     "hash": "c64bdd45b90aa696f3a446abe87d10c3d11d6d3b39534d65f56eede57b8eeb82"
+    }
+   ]
+  },
+  {
+   "id": "hud-budget",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/budget.png",
+   "sourceSize": [
+    408,
+    397
+   ],
+   "sourceHash": "f7853a880ac45785e9fd08bc686636d7c0031460f8d13693f2a68b69ffebf686",
+   "settings": "bf120257ed351002-trim1",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 96,
+     "height": 70,
+     "file": "hud/hud-budget-96.webp",
+     "bytes": 11814,
+     "hash": "506eefe9fa7d4a3f97a2d4f3a8fa007f2d9bd4d0953e4db3870ada99940dfbfa"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 176,
+     "height": 128,
+     "file": "hud/hud-budget-176.webp",
+     "bytes": 35470,
+     "hash": "6a29d7e5dfe2956065bb9720fdfdfb9a4cc69e3d811b4b6655cd5a3d66f48561"
+    }
+   ]
+  },
+  {
+   "id": "hud-bureaucracy",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/bureaucracy.png",
+   "sourceSize": [
+    439,
+    415
+   ],
+   "sourceHash": "ec61ecb375f57d2528e70fad0f743014cb6b52804f67fe204346afd66494c59e",
+   "settings": "bf120257ed351002-trim1",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 96,
+     "height": 100,
+     "file": "hud/hud-bureaucracy-96.webp",
+     "bytes": 15608,
+     "hash": "e9a530c7e3a66106968fc04f776617bc5104e7fbaeb701b75968d572af9b4060"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 176,
+     "height": 182,
+     "file": "hud/hud-bureaucracy-176.webp",
+     "bytes": 46022,
+     "hash": "94f7f7dc0788c8b8c392ecf1ebb79a4238e81ef96c41a9b8f51389a7ff5e0612"
+    }
+   ]
+  },
+  {
+   "id": "hud-construction-bricks",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/construction-bricks.png",
+   "sourceSize": [
+    408,
+    439
+   ],
+   "sourceHash": "9777c766df93cc250b4b5e4611d717a3aa7e6efc158b00e0a98590b5c8b382fa",
+   "settings": "bf120257ed351002-trim1",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 96,
+     "height": 73,
+     "file": "hud/hud-construction-bricks-96.webp",
+     "bytes": 12348,
+     "hash": "7f3a25fa23c71a7a204d5e3f76e4b2ea7cc6176839210d7f8cc4bcf6a2b3214e"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 176,
+     "height": 134,
+     "file": "hud/hud-construction-bricks-176.webp",
+     "bytes": 37634,
+     "hash": "c6b5a59cd9745f90f5fc83b755197271a004c3f847a610413dbeec0d74976a8c"
+    }
+   ]
+  },
+  {
+   "id": "hud-construction-crane",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/construction-crane.png",
+   "sourceSize": [
+    402,
+    439
+   ],
+   "sourceHash": "a794dc5d80b40000b1e147a1c8dfadadb127e2457dedfe3819ed6cf90f3a47a4",
+   "settings": "bf120257ed351002-trim1",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 96,
+     "height": 83,
+     "file": "hud/hud-construction-crane-96.webp",
+     "bytes": 12196,
+     "hash": "9b7245b9f8a04a2d1b6440bee325b8f5ba48304af79c62eb8e3f8731083aa94b"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 176,
+     "height": 153,
+     "file": "hud/hud-construction-crane-176.webp",
+     "bytes": 34150,
+     "hash": "44f1c0be4588d6700a60bf4fae9616d348c27db4394a56b793c6d188af50517c"
+    }
+   ]
+  },
+  {
+   "id": "hud-culture",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/culture.png",
+   "sourceSize": [
+    404,
+    451
+   ],
+   "sourceHash": "8287d0792c0ca90110fa11aa83359932c3ca0296a3d59ded07dd7784a5ec9d70",
+   "settings": "bf120257ed351002-trim1",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 96,
+     "height": 84,
+     "file": "hud/hud-culture-96.webp",
+     "bytes": 13690,
+     "hash": "2afc5cd913fd52ececd395443e24a280b590dfdb13f0de86b535448a0f74cfed"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 176,
+     "height": 153,
+     "file": "hud/hud-culture-176.webp",
+     "bytes": 39930,
+     "hash": "7d37bfcd58752336ddcfba7efa0519248c01a49042652f9273e6e669a0aef00f"
+    }
+   ]
+  },
+  {
+   "id": "hud-diplomacy",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/diplomacy.png",
+   "sourceSize": [
+    442,
+    406
+   ],
+   "sourceHash": "a75d2159270d1d91b9fd54f99c7a39fe3e55d6f12008b79b12ee2346dc8a132e",
+   "settings": "bf120257ed351002-trim1",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 96,
+     "height": 100,
+     "file": "hud/hud-diplomacy-96.webp",
+     "bytes": 11672,
+     "hash": "f84f4cdb278c80813866c9c0df5a60802ce357abdddaffb460d42ea99e6b5973"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 176,
+     "height": 184,
+     "file": "hud/hud-diplomacy-176.webp",
+     "bytes": 35018,
+     "hash": "f44a3a14890e896b2d258139b4bfd8556880421c312f3129342983b8675996f9"
+    }
+   ]
+  },
+  {
+   "id": "hud-diplomacy-lens",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/diplomacy-lens.png",
+   "sourceSize": [
+    383,
+    436
+   ],
+   "sourceHash": "b2e50df6b9cd3f54935b6f73452141ff300a4b9477a90f4615b5dba51dfd3595",
+   "settings": "bf120257ed351002-trim1",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 96,
+     "height": 95,
+     "file": "hud/hud-diplomacy-lens-96.webp",
+     "bytes": 14706,
+     "hash": "8384d3b2e6d74e5e2d73adab5aa345f3e222f503745a488f8bbd344253297188"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 176,
+     "height": 175,
+     "file": "hud/hud-diplomacy-lens-176.webp",
+     "bytes": 44268,
+     "hash": "564adbdd7eb53f413412df225c8ab2bab2429a63b0cc398650f62045304b1c7c"
+    }
+   ]
+  },
+  {
+   "id": "hud-disabled",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/frames/disabled.png",
+   "sourceSize": [
+    423,
+    442
+   ],
+   "sourceHash": "29feb3586718f26c0e5b49c555635b04a94e55ad16775fe0b073e79e3975ec32",
+   "settings": "bf120257ed351002-trim1",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 96,
+     "height": 98,
+     "file": "hud/hud-disabled-96.webp",
+     "bytes": 11354,
+     "hash": "ebbefbccc9366b6070cb0e166379182709ee3f594c25a41ecaef773962cb172d"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 176,
+     "height": 179,
+     "file": "hud/hud-disabled-176.webp",
+     "bytes": 34300,
+     "hash": "e68ee540dcf41225fe5b5689ab87a2ddbd59f3cc4a42112d1dff60081e428026"
+    }
+   ]
+  },
+  {
+   "id": "hud-favourite",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/favourite.png",
+   "sourceSize": [
+    444,
+    439
+   ],
+   "sourceHash": "5cb09de312e15061a01bb5fd552047e2c08968f43c5c2867158678c4f7f59cdc",
+   "settings": "bf120257ed351002-trim1",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 96,
+     "height": 95,
+     "file": "hud/hud-favourite-96.webp",
+     "bytes": 12084,
+     "hash": "6f53b0d75927e75dafd2a0a2fab640fadc8eb4fbd94203f93188880d95d71e04"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 176,
+     "height": 174,
+     "file": "hud/hud-favourite-176.webp",
+     "bytes": 35036,
+     "hash": "e95ddaceb7bba7269b8b963ebde611bdb0d6dc36c2b23d32e31d929cec12e0b7"
+    }
+   ]
+  },
+  {
+   "id": "hud-gdp",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/gdp.png",
+   "sourceSize": [
+    446,
+    404
+   ],
+   "sourceHash": "108d5832feb1696e0ed59b053ee6cbc38f9e36905fec6131bf72bc26b9dca298",
+   "settings": "bf120257ed351002-trim1",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 96,
+     "height": 97,
+     "file": "hud/hud-gdp-96.webp",
+     "bytes": 13880,
+     "hash": "9d4be85bad2e27abc78868fa027c7b10f0f2b2df0831072714359e391921b11e"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 176,
+     "height": 177,
+     "file": "hud/hud-gdp-176.webp",
+     "bytes": 41316,
+     "hash": "f47950973eb251e292feaf42817eae30696fa7800acf299f9c87579c0ebbf360"
+    }
+   ]
+  },
+  {
+   "id": "hud-globe",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/globe.png",
+   "sourceSize": [
+    445,
+    403
+   ],
+   "sourceHash": "bc0022cae87d2e19359266eab3e5639cda5351e8a8bc04b36b4138fe61cc2622",
+   "settings": "bf120257ed351002-trim1",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 96,
+     "height": 128,
+     "file": "hud/hud-globe-96.webp",
+     "bytes": 21666,
+     "hash": "9a5fae5e2171f89a8f7d9ec5aa1c97ee4b570428b830392d08552e27f0144e04"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 176,
+     "height": 234,
+     "file": "hud/hud-globe-176.webp",
+     "bytes": 66096,
+     "hash": "12ba8d460ae23a6f57a51417d5f0c905f99c218b6bbe7f9ab963cc57e09f9263"
+    }
+   ]
+  },
+  {
+   "id": "hud-government",
+   "category": "hud",
+   "alpha": true,
+   "source": "_original/campaign-hud/navigation/left-navigation-government-02.png",
+   "sourceSize": [
+    1448,
+    1086
+   ],
+   "sourceHash": "63078ad7cdf1b96c4441bb0603a08963d09075850f9e280dab28c8c92ac9cab2",
+   "settings": "bf120257ed351002-trim1",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 96,
+     "height": 71,
+     "file": "hud/hud-government-96.webp",
+     "bytes": 8574,
+     "hash": "a799b0343b4859799378290a565fb91cd60b0777d90d08c82e1ad2f7948c3e03"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 176,
+     "height": 131,
+     "file": "hud/hud-government-176.webp",
+     "bytes": 22476,
+     "hash": "7f1e21cb8babbc22acfb8af00211d26d1303ae8358f757cb04577a1983b49b56"
+    }
+   ]
+  },
+  {
+   "id": "hud-grain",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/grain.png",
+   "sourceSize": [
+    402,
+    433
+   ],
+   "sourceHash": "8d0b8fb20efce9b62642172db988552a21f612d942eec5cc56d8a750335dc82d",
+   "settings": "bf120257ed351002-trim1",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 96,
+     "height": 85,
+     "file": "hud/hud-grain-96.webp",
+     "bytes": 16364,
+     "hash": "439fc813bab7e820535ee1ffbed779ab0713a05212a48d80762f29978479f15f"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 176,
+     "height": 156,
+     "file": "hud/hud-grain-176.webp",
+     "bytes": 47770,
+     "hash": "a5c70feece40b45bf03dba0a707f622795b474a205a1ffc84f2c6db07d991ab2"
+    }
+   ]
+  },
+  {
+   "id": "hud-hover",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/frames/hover.png",
+   "sourceSize": [
+    419,
+    442
+   ],
+   "sourceHash": "b66f13dcc273b335f3f9e147824a958f48d765fd24d900e3c529dd65522031fc",
+   "settings": "bf120257ed351002-trim1",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 96,
+     "height": 98,
+     "file": "hud/hud-hover-96.webp",
+     "bytes": 12808,
+     "hash": "6f97e2d942453d129f9d6f0662bbcec5968b9c696b1801f78efb2df081bd6fb2"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 176,
+     "height": 179,
+     "file": "hud/hud-hover-176.webp",
+     "bytes": 39074,
+     "hash": "46b2af2696f2732979aba9646b495c2df0db384c3b9e5bc3d86a2bf1bdbde0ec"
+    }
+   ]
+  },
+  {
+   "id": "hud-idle",
+   "category": "hud",
+   "alpha": true,
+   "source": "_original/campaign-hud/navigation/left-navigation-idle-rim-01.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "7422f1fb85b6d98a8ea70055b2ad78700d9856cf521a70ebbe0f502b432f27d4",
+   "settings": "bf120257ed351002-trim1",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 96,
+     "height": 98,
+     "file": "hud/hud-idle-96.webp",
+     "bytes": 11522,
+     "hash": "50795ea8a89e16005e6190abbd2c413ddc05074e3aa9f9e0f170fe7fdbf2fe1c"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 176,
+     "height": 179,
+     "file": "hud/hud-idle-176.webp",
+     "bytes": 33382,
+     "hash": "7901d563667057ddf44a445bef53c5525a327f8d21e3732b107feac98422491a"
+    }
+   ]
+  },
+  {
+   "id": "hud-industry",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/industry.png",
+   "sourceSize": [
+    404,
+    397
+   ],
+   "sourceHash": "35c4573beeb15195f6b39387d39bd680a03860de13c52ca593848e8da51fbabd",
+   "settings": "bf120257ed351002-trim1",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 96,
+     "height": 101,
+     "file": "hud/hud-industry-96.webp",
+     "bytes": 14816,
+     "hash": "a2fbf6a6bd8f21bc0073acfc963a9f17c3e54d6e45b84deb039c484ce1e1f3ab"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 176,
+     "height": 184,
+     "file": "hud/hud-industry-176.webp",
+     "bytes": 45010,
+     "hash": "7ed372c03460f669ba6f8322ee6dd6c9d987e6d8c0b719982e68a8c015bdbed7"
+    }
+   ]
+  },
+  {
+   "id": "hud-influence",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/influence.png",
+   "sourceSize": [
+    446,
+    415
+   ],
+   "sourceHash": "d0563be96e2a5209fad17e5626e30d6ebdab439a0d4ebf3f0744d4f356a48d07",
+   "settings": "bf120257ed351002-trim1",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 96,
+     "height": 108,
+     "file": "hud/hud-influence-96.webp",
+     "bytes": 12142,
+     "hash": "25c85ee1cc9e166aaa57a29bf8ea3f8eab8337a8e20e7eee2c2145215cdf1298"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 176,
+     "height": 197,
+     "file": "hud/hud-influence-176.webp",
+     "bytes": 34976,
+     "hash": "19d9541570d2d20f36a326836e46a75649539177a49c2bc199deaab31c08531a"
+    }
+   ]
+  },
+  {
+   "id": "hud-innovation",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/innovation.png",
+   "sourceSize": [
+    402,
+    423
+   ],
+   "sourceHash": "fbb2b48b3588c64b8d9470d3a3e92cab18fb3997994ef4f812b2a245717b302f",
+   "settings": "bf120257ed351002-trim1",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 96,
+     "height": 159,
+     "file": "hud/hud-innovation-96.webp",
+     "bytes": 21842,
+     "hash": "6151a874bbbf269a0d310015f53033e41a8dfedeafaaebd59bab7bf3344be037"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 176,
+     "height": 291,
+     "file": "hud/hud-innovation-176.webp",
+     "bytes": 64122,
+     "hash": "ff643e03e7b0103f406ac47bc81ab8b8cf79af9a7a74e950a7b3927d0e38060d"
+    }
+   ]
+  },
+  {
+   "id": "hud-journal",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/journal.png",
+   "sourceSize": [
+    383,
+    403
+   ],
+   "sourceHash": "c20b66699c4420d35deeb8e9ebaf0f8c7dd86fef759061a108a3275c43375abd",
+   "settings": "bf120257ed351002-trim1",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 96,
+     "height": 123,
+     "file": "hud/hud-journal-96.webp",
+     "bytes": 21264,
+     "hash": "5ffd39ed50a64a52d76846e612dc3e6bb7d102a1451a6ead4efb057c588b7714"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 176,
+     "height": 226,
+     "file": "hud/hud-journal-176.webp",
+     "bytes": 67580,
+     "hash": "1e89700c2d2ebff140cbf92ac18ef9ea4ee43f524dfbf25088caeceac827a16b"
+    }
+   ]
+  },
+  {
+   "id": "hud-justice-lens",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/justice-lens.png",
+   "sourceSize": [
+    445,
+    415
+   ],
+   "sourceHash": "903078e03ac8490382e00b1abd9f736b36663d70b7046ef31657ca5c47bf8876",
+   "settings": "bf120257ed351002-trim1",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 96,
+     "height": 99,
+     "file": "hud/hud-justice-lens-96.webp",
+     "bytes": 15126,
+     "hash": "281f48ba961bc2e65f67c1f62e997622f9eb3a833614f3a69f2c23f282d8224e"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 176,
+     "height": 181,
+     "file": "hud/hud-justice-lens-176.webp",
+     "bytes": 40702,
+     "hash": "aeb96940c90ddade0d9391d5c09c7b6e3a3266e250179a81c46de32c1dab1a31"
+    }
+   ]
+  },
+  {
+   "id": "hud-legitimacy",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/legitimacy.png",
+   "sourceSize": [
+    416,
+    423
+   ],
+   "sourceHash": "f6f1a255d8002e30dc991c578fb221557b75a6be5eb25b8fd5a5dcdadc4a8dd1",
+   "settings": "bf120257ed351002-trim1",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 96,
+     "height": 125,
+     "file": "hud/hud-legitimacy-96.webp",
+     "bytes": 21184,
+     "hash": "0d15828ba7048461115d18d8050cab6f208cd50c8c26073604eb85e1db23f2ad"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 176,
+     "height": 228,
+     "file": "hud/hud-legitimacy-176.webp",
+     "bytes": 62434,
+     "hash": "e7ac4b9f18a6b66ef8fa408ff522e55b1956843fb2aa07feea1dde4feba6f21e"
+    }
+   ]
+  },
+  {
+   "id": "hud-lens",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/frames/lens.png",
+   "sourceSize": [
+    412,
+    477
+   ],
+   "sourceHash": "149a41a21924bf1096b56b0a9fff3f62eb932e53a14eb7c35995b754d2de8515",
+   "settings": "bf120257ed351002-trim1",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 96,
+     "height": 105,
+     "file": "hud/hud-lens-96.webp",
+     "bytes": 12604,
+     "hash": "1b6791798e7205b626ad1c21c434d0478d2f065fb31cfb1f748d3da762f53c92"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 176,
+     "height": 192,
+     "file": "hud/hud-lens-176.webp",
+     "bytes": 37356,
+     "hash": "568e62f06f964462f86f2ae9e6d3fc58f395c2afa52f9efa4955cb6167d2a760"
+    }
+   ]
+  },
+  {
+   "id": "hud-literacy",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/literacy.png",
+   "sourceSize": [
+    439,
+    435
+   ],
+   "sourceHash": "ba0faba89e9320801081caefd98eae369e742fc776a5a39a08226732effc3b37",
+   "settings": "bf120257ed351002-trim1",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 96,
+     "height": 65,
+     "file": "hud/hud-literacy-96.webp",
+     "bytes": 10914,
+     "hash": "346f30a83bc21e886a8427ef612264bf64d6c2ec8b9b9454ba6b05a9fa7561c6"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 176,
+     "height": 119,
+     "file": "hud/hud-literacy-176.webp",
+     "bytes": 32550,
+     "hash": "7ec2fc99f5c0e7b5b0500d65676564e45a2361891a6ba229396a6a6469e99a5f"
+    }
+   ]
+  },
+  {
+   "id": "hud-loyalists",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/loyalists.png",
+   "sourceSize": [
+    402,
+    398
+   ],
+   "sourceHash": "0af363bf4609e3b57eddf4e05c4c6f2d69bd8b282aaed802e23c5f1268599e1c",
+   "settings": "bf120257ed351002-trim1",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 96,
+     "height": 85,
+     "file": "hud/hud-loyalists-96.webp",
+     "bytes": 11924,
+     "hash": "955996b89f2874f3d223bd0eb6a119269d8e4e7a1e3773691d6eff6f409feb20"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 176,
+     "height": 156,
+     "file": "hud/hud-loyalists-176.webp",
+     "bytes": 34708,
+     "hash": "e5c749ce13f62acb895a18cb55dc4c7b45ddabf222efb80db28e33ef7bebfc37"
+    }
+   ]
+  },
+  {
+   "id": "hud-mail-settings",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/mail-settings.png",
+   "sourceSize": [
+    408,
+    432
+   ],
+   "sourceHash": "2f6554b71f47ca38a9225ed37c259057e0138f50f48ca30987247d5c978fdd70",
+   "settings": "bf120257ed351002-trim1",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 96,
+     "height": 90,
+     "file": "hud/hud-mail-settings-96.webp",
+     "bytes": 15428,
+     "hash": "87f944e88180eecd3d9b8d1096433da9331152a5e6a65906a838c8a1cc98b546"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 176,
+     "height": 164,
+     "file": "hud/hud-mail-settings-176.webp",
+     "bytes": 45726,
+     "hash": "01d6453cc658b124f0a6dad4ca4aaaca20153b8c5a66d9b376175be57e146e0b"
+    }
+   ]
+  },
+  {
+   "id": "hud-map-globe",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/map-globe.png",
+   "sourceSize": [
+    445,
+    436
+   ],
+   "sourceHash": "d6a55d2fb622c4d133474e0fbe939ea6f3dc18ad225236bc57e85e162b9f5a2d",
+   "settings": "bf120257ed351002-trim1",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 96,
+     "height": 96,
+     "file": "hud/hud-map-globe-96.webp",
+     "bytes": 16074,
+     "hash": "adbd74f44b2d92dd2044622d718a4a0b66581560e0da95f0c948437480ae0fb3"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 176,
+     "height": 177,
+     "file": "hud/hud-map-globe-176.webp",
+     "bytes": 50890,
+     "hash": "828328b6cb848c9bc6970e8955e7b1613f7332433f94278adc345486fa0ddd6a"
+    }
+   ]
+  },
+  {
+   "id": "hud-map-sign",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/map-sign.png",
+   "sourceSize": [
+    383,
+    415
+   ],
+   "sourceHash": "727bd2e6785b36f661967f0ca11c2fb9d10fc940b089c70e429fd700d3f486bf",
+   "settings": "bf120257ed351002-trim1",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 96,
+     "height": 129,
+     "file": "hud/hud-map-sign-96.webp",
+     "bytes": 13050,
+     "hash": "e32a62f5a87d76dae674b8bef7784d7ec616e379acf20b26e00723b332ff5e84"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 176,
+     "height": 236,
+     "file": "hud/hud-map-sign-176.webp",
+     "bytes": 38526,
+     "hash": "3f9471df6437c2561efe5ba9a8f6d4a52ba03ae82317a8da4c4064909f62ecb5"
+    }
+   ]
+  },
+  {
+   "id": "hud-market",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/market.png",
+   "sourceSize": [
+    442,
+    397
+   ],
+   "sourceHash": "3ac0f3ee849a99aaea4405688620c0b535f256faf7c2a3554d7e199468eafc0a",
+   "settings": "bf120257ed351002-trim1",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 96,
+     "height": 91,
+     "file": "hud/hud-market-96.webp",
+     "bytes": 14558,
+     "hash": "2be2b24580c78cf81c694771cc3e4c9622d31dac0083364415e3cddc5f25e322"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 176,
+     "height": 167,
+     "file": "hud/hud-market-176.webp",
+     "bytes": 45562,
+     "hash": "1ed5843feb549d32d178c4b8cfb3f5c59b28ea52bd26c34961de612d4daab997"
+    }
+   ]
+  },
+  {
+   "id": "hud-meter",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/frames/meter.png",
+   "sourceSize": [
+    423,
+    335
+   ],
+   "sourceHash": "e6d52e776dab6ac9eaa00087a17e64cc170fdc0f8a9cd0fc0775e740a4792abc",
+   "settings": "bf120257ed351002-trim1",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 96,
+     "height": 28,
+     "file": "hud/hud-meter-96.webp",
+     "bytes": 3670,
+     "hash": "ec826ee7a278bf0ead94ee74ecab0e2037c5dd3716118541dab2d22dcfa22f85"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 176,
+     "height": 52,
+     "file": "hud/hud-meter-176.webp",
+     "bytes": 11582,
+     "hash": "0863e7612164301c9e2515763a1c3235e8f189e0dcd46b28ce82e522dbbdb2ce"
+    }
+   ]
+  },
+  {
+   "id": "hud-military",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/military.png",
+   "sourceSize": [
+    408,
+    406
+   ],
+   "sourceHash": "955bb34d88c8bcf8b8a849a03a029f62b79567ba12a8f33830bf96ff4770dfdf",
+   "settings": "bf120257ed351002-trim1",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 96,
+     "height": 97,
+     "file": "hud/hud-military-96.webp",
+     "bytes": 12088,
+     "hash": "fff50fb04df2d3b1c984dec4030ade9ea47b6099461b746c28225be5abef3c22"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 176,
+     "height": 178,
+     "file": "hud/hud-military-176.webp",
+     "bytes": 31306,
+     "hash": "ecaaa041f69c2c43524adabb4f345f149fc6edf44333beead4499849b4c8b761"
+    }
+   ]
+  },
+  {
+   "id": "hud-military-lens",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/military-lens.png",
+   "sourceSize": [
+    426,
+    436
+   ],
+   "sourceHash": "c4323f77dd48c1df609985a4f143d94d6bde676cf15932d85233718a68c2658f",
+   "settings": "bf120257ed351002-trim1",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 96,
+     "height": 102,
+     "file": "hud/hud-military-lens-96.webp",
+     "bytes": 15890,
+     "hash": "76a863e98d46901c4b898a090d0fe019c037896310683805bec619c6b83c48ca"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 176,
+     "height": 187,
+     "file": "hud/hud-military-lens-176.webp",
+     "bytes": 43364,
+     "hash": "89029c62fab8c0f9d67e2eca5a5b5c462a8cf829baf6dcaeb895f8086e045fac"
+    }
+   ]
+  },
+  {
+   "id": "hud-music",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/music.png",
+   "sourceSize": [
+    444,
+    432
+   ],
+   "sourceHash": "cd445e2bc507ba90e032ff15b6e43b7b688acabba67cf84c04abd9a725a941ef",
+   "settings": "bf120257ed351002-trim1",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 96,
+     "height": 103,
+     "file": "hud/hud-music-96.webp",
+     "bytes": 13332,
+     "hash": "b44621670c02cbfe17327359da845401db0adbc61887585e36452cfac9dd983f"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 176,
+     "height": 189,
+     "file": "hud/hud-music-176.webp",
+     "bytes": 38486,
+     "hash": "43d31ce4e1603f053f0e92ca221676a950e4c173221f09ff4261d21dcdaae48d"
+    }
+   ]
+  },
+  {
+   "id": "hud-navy",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/navy.png",
+   "sourceSize": [
+    416,
+    433
+   ],
+   "sourceHash": "63cb1ba17bc928aca8d7706a2dad375cb4a1bd48298b2d5408070234f9922b3f",
+   "settings": "bf120257ed351002-trim1",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 96,
+     "height": 95,
+     "file": "hud/hud-navy-96.webp",
+     "bytes": 17248,
+     "hash": "854b476922e8b4413f688080d1ec909492902b4fef7a3b6b10bbcb041693b0ec"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 176,
+     "height": 175,
+     "file": "hud/hud-navy-176.webp",
+     "bytes": 50692,
+     "hash": "94bace59ba4c9d96b01009fde317550301827d94f4b12e98b8a34e6abe357e89"
+    }
+   ]
+  },
+  {
+   "id": "hud-open-book",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/open-book.png",
+   "sourceSize": [
+    402,
+    432
+   ],
+   "sourceHash": "4ddc3c93e9babdd64a14b7158e919adf93ee342174508e73dc653f15d14d703b",
+   "settings": "bf120257ed351002-trim1",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 96,
+     "height": 53,
+     "file": "hud/hud-open-book-96.webp",
+     "bytes": 10648,
+     "hash": "a593a0f56a81f8790e72a97e128686d2246dcdb48e5e0b8aabf4a7caf9150132"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 176,
+     "height": 97,
+     "file": "hud/hud-open-book-176.webp",
+     "bytes": 30998,
+     "hash": "d349957ec7c4544e440a3fe8da92120e2da7987335fa52eb293aa5e8dd231f39"
+    }
+   ]
+  },
+  {
+   "id": "hud-outliner-row",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/frames/outliner-row.png",
+   "sourceSize": [
+    419,
+    335
+   ],
+   "sourceHash": "e54ad697bb0b87d9cc44dedcf04fb4d89f760bd312c98c6784f62a200d91c4f0",
+   "settings": "bf120257ed351002-trim1",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 96,
+     "height": 40,
+     "file": "hud/hud-outliner-row-96.webp",
+     "bytes": 4450,
+     "hash": "a48f674b58d88070e0cbc1f8595a5ed2510510e2e1122389139abd6bb6cbe079"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 176,
+     "height": 74,
+     "file": "hud/hud-outliner-row-176.webp",
+     "bytes": 15710,
+     "hash": "83384ececb1d23ece768122ad99c05f2747a7bfbd4f5f7ec1575b8a967d8f348"
+    }
+   ]
+  },
+  {
+   "id": "hud-pause",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/pause.png",
+   "sourceSize": [
+    408,
+    383
+   ],
+   "sourceHash": "b9d494698cd1368072b05df08ee0a3ad28ce8747e3660ebe33f63b27354a5ba9",
+   "settings": "bf120257ed351002-trim1",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 96,
+     "height": 117,
+     "file": "hud/hud-pause-96.webp",
+     "bytes": 18494,
+     "hash": "130c55f1aab607938280d0b2b897122d98de75bb0c5ec8017f838a1cf0348e35"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 176,
+     "height": 215,
+     "file": "hud/hud-pause-176.webp",
+     "bytes": 57178,
+     "hash": "356e65ee4259019392a2746a957fda2daa4dd164963a7c024db685881cccd735"
+    }
+   ]
+  },
+  {
+   "id": "hud-play",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/play.png",
+   "sourceSize": [
+    402,
+    383
+   ],
+   "sourceHash": "96a6ee05b1b0dafb1f376fc434f10c77dea9e13e9fb27718d198c719374be91d",
+   "settings": "bf120257ed351002-trim1",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 96,
+     "height": 113,
+     "file": "hud/hud-play-96.webp",
+     "bytes": 14856,
+     "hash": "3810d34a3a41a94c4347f900dd87142433b45c26d01646f4f63e5c86617f5f6c"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 176,
+     "height": 208,
+     "file": "hud/hud-play-176.webp",
+     "bytes": 45254,
+     "hash": "d7607ef883959ec805b2d4ece2503b2ef3de9652c7d17788abf612a23dff9418"
+    }
+   ]
+  },
+  {
+   "id": "hud-politics",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/politics.png",
+   "sourceSize": [
+    404,
+    406
+   ],
+   "sourceHash": "b6b23285958920d4bff56a45b2391ce6a66e40f27dce36b076aba1ac69033f21",
+   "settings": "bf120257ed351002-trim1",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 96,
+     "height": 105,
+     "file": "hud/hud-politics-96.webp",
+     "bytes": 16384,
+     "hash": "727951a680078beb01a1c92476c71a101904d74600f7b66d0abdee6e602cdb29"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 176,
+     "height": 193,
+     "file": "hud/hud-politics-176.webp",
+     "bytes": 47032,
+     "hash": "f06a03d13d5380f4c08247ac42b9ff2e544cb9dbfae6dc7877a5adf0eb6bce73"
+    }
+   ]
+  },
+  {
+   "id": "hud-population",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/population.png",
+   "sourceSize": [
+    442,
+    451
+   ],
+   "sourceHash": "d79a52610a900af17d0c765fafb597f3ae9aa02ff157c0c7ec4091acee2ce66b",
+   "settings": "bf120257ed351002-trim1",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 96,
+     "height": 96,
+     "file": "hud/hud-population-96.webp",
+     "bytes": 15296,
+     "hash": "d49545345274eb03bf4dbcd242f31ded280e67fd1c2f514742d2c53c811895b6"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 176,
+     "height": 175,
+     "file": "hud/hud-population-176.webp",
+     "bytes": 45518,
+     "hash": "b0e92f44af0f850f7dcfa4fc4ef719602056cdcce78f1014c6fa1313a8f6ef0a"
+    }
+   ]
+  },
+  {
+   "id": "hud-population-pair",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/population-pair.png",
+   "sourceSize": [
+    446,
+    435
+   ],
+   "sourceHash": "eac4e14b5c96feb724c1ef9b97304d992eef589bba412a90c7f105618176da53",
+   "settings": "bf120257ed351002-trim1",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 96,
+     "height": 113,
+     "file": "hud/hud-population-pair-96.webp",
+     "bytes": 17726,
+     "hash": "750033f896a34f23e9daeb3530933b9ab880e0f9af035835c12e3ef170fb8535"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 176,
+     "height": 206,
+     "file": "hud/hud-population-pair-176.webp",
+     "bytes": 52960,
+     "hash": "9968a56c2212f16553e23708dd066620654391a789fa06466e84e1407ee27921"
+    }
+   ]
+  },
+  {
+   "id": "hud-prestige",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/prestige.png",
+   "sourceSize": [
+    436,
+    398
+   ],
+   "sourceHash": "5c574ede57b6bf213c475755345ab5c26dc130b448b5ed40127e2b9de2541b1a",
+   "settings": "bf120257ed351002-trim1",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 96,
+     "height": 79,
+     "file": "hud/hud-prestige-96.webp",
+     "bytes": 15180,
+     "hash": "c4644108bd06f0adb3552302537c35efbed2fdbb204234689bbadb40e6d4c45c"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 176,
+     "height": 145,
+     "file": "hud/hud-prestige-176.webp",
+     "bytes": 44004,
+     "hash": "b6d7af929e5c32ea2c4f248d38d9636fe08302b10ac57a783d4a222eb95f6c9f"
+    }
+   ]
+  },
+  {
+   "id": "hud-production-lens",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/production-lens.png",
+   "sourceSize": [
+    426,
+    415
+   ],
+   "sourceHash": "5d05c03aba533145f1a8982103de2e1fea0458a2bc0195a02cc1ece2be6b26e7",
+   "settings": "bf120257ed351002-trim1",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 96,
+     "height": 101,
+     "file": "hud/hud-production-lens-96.webp",
+     "bytes": 15208,
+     "hash": "d6c1d2273f4555a74a9ec95ba6196c14d9f8a4cbbba3cb4876d6baebc0058f78"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 176,
+     "height": 184,
+     "file": "hud/hud-production-lens-176.webp",
+     "bytes": 44334,
+     "hash": "e0f2e9aa3afc1b51abb93298cdfb0bd480e2a3f5a0beb306ee3d1cce348d6bbc"
+    }
+   ]
+  },
+  {
+   "id": "hud-radicals",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/radicals.png",
+   "sourceSize": [
+    416,
+    398
+   ],
+   "sourceHash": "83cd058dc870b9756b1ca0a385463cae92d5814fede7c251346980e1373e217a",
+   "settings": "bf120257ed351002-trim1",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 96,
+     "height": 117,
+     "file": "hud/hud-radicals-96.webp",
+     "bytes": 16434,
+     "hash": "ec7192972b99868faf012e756fd6f1ddb0f7f7f1e97e58ea8202336e0aaebcc0"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 176,
+     "height": 215,
+     "file": "hud/hud-radicals-176.webp",
+     "bytes": 50544,
+     "hash": "6abd48b3d3afaae7bfadf4fa177e49e313757f78e90f1a22a9ac7fae24af9e52"
+    }
+   ]
+  },
+  {
+   "id": "hud-rank",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/frames/rank.png",
+   "sourceSize": [
+    419,
+    477
+   ],
+   "sourceHash": "309a20c2c84797bb4d2975385788b4982f0b50f595d89be0e7db9ebee9e6a167",
+   "settings": "bf120257ed351002-trim1",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 96,
+     "height": 109,
+     "file": "hud/hud-rank-96.webp",
+     "bytes": 14384,
+     "hash": "839d27fdead073c93c52b9c95799fc3adfeb52196911c943623682994a219552"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 176,
+     "height": 199,
+     "file": "hud/hud-rank-176.webp",
+     "bytes": 43728,
+     "hash": "017fc6947dca524c9af8e6c3fb133115ceb05cf1a46a678bf50af5d3a72cf32f"
+    }
+   ]
+  },
+  {
+   "id": "hud-research",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/research.png",
+   "sourceSize": [
+    408,
+    451
+   ],
+   "sourceHash": "facd439fc897be41b3b09a3b61e9c7f97f390603382234d994a7ddab0299edf2",
+   "settings": "bf120257ed351002-trim1",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 96,
+     "height": 110,
+     "file": "hud/hud-research-96.webp",
+     "bytes": 13364,
+     "hash": "a02e17870229908e939288d747ed473ff3ba6943d174f35c2f9c40ae893eec9b"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 176,
+     "height": 201,
+     "file": "hud/hud-research-176.webp",
+     "bytes": 37194,
+     "hash": "afe3726ec0f45f9337cb0d9fba89e4a132353d84b763cbe5f5d25bc37a6f0859"
+    }
+   ]
+  },
+  {
+   "id": "hud-selected",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/frames/selected.png",
+   "sourceSize": [
+    412,
+    442
+   ],
+   "sourceHash": "8ba89b0134c71dc319b513a51e46d8135a582a6db20fbb01f483725eac3253a7",
+   "settings": "bf120257ed351002-trim1",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 96,
+     "height": 91,
+     "file": "hud/hud-selected-96.webp",
+     "bytes": 12190,
+     "hash": "6bb02820711aac84caf63f0d060c57d3cb9f832349b949a48605a495a415b3cc"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 176,
+     "height": 167,
+     "file": "hud/hud-selected-176.webp",
+     "bytes": 36014,
+     "hash": "6fb45b3e6304d71133550e5f7af5cf197abeee667d8932d15c09176adf95644b"
+    }
+   ]
+  },
+  {
+   "id": "hud-standard-of-living",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/standard-of-living.png",
+   "sourceSize": [
+    369,
+    435
+   ],
+   "sourceHash": "b62e19368fbf9027a9ca7ce879adfb79f90a603f287141642cf5ce865728ff53",
+   "settings": "bf120257ed351002-trim1",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 96,
+     "height": 121,
+     "file": "hud/hud-standard-of-living-96.webp",
+     "bytes": 15120,
+     "hash": "470f320e86e7664f8ea33995b4b036ad2b886cf3d1d720f0a3413e7c4e0f6c91"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 176,
+     "height": 221,
+     "file": "hud/hud-standard-of-living-176.webp",
+     "bytes": 46146,
+     "hash": "fd1952c056e3e395692c289298f4ebdb0f78918390060728fd89becac1d77fad"
+    }
+   ]
+  },
+  {
+   "id": "hud-sun",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/sun.png",
+   "sourceSize": [
+    444,
+    383
+   ],
+   "sourceHash": "fdd417712c68933c0e0123c320c3b29def4bcdd3872a0ae9380cc5d371a04092",
+   "settings": "bf120257ed351002-trim1",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 96,
+     "height": 97,
+     "file": "hud/hud-sun-96.webp",
+     "bytes": 12990,
+     "hash": "c2697e64987e808dd2f6af1e799fa262611fdae8cb864e5e35fb2f392081b533"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 176,
+     "height": 177,
+     "file": "hud/hud-sun-176.webp",
+     "bytes": 35916,
+     "hash": "652748181f73a661bdcb0fb306e7fa7a3dd4ae4af4718e5534cdd43ae8cd4553"
+    }
+   ]
+  },
+  {
+   "id": "hud-supply-ships",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/supply-ships.png",
+   "sourceSize": [
+    439,
+    404
+   ],
+   "sourceHash": "36d8f7ff6b44ac5cc7bd0986bb1cd1197a5efa20b68c8a030428aedc3baaaacf",
+   "settings": "bf120257ed351002-trim1",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 96,
+     "height": 95,
+     "file": "hud/hud-supply-ships-96.webp",
+     "bytes": 14818,
+     "hash": "e3e91eb68fd896f779f3c141da506123f121bbc1ca5699e1d9c7bbb25cab9187"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 176,
+     "height": 173,
+     "file": "hud/hud-supply-ships-176.webp",
+     "bytes": 43576,
+     "hash": "739c2e1b6b1013444d5ab94a64a15ebb66fa76c89e3de6f8fc7f20c923410ec0"
+    }
+   ]
+  },
+  {
+   "id": "hud-tooltip",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/frames/tooltip.png",
+   "sourceSize": [
+    412,
+    335
+   ],
+   "sourceHash": "01e42eb03b9c845cf4e5734adcb87b33b67c83b51ae7ccd6964546e255b75f46",
+   "settings": "bf120257ed351002-trim1",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 96,
+     "height": 50,
+     "file": "hud/hud-tooltip-96.webp",
+     "bytes": 5342,
+     "hash": "1f962322d6bd896d7a7944c526d979b183ed21adb93113fd545158adba455c33"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 176,
+     "height": 92,
+     "file": "hud/hud-tooltip-176.webp",
+     "bytes": 18272,
+     "hash": "e1102de296527d61241fe6dc38e2c9d6bf73bfe93ceca28e52698afc70ff4d7c"
+    }
+   ]
+  },
+  {
+   "id": "hud-treasury",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/icons/treasury.png",
+   "sourceSize": [
+    369,
+    404
+   ],
+   "sourceHash": "3d31d5042cc1b9bc76e98549ee5cb431ba3a9a8a0f5513b60df4848850612016",
+   "settings": "bf120257ed351002-trim1",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 96,
+     "height": 118,
+     "file": "hud/hud-treasury-96.webp",
+     "bytes": 15660,
+     "hash": "afb066854c163691cfd3dd77543b5102b6b49ea6d2fe3830e635413c075229f0"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 176,
+     "height": 217,
+     "file": "hud/hud-treasury-176.webp",
+     "bytes": 46514,
+     "hash": "dc05f090b414800a26abb62185ecb99b4496ca3b3f4d5c8e5679a9f63417b482"
+    }
+   ]
+  },
+  {
+   "id": "hud-utility",
+   "category": "hud",
+   "alpha": true,
+   "source": "campaign-hud/frames/utility.png",
+   "sourceSize": [
+    423,
+    477
+   ],
+   "sourceHash": "c6afc635d2d44b2d1f2f3da2878cf4627a4603833ff533fc1dbc17f72cbee408",
+   "settings": "bf120257ed351002-trim1",
+   "files": [
+    {
+     "use": "nativeHud",
+     "scale": 1,
+     "width": 96,
+     "height": 100,
+     "file": "hud/hud-utility-96.webp",
+     "bytes": 11746,
+     "hash": "ebe1af3d07e6aebc42a09847a04850c2717f0c4e94c9098afbb2bd796b5ce428"
+    },
+    {
+     "use": "nativeHud",
+     "scale": 2,
+     "width": 176,
+     "height": 184,
+     "file": "hud/hud-utility-176.webp",
+     "bytes": 36480,
+     "hash": "c328a41b7cb54e915fdaa0bc70997cff4511d042353af92941c20d3bfc5cadfe"
+    }
+   ]
   },
   {
    "id": "law-banking-central_bank",

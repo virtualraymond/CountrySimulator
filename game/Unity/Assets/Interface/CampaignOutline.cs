@@ -40,6 +40,20 @@ namespace Ledger.Player
             if(value.Length>0)Inscription(b,value,13).style.color=Brass;
             return b;
         }
+        // Plate only direct actions. Fold headings keep their dark strip and chevron.
+        static void OutlineActionPlate(Button button)
+        {
+            var plate=Painting("hud-outliner-row",true);
+            if(plate==null)return;
+            var style=button.style;
+            style.backgroundImage=plate;
+            // Preserve the rounded steel and brass rails on both 23 and 28 unit rows.
+            int corner=Mathf.RoundToInt(plate.height*.24f);
+            style.unitySliceLeft=style.unitySliceRight=corner;
+            style.unitySliceTop=style.unitySliceBottom=corner;
+            style.unitySliceScale=18f/plate.height;
+            style.borderTopColor=style.borderBottomColor=Color.clear;
+        }
         Color GroupInk(JToken row)
         {
             var hex=(string)setup.Tables.Find("interest_groups",(string)row["id"])?["colour"];
@@ -288,7 +302,7 @@ namespace Ledger.Player
             // week. Keep the shortcut present and the same height even at zero.
             var status=v["eventStatus"] as JObject;
             int? waiting=(int?)status?["pending"];
-            if(Expanded("journal","Journal","ui-ic-scroll",waiting," pending"))
+            if(Expanded("journal","Journal","hud-journal",waiting," pending"))
             {
                 int? due=(int?)status?["due"];
                 string detail=waiting switch
@@ -307,7 +321,7 @@ namespace Ledger.Player
                 events.name="journal-events";
                 events.style.height=28;
                 events.style.paddingLeft=16;
-                events.style.backgroundImage=Lacquer();
+                OutlineActionPlate(events);
                 var deadline=Inscription(events,detail,12);
                 deadline.style.width=148;
                 deadline.style.flexShrink=0;
@@ -320,7 +334,7 @@ namespace Ledger.Player
             WatchDetails(outline,v,true);
             var goods=data["goods"].Where(g=>(double?)g["base"]>0 && (double?)g["price"]!=null).ToList();
             double Delta(JToken g)=>(double)g["price"]/(double)g["base"]-1;
-            if(Expanded("market","Markets","ui-nav-market",1))
+            if(Expanded("market","Markets","hud-market",1))
             {
                 var market=new VisualElement();
                 market.style.backgroundImage=Lacquer();market.style.flexShrink=0;
@@ -394,8 +408,8 @@ namespace Ledger.Player
                 }
                 interests.Restore();
             }
-            Header("National accounts","ui-gdp",()=>Open("history"));
-            Header("Debt and credit","ui-ic-bank",()=>Open("debt"));
+            OutlineActionPlate(Header("National accounts","hud-gdp",()=>Open("history")));
+            OutlineActionPlate(Header("Debt and credit","hud-treasury",()=>Open("debt")));
             Decorate(outline);
         }
 
@@ -474,7 +488,7 @@ namespace Ledger.Player
                 pendingPause=null;pauseSession=session;pauseWeek=session.DisplayDay.Week;
             }
             bool manual=(bool)data["paused"],paused=pendingPause??manual,held=(bool?)data["cashHold"]==true;
-            var toggle=OutlineHeader(outline,(paused?"Resume":"Pause")+" government construction","ui-ic-"+(paused?"play":"pause"),()=>{
+            var toggle=OutlineHeader(outline,(paused?"Resume":"Pause")+" government construction",paused?"hud-play":"hud-pause",()=>{
                 if(session.Ended)return;
                 try
                 {
@@ -488,6 +502,7 @@ namespace Ledger.Player
                 }
                 catch(Exception e){feedback.text=e.Message;}
             });
+            OutlineActionPlate(toggle);
             toggle.Q<Label>().style.fontSize=12;
             toggle.tooltip=paused?"Resume government starts and payments next week. Payments need positive treasury cash.":
                 "Stop government starts and payments next week. Progress is kept and private construction continues.";
@@ -512,14 +527,14 @@ namespace Ledger.Player
                 var badge=BarBox(row,42,31);
                 badge.style.backgroundColor=new Color(0,0,0,.22f);
                 bool stopped=government&&(paused||held);
-                Art(badge,government?(stopped?"ui-ic-pause":"ui-ic-crown"):"ui-ic-coin",17,17);
+                Art(badge,government?(stopped?"hud-pause":"hud-government"):"hud-budget",17,17);
                 BarText(badge,active.ToString(),12,BarIvory);
                 if(sites.Count==0)Inscription(row,government?"No government projects":"No private projects",11);
                 foreach(var site in sites.Take(7))
                 {
                     var cell=BarBox(row,23,27);
                     var tile=Art(cell,BuildingPaintingKey((string)site["type"]),22,22);
-                    if(tile.image==null) tile.image=Painting("ui-ic-crane");
+                    if(tile.image==null) tile.image=Painting("hud-construction-crane");
                     bool queued=(bool?)site["queued"]==true;
                     string Name(string table,string id)=>(string)setup.Tables.Find(table,id)?["name"]??id;
                     string title=$"{Name("buildings",(string)site["type"])} · {Name("states",(string)site["state"])} × {site["size"]}";

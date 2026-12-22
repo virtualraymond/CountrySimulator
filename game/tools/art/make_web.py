@@ -36,6 +36,7 @@ DEFAULT_OUT = os.path.join(GAME, "art")
 
 # Use -> (1x width, 2x width). build_plan.md 6.6.
 USES = {
+    "nativeHud": (96, 176),  # Fit the narrowest cropped glyph without enlarging it.
     "queueEdge": (49, 98),
     "queueProgress": (1015, 2030),  # Queue tracks are exported at half and full native width.
     "nativeAction": (48, 96),  # Complete button surfaces, loaded on demand by building panels.
@@ -51,6 +52,7 @@ USES = {
 }
 # Category folder in the masters -> uses made for it.
 PROFILES = {
+    "hud": ["nativeHud"],
     "construction": ["queueProgress"],
     "buildingactions": ["nativeAction"],
     "goods":     ["icon", "card"],
@@ -218,12 +220,23 @@ def main(argv=None):
     # The approved 1836 layers live alongside the catalogued masters. Read
     # their originals directly so a full export also retains them.
     layers = [
+        {"category": "hud", "name": "hud-idle", "master": "_original/campaign-hud/navigation/left-navigation-idle-rim-01.png"},
+        {"category": "hud", "name": "hud-government", "master": "_original/campaign-hud/navigation/left-navigation-government-02.png"},
         {"category": "politics", "name": "ru-usa-1836", "master": "_original/politics/usa-1836/president.png"},
         {"category": "politics", "name": "ui-politics-brass-bezel", "master": "_original/politics/sentiment/brass-bezel.png"},
         {"category": "uiic", "name": "ui-politics-negotiation", "master": "_original/politics/negotiation/glyph.png"},
         {"category": "banners", "name": "bn-temperate-woodland", "master": "banners/bn-temperate-woodland.png"},
         {"category": "banners", "name": "bn-usa-1836-office", "master": "_original/politics/usa-1836/office.png"},
     ]
+    # These folders hold the native sheet crops only. Keep original sheets,
+    # superseded generations and unrelated desktop previews out of the player.
+    for folder in ("campaign-hud/icons", "campaign-hud/frames"):
+        path = os.path.join(masters, folder)
+        if os.path.isdir(path):
+            for filename in sorted(os.listdir(path)):
+                if filename.endswith(".png"):
+                    layers.append({"category": "hud", "name": "hud-" + filename[:-4],
+                                   "master": folder + "/" + filename})
     catalogued = {rec["name"] for rec in source}
     for layer in layers:
         if layer["name"] not in catalogued and os.path.isfile(os.path.join(masters, layer["master"])):
@@ -259,6 +272,8 @@ def main(argv=None):
         if cat == "construction" and name == "queue-progress-leading-edge":
             uses = ["queueEdge"]
         key = settings_key(cat, uses) + ("-center1" if market else "-action2" if cat == "buildingactions" else "")
+        if cat == "hud":
+            key += "-trim1"
         if not args.force and prev and prev.get("sourceHash") == src_hash and prev.get("settings") == key \
                 and outputs_present(prev, out_dir):
             images.append(prev)
@@ -270,12 +285,19 @@ def main(argv=None):
             has_alpha = im.mode in ("RGBA", "LA", "PA") or "transparency" in im.info
             img = im.convert("RGBA" if has_alpha else "RGB")
         mw, mh = img.size
+        if cat == "hud":
+            # Grid cells have uneven transparent gutters and occasional faint
+            # generation noise. Fit the visible shape, preserving wide frames.
+            bounds = img.getchannel("A").point([0]*64 + [255]*192).getbbox()
+            if not bounds:
+                raise ValueError("Empty HUD master: " + name)
+            img = img.crop(bounds)
         files = []
         os.makedirs(os.path.join(out_dir, cat), exist_ok=True)
         for use in uses:
             for scale, want in enumerate(sizes(cat, use), 1):
                 width = min(want, mw)
-                data, height = encode(img, width, has_alpha, use in ("nativeBuilding", "nativeAction", "queueProgress", "queueEdge"), market, use == "nativeAction")
+                data, height = encode(img, width, has_alpha, use in ("nativeHud", "nativeBuilding", "nativeAction", "queueProgress", "queueEdge"), market, use == "nativeAction")
                 rel = f"{cat}/{name}-{width}.webp"
                 # The same width can serve two uses (never happens with today's table,
                 # but a capped size could collide): write once, list under both.
