@@ -12,7 +12,7 @@ const V3 = loadV3();
 const J = (f) => JSON.parse(fs.readFileSync(new URL(`../data/tables/${f}.json`, import.meta.url), 'utf8')).rows;
 const methods = J('methods'), steps = J('methodsteps'), goods = J('goods'), services = J('services');
 const price = Object.fromEntries([...goods, ...services].map((g) => [g.id, g.basePrice]));
-const OURS_V3 = { arms: 'small_arms', timber: 'wood', sulphur: 'sulfur', autos: 'automobiles', railfreight: 'transportation', shipping: 'merchant_marine' };
+const OURS_V3 = { arms: 'small_arms', timber: 'wood', sulphur: 'sulfur', autos: 'automobiles', shipping: 'merchant_marine' };
 const W2M = 52 / 12, near = (a, b, what) => assert.ok(Math.abs(a - b) <= 1e-3, `${what}: ${a} vs ${b}`);
 const SERVICE_BASE = { railway: ['railway.iron_rails', 'pm_early_trains'], port: ['port.sailing_quays', 'pm_basic_port'] };
 const val3 = (m) => Object.entries(m).reduce((a, [g, q]) => a + q * V3P[g], 0);

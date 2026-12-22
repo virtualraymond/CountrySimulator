@@ -51,9 +51,9 @@ export const V3P = { fruit: 30, opium: 50, radios: 80, luxury_clothes: 60, small
   silk: 40, steel: 50, explosives: 50, wine: 50, tea: 50, coffee: 50, engines: 60, porcelain: 70, gold: 100, clippers: 60, steamers: 70,
   transportation: 30, merchant_marine: 50, electricity: 30, automobiles: 100, telephones: 70, luxury_furniture: 60 };
 export const V3G = { small_arms: 'arms', wood: 'timber', hardwood: 'timber',
-  sulfur: 'sulphur', transportation: 'railfreight', merchant_marine: 'shipping', automobiles: 'autos', dye: 'sulphur', lead: 'copper' };
+  sulfur: 'sulphur', merchant_marine: 'shipping', automobiles: 'autos', dye: 'sulphur', lead: 'copper' };
 /** our good id -> V3 good id, where they differ (services included: they keep their own prices) */
-export const OURS_V3 = { arms: 'small_arms', timber: 'wood', sulphur: 'sulfur', autos: 'automobiles', railfreight: 'transportation', shipping: 'merchant_marine' };
+export const OURS_V3 = { arms: 'small_arms', timber: 'wood', sulphur: 'sulfur', autos: 'automobiles', shipping: 'merchant_marine' };
 export const v3Of = (g) => OURS_V3[g] ?? g;
 /** goods.json basePrice before this rule (commit 0ae8e34): legacy rows and build bills convert from it at equal value */
 export const LEGACY_PRICE = {"grain":2,"potatoes":1.4,"fish":2.2,"meat":3,"canned":6.5,"timber":1.8,"cotton":2.4,"wool":2.2,"iron":3,"copper":4,"sulphur":3.5,"rubber":4,"gold":10,"silver":6,"coal":2.5,"oil":3,"lampoil":8,"electricity":5,"towngas":4,"steel":10,"tools":8,"machinery":15,"fertilizer":5,"explosives":9,"bricks":1.5,"cement":3,"glass":6,"paper":5,"ships":75,"cloth":5.5,"clothes":9.5,"furniture":6,"sugar":3,"tea":6,"coffee":5,"tobacco":3.5,"liquor":4.2,"wine":4,"silk":9,"spices":10,"porcelain":10,"finefurniture":14,"bicycles":18,"appliances":24,"autos":45,"engines":15,"luxury_furniture":14,"groceries":6.5,"telephones":24,"fabric":5.5,"clippers":64,"steamers":75};
