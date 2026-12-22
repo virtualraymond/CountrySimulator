@@ -321,11 +321,17 @@ namespace Ledger.Player
             var search=new TextField{name="freight-search",value=memory.query};
             search.textEdition.placeholder="Find a place or cargo";
             search.style.width=318;search.style.fontSize=13;
+            search.style.height=30;
+            search.style.marginTop=search.style.marginBottom=0;
+            search.style.paddingTop=search.style.paddingBottom=0;
             var field=search.Q<VisualElement>(className:TextField.inputUssClassName);
             if(field!=null)
             {
                 field.style.backgroundColor=(Color)new Color32(21,29,34,248);
-                field.style.color=Paper;Edge(field,Slate,1,3);
+                field.style.color=Paper;
+                field.style.unityTextAlign=TextAnchor.MiddleCenter;
+                field.style.paddingTop=field.style.paddingBottom=0;
+                Edge(field,Slate,1,3);
             }
             tools.Add(search);
             var filters=BarBox(body,422,31);
@@ -431,16 +437,23 @@ namespace Ledger.Player
                 for(int i=start;i<end;i++)
                 {
                     var r=links[matches[i]];
-                    var line=BarBox(rows,422,39);
+                    var line=BarBox(rows,422,0);
+                    line.style.minHeight=42;
                     line.name="freight-route-"+(i-start);
                     MarketSurface(line);
                     if(i==selected){line.style.backgroundImage=Lacquer();Edge(line,Brass,1,2);}
                     GoodsPicture(line,r.Good,25);
-                    var route=BarBox(line,225,37,false);
+                    var route=BarBox(line,225,0,false);
+                    route.style.paddingTop=2;
+                    route.style.paddingBottom=4;
                     string places=r.From+" → "+r.To;
                     string cargo=r.Cargo+" · "+ModeText(r.ModeMask);
-                    ShippingText(route,places,224,13,false,BarIvory);
-                    ShippingText(route,cargo,224,11,false,ShippingMuted);
+                    var endpoints=ShippingText(route,places,222,13,false,BarIvory);
+                    endpoints.style.whiteSpace=WhiteSpace.Normal;
+                    endpoints.style.textOverflow=TextOverflow.Clip;
+                    var description=ShippingText(route,cargo,222,11,false,ShippingMuted);
+                    description.style.whiteSpace=WhiteSpace.Normal;
+                    description.style.textOverflow=TextOverflow.Clip;
                     ShippingText(line,Moved(r.Shipped),83,13,true);
                     ShippingText(line,Cost(r.Cost),83,13,true,BarGold);
                     BarAction(line,places+"\n"+cargo+"\nTrader · "+r.Trader,()=>{memory.selected=r.Key;Draw();});
@@ -560,7 +573,11 @@ namespace Ledger.Player
                             var title=ShippingText(banner,name+" · "+x["word"],351,15,false,BarGold);
                             title.style.whiteSpace=WhiteSpace.Normal;
                             Text(card,Help(kind),13);
-                            if(kind!="port" && (double)x["short"]>=.5)Text(card,$"Short by {(double)x["short"]:N0} freight a week.",14);
+                            if(kind!="port" && (double)x["short"]>=.5)
+                            {
+                                string service=kind=="haulage"?"Haulage":kind=="shipping"?"Shipping":"Rail freight";
+                                Text(card,$"{service} needed · {(double)x["short"]:N0} extra per week (service units)",14);
+                            }
                             Text(card,$"To build   ·   {levels} × {x["buildName"]}",14);
                             Text(card,$"Coming   ·   {x["coming"]}      Room   ·   {((int?)x["room"])?.ToString("N0")??"no limit"}",14)
                                 .tooltip="Coming includes levels under construction and in the queue. Room is the remaining level allowance.";
