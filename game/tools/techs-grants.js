@@ -2,7 +2,8 @@
 // Derives what every tech unlocks (TECH-REWORK s.4: "techs unlock, never add %") and writes it into data/tables/techs.json:
 //   grants     [{ kind, id, name, building? }]  kind: method (technique or step of a building), building, law, budget (a tax,
 //              bank, public-spending or share instrument or a budget line), project (a map project), order, movement (a
-//              political movement a society tech lets form: data/tables/movements.json, its `tech` field)
+//              political movement a society tech lets form: data/tables/movements.json, its `tech` field), effect (a
+//              number the tech adds by itself; its name states it)
 //   unlocks    the text of the grants (the tech card), unlockIds the building ids they touch (the card's icons)
 // Methods, steps, buildings and laws are read from their tables (their `needs` / `unlockTechs`); the rest is in MANUAL below.
 //
@@ -21,6 +22,8 @@ const G = (kind, id, name) => ({ kind, id, name });
 /** what no table lists: tax and bank instruments, budget lines, map projects, orders (ids are the design's names). */
 export const MANUAL = {
   'T-01': [G('project', 'highway', 'Highway works project')],
+  // Victoria 3 paved_roads (Unity/Assets/Simulation/Freight/Infrastructure.cs)
+  'T-24': [G('effect', 'motorcar_roads', '+0.25 infrastructure per motorcar households buy')],
   'T-02': [G('project', 'canal', 'Canal project on canal-site legs'), G('project', 'river_dredging', 'River dredging project')],
   'T-06': [G('project', 'rail_rough_legs', 'Rail on rough legs'), G('project', 'gauge_conversion', 'Uniform-gauge conversion')],
   'T-09': [G('project', 'breakwater', 'Breakwater project')],
@@ -101,6 +104,7 @@ export function textOf(gs) {
   for (const g of gs.filter((x) => x.kind === 'law')) parts.push(`Law step: ${g.name}`);
   for (const g of gs.filter((x) => x.kind === 'movement')) parts.push(`Movement: ${g.name}`);
   for (const g of gs.filter((x) => ['budget', 'project', 'order'].includes(x.kind))) parts.push(`${cap(g.kind)}: ${g.name}`);
+  for (const g of gs.filter((x) => x.kind === 'effect')) parts.push(g.name);
   return parts.join('. ') + (parts.length ? '.' : '');
 }
 
