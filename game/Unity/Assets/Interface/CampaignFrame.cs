@@ -446,16 +446,59 @@ namespace Ledger.Player
             goingBack=false;
         }
 
+        // Set only while calling reopen. The callbacks belong to that one read,
+        // including its retries, and disappear if another destination supersedes it.
+        Visit reopeningBack;
+        Action<JObject> BackMount(Action<JObject> show,out Func<Exception,bool> recover)
+        {
+            recover=null;
+            return reopeningBack==null?show:PendingBackMount(reopeningBack,show,out recover);
+        }
+
+        Action<JObject> PendingBackMount(Visit target,Action<JObject> show,out Func<Exception,bool> recover)
+        {
+            var origin=activeVisit;
+            bool Current()=>visits.Count!=0 && visits[visits.Count-1]==target;
+            recover=error=>{
+                if(!Current())return false;
+                // A read failure leaves the old panel mounted. Never reattach a
+                // detached panel that may predate an order or a settlement.
+                activeVisit=origin;
+                if(origin?.content?.panel==null)return false;
+                Debug.LogException(error);
+                Refresh();
+                feedback.text="Could not return to the previous report. "+error.Message;
+                return true;
+            };
+            return view=>{
+                if(!Current() || activeVisit!=origin)return;
+                goingBack=true;
+                try { show(view); }
+                finally { goingBack=false; }
+                if(!Current() || activeVisit==origin || activeVisit?.route!=target.route)return;
+                visits.RemoveAt(visits.Count-1);
+                LessonEvent("back");
+            };
+        }
+
         void Previous()
         {
             if(Exclusive && Defer(Previous))return;
             CancelNavigation();
             if(visits.Count==0){Desk();return;}
             var previous=visits[visits.Count-1];
+            bool stale=previous.week!=session.DisplayDay.Week || previous.orders!=session.OrderVersion || previous.content==null;
+            if(stale && previous.route is ("good" or "buildings" or "population" or "budget" or "trade"))
+            {
+                reopeningBack=previous;
+                try { previous.reopen(); }
+                finally { reopeningBack=null; }
+                return;
+            }
             visits.RemoveAt(visits.Count-1);
             LessonEvent("back");
             goingBack=true;
-            if(previous.week!=session.DisplayDay.Week || previous.orders!=session.OrderVersion || previous.content==null)
+            if(stale)
             {
                 if(previous.route=="construction" && previous.content!=null)
                     Open("construction",null,previous.content);

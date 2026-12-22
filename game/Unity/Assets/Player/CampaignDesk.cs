@@ -1137,13 +1137,13 @@ namespace Ledger.Player
         ReportSnapshot[] reportCache;
 
         // Keep the current report mounted while the next one is being read.
-        async void ReadReport(string source,Action<JObject> show,Func<JObject,string> detail=null,bool readOnlyReport=false,bool omitHouseholds=false)
+        async void ReadReport(string source,Action<JObject> show,Func<JObject,string> detail=null,bool readOnlyReport=false,bool omitHouseholds=false,Func<Exception,bool> recoverBack=null)
         {
             if(session==null)return;
-            if(Defer(()=>ReadReport(source,show,detail,readOnlyReport,omitHouseholds),source))
+            if(Defer(()=>ReadReport(source,show,detail,readOnlyReport,omitHouseholds,recoverBack),source))
             {
                 if(EarlyReport(source) && (source!="buildings-directory" || readOnlyReport) && stepping && automaticStep && !activeStep.IsCompleted &&
-                   detail==null && refreshVisit==null && !goingBack && queuedActions.Count==0 &&
+                   detail==null && refreshVisit==null && recoverBack==null && !goingBack && queuedActions.Count==0 &&
                    EarlyOrdersMatch(source) && !session.DisplayDay.WeekEnd)
                 {
                     // Own the deferred navigation while preparing its normal artwork.
@@ -1211,7 +1211,7 @@ namespace Ledger.Player
                     if(this==null || session!=active || version!=navigationVersion || nextAction!=null)return;
                     if(view==null || queuedActions.Count>0 || active.OrderVersion!=orders || active.DisplayDay.Index!=day)
                     {
-                        if(reload==null)nextAction=()=>ReadReport(source,show,detail,readOnlyReport,omitHouseholds);
+                        if(reload==null)nextAction=()=>ReadReport(source,show,detail,readOnlyReport,omitHouseholds,recoverBack);
                         return;
                     }
                     if(fresh!=null)cache[slot]=new ReportSnapshot{day=day,orders=orders,data=fresh};
@@ -1248,7 +1248,7 @@ namespace Ledger.Player
                 {
                     goingBack=false;
                     Pause();
-                    Failed(Panel(),error);
+                    if(recoverBack==null || !recoverBack(error))Failed(Panel(),error);
                 }
             }
         }
@@ -1269,7 +1269,7 @@ namespace Ledger.Player
             var source=ReportSource(name,state);
             bool overview=source=="trade-summary";
             bool readOnlyReport=(name is "buildings" or "workforce") && state==null && refreshVisit==null;
-            ReadReport(source,view=>{
+            ReadReport(source,BackMount(view=>{
                 if(overview)view["tradeOverview"]=true;
                 if(name=="laws"&&state!=null)view["politicsTab"]=state;
                 if(name=="budget" && state!=null)view["budgetTab"]=state;
@@ -1282,8 +1282,8 @@ namespace Ledger.Player
                 else if (state != null) view["selectedState"] = state;
                 LessonEvent("open",new {screen=name=="budget"?"money":name});
                 Render(name, view, state,priorQueue,choices);
-            },readOnlyReport:readOnlyReport,
-                omitHouseholds:name=="population" && state==null && refreshVisit==null);
+            },out var recover),readOnlyReport:readOnlyReport,
+                omitHouseholds:name=="population" && state==null && refreshVisit==null,recoverBack:recover);
         }
 
         static string PanelSource(string name,string state=null)=>name switch{

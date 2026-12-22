@@ -40,13 +40,13 @@ namespace Ledger.Player
         {
             if(route=="site"){Open("buildings","site:"+selection);return;}
             if(route=="interests"){Open("laws","government");return;}
-            ReadReport("ui/"+route+"|"+selection,view=>{
+            ReadReport("ui/"+route+"|"+selection,BackMount(view=>{
                 if (selection != null) view["selection"] = selection;
                 view["initialTab"]=initialTab;
                 if(route=="state" && selection!=null) LessonEvent("select",new {type="state",id=selection});
                 LessonEvent("open",new {screen=route});
                 ShowInterface(route,view,industry);
-            });
+            },out var recover),recoverBack:recover);
         }
 
         void ShowInterface(string route,JObject view,IndustryVisit industry=null)
@@ -706,7 +706,18 @@ namespace Ledger.Player
                 submit.target=button;
                 button.SendEvent(submit);
             }
-            Submit(activeVisit.content.Query<Button>().ToList().First(b=>b.text=="Local Prices"));
+            Button GoodControl(string text)=>activeVisit.content.Query<Button>().ToList().First(b=>b.text==text);
+            var history=visits.ToArray();
+            int events=lessonEvents.Count;
+            Submit(GoodControl("World overview"));
+            Submit(GoodControl("Market"));
+            await Mounted(grain);
+            var compare=GoodControl("Compare your states");
+            if(compare.panel==null || !compare.enabledInHierarchy || !visits.SequenceEqual(history) ||
+                lessonEvents.Count!=events || activeVisit.content.Query<Label>().ToList().Any(l=>l.text=="World production"))
+                throw new InvalidDataException("World to Market reselect lost scoped controls or changed history or lessons");
+            Debug.Log("Verified rapid Goods World to Market reselect");
+            Submit(GoodControl("Local Prices"));
             await Mounted(grain);
             var states=report["states"].Values<string>().ToArray();
             string StateName(string id)=>(string)setup.Tables.Find("states",id)?["name"]??id;
@@ -826,9 +837,26 @@ namespace Ledger.Player
                 await Mounted("markets");
                 Require(visits.Last()==previous,"wrong history entry");
                 previous.week=-1; // Invalidate only this disposable layout visit.
+                if(route=="population")
+                {
+                    var visible=activeVisit;
+                    var history=visits.ToArray();
+                    Back();
+                    Require(readingReport && activeVisit==visible && visits.SequenceEqual(history),
+                        "stale Back consumed history before its read completed");
+                    Open("budget");
+                    await Mounted("budget");
+                    var kept=history.Skip(Math.Max(0,history.Length-19)).ToArray();
+                    Require(visits.SequenceEqual(kept.Append(visible)),"supersession lost or duplicated a visit");
+                    Back();
+                    await Mounted("markets");
+                    Require(activeVisit.content==visible.content && visits.SequenceEqual(kept),
+                        "Back failed to restore the original Markets visit");
+                }
                 Back();
                 var rebuilt=await Mounted(route);
                 Require(rebuilt!=original && original.panel==null,"stale panel reused");
+                Require(!visits.Contains(previous),"accepted Back left a duplicate history entry");
                 Check(rebuilt,true);
                 Open(route,state);
                 var fresh=await Mounted(route);

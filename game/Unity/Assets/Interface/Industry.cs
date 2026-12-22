@@ -1176,8 +1176,13 @@ namespace Ledger.Player
                 var bar=Strip(panel);
                 var body=new VisualElement();
                 panel.Add(body);
-                void Change(int at)
+                void Change(int at,bool clicked=false)
                 {
+                    // A local tab click supersedes an older destination even when this tab is already visible.
+                    if(clicked && route=="good"){
+                        if(opening!=null && !goingBack)CancelNavigation();
+                        if(retained.tab==at)return;
+                    }
                     retained.tab=at;
                     body.Clear();
                     for(int i=0;i<bar.childCount;i++)ReportTab((Button)bar[i],i==at);
@@ -1186,14 +1191,14 @@ namespace Ledger.Player
                 }
                 for(int i=0;i<names.Length;i++) {
                     int at=i;
-                    var button=Small(bar,names[i],()=>Change(at));
+                    var button=Small(bar,names[i],()=>Change(at,true));
                     button.style.flexGrow=1;
                     button.style.flexBasis=0;
                     button.style.height=32;
                     button.style.fontSize=11;
                     button.style.paddingLeft=button.style.paddingRight=1;
                 }
-                chooseTab=Change;
+                chooseTab=at=>Change(at);
                 Change(retained.tab>=0&&retained.tab<names.Length?retained.tab:initial);
             }
             void Plate(string key,string subtitle,List<string> choices,int index,Action<int> change,Action pin)
