@@ -39,6 +39,9 @@ USES = {
     "queueEdge": (49, 98),
     "queueProgress": (1015, 2030),  # Queue tracks are exported at half and full native width.
     "nativeAction": (48, 96),  # Complete button surfaces, loaded on demand by building panels.
+    "registryPanel": (192, 352),  # Preserve the authored native bevel at full panel size.
+    "registryHint": (96, 192),    # Matched cloth and nine-sliced frame.
+    "registryScene": (192, 384),  # Wide row illustrations preserve their aspect ratio.
     "nativeProfession": (48, 96),  # On-demand profession detail panels.
     "nativeStratum": (32, 64),  # Class emblems loaded only in Population.
     "nativeBuilding": (176, 236),  # Physical widths for building lists and state panels, lossless WebP.
@@ -55,6 +58,7 @@ USES = {
 PROFILES = {
     "construction": ["queueProgress"],
     "buildingactions": ["nativeAction"],
+    "registry": ["registryPanel"],
     "goods":     ["icon", "card"],
     "buildings": ["icon", "card"],
     "pmicons":   ["icon"],           # pm-<building>.<method>: production-method icons (Codex), shown at 24-30 px
@@ -166,15 +170,15 @@ def encode(img, width, has_alpha, lossless=False, market=False, action=False):
 
 # The Registry crops retain their source sheet gutters. Trim only on export.
 REGISTRY = {
-    f"action-reg-{folder}-{name}": (f"_original/building-registry/{folder}/{name}.png", widths)
-    for folder, names, widths in (
-        ("buttons", "brass brass-hover pewter pewter-hover", (48, 96)),
-        ("symbols", "add open", (48, 96)),
-        ("methods", "ship planting", (48, 96)),
-        ("method-variants", "iron-frame fruit subsistence", (48, 96)),
-        ("surfaces", "employment reserves state state-hover", (192, 352)),
-        ("surfaces", "tooltip-cloth tooltip-rim", (96, 192)),
-        ("vignettes", "shipyard wheat fishing food subsistence", (192, 384)),
+    f"action-reg-{folder}-{name}": (f"_original/building-registry/{folder}/{name}.png", use)
+    for folder, names, use in (
+        ("buttons", "brass brass-hover pewter pewter-hover", "nativeAction"),
+        ("symbols", "add open", "nativeAction"),
+        ("methods", "ship planting", "nativeAction"),
+        ("method-variants", "iron-frame fruit subsistence", "nativeAction"),
+        ("surfaces", "employment reserves state state-hover", "registryPanel"),
+        ("surfaces", "tooltip-cloth tooltip-rim", "registryHint"),
+        ("vignettes", "shipyard wheat fishing food subsistence", "registryScene"),
     )
     for name in names.split()
 }
@@ -297,9 +301,10 @@ def main(argv=None):
     previous = load_previous(manifest_path)
     # A checkout may carry the published WebPs without the local PNG archive.
     # Keep those entries through stale-file cleanup when no master is available.
-    for name, (master, _) in REGISTRY.items():
+    for name, (master, use) in REGISTRY.items():
         if name not in catalogued and (name in previous or os.path.isfile(os.path.join(masters, master))):
-            source.append({"category": "buildingactions", "name": name, "master": master})
+            category = "buildingactions" if use == "nativeAction" else "registry"
+            source.append({"category": category, "name": name, "master": master})
     images, problems = [], []
     made = skipped = 0
     seen = set()
@@ -334,7 +339,8 @@ def main(argv=None):
             uses = ["queueEdge"]
         key = settings_key(cat, uses) + ("-center1" if market else "-action2" if cat == "buildingactions" else "")
         if registry:
-            key = settings_key(cat, uses) + f"-registry-trim8-{registry[1][-1]}"
+            uses = [registry[1]]
+            key = settings_key(cat, uses) + "-registry-trim8-centered"
         if cat == "population":
             key += "-trim1-lossless"
         if not args.force and prev and prev.get("sourceHash") == src_hash and prev.get("settings") == key \
@@ -355,9 +361,9 @@ def main(argv=None):
         files = []
         os.makedirs(os.path.join(out_dir, cat), exist_ok=True)
         for use in uses:
-            for scale, want in enumerate(registry[1] if registry else sizes(cat, use), 1):
+            for scale, want in enumerate(sizes(cat, use), 1):
                 width = min(want, mw)
-                data, height = encode(img, width, has_alpha, cat == "population" or use in ("nativeBuilding", "nativeAction", "queueProgress", "queueEdge"), market, use == "nativeAction" and not registry)
+                data, height = encode(img, width, has_alpha, cat in ("population", "registry") or use in ("nativeBuilding", "nativeAction", "queueProgress", "queueEdge"), market, use == "nativeAction")
                 rel = f"{cat}/{name}-{width}.webp"
                 # The same width can serve two uses (never happens with today's table,
                 # but a capped size could collide): write once, list under both.
