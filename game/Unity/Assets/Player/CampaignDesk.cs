@@ -1149,6 +1149,8 @@ namespace Ledger.Player
             "population",
             "budget-overview","budget",
             "trade-summary","trade","trade-policy",
+            "market-panel","markets","workforce","laws","research","construction-queue","diplomacy","debt","history","verdict",
+            "ui/state","ui/registry","ui/freight","ui/overseas","ui/radicals","ui/log","ui/gazette","ui/watch","ui/olgoods","ui/olmarket","ui/oligs"
         };
         ReportStore reports;
 
