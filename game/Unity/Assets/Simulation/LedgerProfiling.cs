@@ -42,123 +42,198 @@ namespace LedgerProfiling
         const int PathLimit = 65536;
 #endif
 
-        internal sealed class Stats
+        // The hot path (Enter, Pause, Resume, Dispose, Sample) writes only values into
+        // existing arrays and objects, so IL2CPP issues no GC write barriers there.
+        // Reference stores happen only when a row is first seen or an array grows.
+        internal struct StatsRow
         {
+            internal bool Seen;
             internal long Calls, Total, Self, Max, Bytes, Suspensions;
-            internal readonly long[] Histogram = deep ? new long[63] : null;
+            internal long[] Histogram;
         }
 
-        internal sealed class Route
+        // Parent is -1 outside every scope. While a frame is free it links the free list.
+        internal struct FrameRow
         {
-            internal string Name;
+            internal int Id, Parent, Path;
+            internal long Started, Before, Elapsed, Children, Bytes;
+        }
+
+        // Nodes stay in creation order, so a parent precedes its children.
+        // LastChild is a node index + 1; zero means none.
+        internal struct RouteRow
+        {
+            internal int Parent, Id, LastChildId, LastChild;
             internal long Calls, Total;
         }
 
+        // Growing an array replaces it: never hold a ref to an element across growth.
         internal sealed class Worker
         {
             internal readonly int Epoch = epoch, Thread = Environment.CurrentManagedThreadId;
-            internal Frame Top, Free;
+            internal int Top = -1, Free = -1, FrameCount, SeenCount, RouteCount;
             internal int Outstanding;
             internal long Bytes, LostPaths, LostSlow;
-            internal readonly Dictionary<int, Stats> Methods = new Dictionary<int, Stats>();
+            internal StatsRow[] Stats = new StatsRow[64];
+            internal int[] Seen = new int[64]; // Method ids in first-seen order.
+            internal FrameRow[] Frames = new FrameRow[32];
+            internal RouteRow[] Routes = new RouteRow[64];
+            int[] roots = new int[64]; // By method id: node index + 1.
+            readonly Dictionary<long, int> children = new Dictionary<long, int>();
             internal readonly Dictionary<(int, Metric), long> Metrics = new Dictionary<(int, Metric), long>();
-            internal readonly Dictionary<(Route, int), Route> Paths = new Dictionary<(Route, int), Route>();
-            internal readonly (long ticks, int id, Route path)[] Slow = new (long, int, Route)[16];
+            internal readonly (long ticks, int id, int path)[] Slow = new (long, int, int)[16];
             internal int Used, Min;
 
-            internal Route Resolve(int id)
-            {
-                var parent = Top?.Path;
-                if (Top != null && parent == null) return null;
-                if (Paths.TryGetValue((parent, id), out var path)) return path;
-                if (Paths.Count == PathLimit) return null;
-                path = new Route { Name = parent == null ? id.ToString() : parent.Name + ">" + id };
-                Paths.Add((parent, id), path);
-                return path;
-            }
+            static int Larger(int length, int index) => Math.Max(length * 2, index + 1);
 
-            internal void Sample(Frame f)
+            internal int Rent()
             {
-                int bucket = 0;
-                while ((1L << bucket) < f.Elapsed && bucket < 62) bucket++;
-                f.Data.Histogram[bucket]++;
-                if (f.Path == null) LostPaths++;
+                int frame = Free;
+                if (frame >= 0) Free = Frames[frame].Parent;
                 else
                 {
-                    f.Path.Calls++;
-                    f.Path.Total += f.Elapsed;
+                    if (FrameCount == Frames.Length) Array.Resize(ref Frames, FrameCount * 2);
+                    frame = FrameCount++;
+                }
+                return frame;
+            }
+
+            internal void See(int id)
+            {
+                if (id >= Stats.Length) Array.Resize(ref Stats, Larger(Stats.Length, id));
+                if (Stats[id].Seen) return;
+                if (deep) Stats[id].Histogram = new long[63];
+                if (SeenCount == Seen.Length) Array.Resize(ref Seen, SeenCount * 2);
+                Seen[SeenCount++] = id;
+                Stats[id].Seen = true;
+            }
+
+            // Returns the node for id below the top frame, or -1 when the path is not stored.
+            internal int Resolve(int id)
+            {
+                int parent = -1;
+                long key = 0;
+                if (Top >= 0)
+                {
+                    parent = Frames[Top].Path;
+                    if (parent < 0) return -1;
+                    if (Routes[parent].LastChild != 0 && Routes[parent].LastChildId == id)
+                        return Routes[parent].LastChild - 1;
+                    key = ((long)parent << 32) | (uint)id;
+                    if (children.TryGetValue(key, out int child))
+                    {
+                        Cache(parent, id, child);
+                        return child;
+                    }
+                }
+                else if (id < roots.Length && roots[id] != 0) return roots[id] - 1;
+
+                if (RouteCount == PathLimit) return -1;
+                if (RouteCount == Routes.Length) Array.Resize(ref Routes, RouteCount * 2);
+                int node = RouteCount++;
+                Routes[node].Parent = parent;
+                Routes[node].Id = id;
+                if (parent < 0)
+                {
+                    if (id >= roots.Length) Array.Resize(ref roots, Larger(roots.Length, id));
+                    roots[id] = node + 1;
+                }
+                else
+                {
+                    children.Add(key, node);
+                    Cache(parent, id, node);
+                }
+                return node;
+            }
+
+            void Cache(int parent, int id, int child)
+            {
+                Routes[parent].LastChildId = id;
+                Routes[parent].LastChild = child + 1;
+            }
+
+            // A paused iterator retains its frame while unrelated work uses the stack.
+            internal void Resume(int frame)
+            {
+                ref var f = ref Frames[frame];
+                f.Parent = Top;
+                Top = frame;
+                f.Before = ReadBytes();
+                f.Started = Now();
+            }
+
+            internal void Pop(int frame)
+            {
+                ref var f = ref Frames[frame];
+                long segment = Now() - f.Started;
+                long bytes = ReadBytes() - f.Before;
+                if (Top != frame) throw new InvalidOperationException("Unbalanced profile scope");
+                Top = f.Parent;
+                f.Elapsed += segment;
+                f.Bytes += bytes;
+                if (f.Parent >= 0) Frames[f.Parent].Children += segment;
+                else Bytes += bytes;
+            }
+
+            internal void Sample(int frame)
+            {
+                ref var f = ref Frames[frame];
+                long elapsed = f.Elapsed;
+                int bucket = 0;
+                while ((1L << bucket) < elapsed && bucket < 62) bucket++;
+                Stats[f.Id].Histogram[bucket]++;
+                if (f.Path < 0) LostPaths++;
+                else
+                {
+                    Routes[f.Path].Calls++;
+                    Routes[f.Path].Total += elapsed;
                 }
                 if (Used == Slow.Length)
                 {
                     LostSlow++;
-                    if (f.Elapsed <= Slow[Min].ticks) return;
+                    if (elapsed <= Slow[Min].ticks) return;
                 }
                 int slot = Used < Slow.Length ? Used++ : Min;
-                Slow[slot] = (f.Elapsed, f.Id, f.Path);
+                Slow[slot] = (elapsed, f.Id, f.Path);
                 if (Used == Slow.Length)
                     for (int i = 0; i < Used; i++)
                         if (Slow[i].ticks < Slow[Min].ticks) Min = i;
             }
         }
 
-        // A paused iterator retains its frame while unrelated work uses the stack.
-        internal sealed class Frame
-        {
-            internal Worker Owner;
-            internal Frame Parent;
-            internal Stats Data;
-            internal Route Path;
-            internal int Id;
-            internal long Started, Before, Elapsed, Children, Bytes;
-
-            internal void Resume()
-            {
-                Parent = Owner.Top;
-                Owner.Top = this;
-                Before = ReadBytes();
-                Started = Now();
-            }
-
-            internal void Pop()
-            {
-                long segment = Now() - Started;
-                long bytes = ReadBytes() - Before;
-                if (Owner.Top != this) throw new InvalidOperationException("Unbalanced profile scope");
-                Owner.Top = Parent;
-                Elapsed += segment;
-                Bytes += bytes;
-                if (Parent != null) Parent.Children += segment;
-                else Owner.Bytes += bytes;
-            }
-        }
-
         public readonly struct Scope : IDisposable
         {
-            readonly Frame frame;
-            internal Scope(Frame f) => frame = f;
+            readonly Worker worker;
+            readonly int frame;
+            internal Scope(Worker w, int f)
+            {
+                worker = w;
+                frame = f;
+            }
             public void Pause()
             {
-                if (frame == null) return;
-                frame.Pop();
-                frame.Data.Suspensions++;
+                var w = worker;
+                if (w == null) return;
+                w.Pop(frame);
+                w.Stats[w.Frames[frame].Id].Suspensions++;
             }
-            public void Resume() => frame?.Resume();
+            public void Resume() => worker?.Resume(frame);
             public void Dispose()
             {
-                var f = frame;
-                if (f == null) return;
-                f.Pop();
-                var data = f.Data;
+                var w = worker;
+                if (w == null) return;
+                w.Pop(frame);
+                ref var f = ref w.Frames[frame];
+                ref var data = ref w.Stats[f.Id];
                 data.Calls++;
                 data.Total += f.Elapsed;
                 data.Self += f.Elapsed - f.Children;
                 data.Bytes += f.Bytes;
                 data.Max = Math.Max(data.Max, f.Elapsed);
-                var owner = f.Owner;
-                if (deep) owner.Sample(f);
-                owner.Outstanding--;
-                f.Parent = owner.Free;
-                owner.Free = f;
+                if (deep) w.Sample(frame);
+                w.Outstanding--;
+                f.Parent = w.Free;
+                w.Free = frame;
             }
         }
 
@@ -220,24 +295,23 @@ namespace LedgerProfiling
         {
             if (!active) return default;
             var w = Current();
-            var f = w.Free;
-            if (f == null) f = new Frame { Owner = w };
-            else w.Free = f.Parent;
-            if (!w.Methods.TryGetValue(id, out var data)) w.Methods.Add(id, data = new Stats());
-            f.Data = data;
+            int frame = w.Rent();
+            w.See(id);
+            int path = deep ? w.Resolve(id) : -1;
+            ref var f = ref w.Frames[frame];
             f.Id = id;
-            if (deep) f.Path = w.Resolve(id);
+            f.Path = path;
             f.Elapsed = f.Children = f.Bytes = 0;
             w.Outstanding++;
-            f.Resume();
-            return new Scope(f);
+            w.Resume(frame);
+            return new Scope(w, frame);
         }
 
         internal static void Add(Metric metric, long count)
         {
             if (!active) return;
             var w = Current();
-            var key = (w.Top?.Id ?? -1, metric); // -1: outside every method scope.
+            var key = (w.Top >= 0 ? w.Frames[w.Top].Id : -1, metric); // -1: outside every method scope.
             w.Metrics.TryGetValue(key, out long value);
             w.Metrics[key] = value + count;
         }
@@ -295,22 +369,28 @@ namespace LedgerProfiling
                 pathsLost += w.LostPaths;
                 slowLost += w.LostSlow;
                 string prefix = $"{week},{w.Thread},";
-                foreach (var pair in w.Methods)
+                for (int m = 0; m < w.SeenCount; m++)
                 {
-                    var s = pair.Value;
-                    methods.WriteLine($"{prefix}{pair.Key},{s.Calls},{Ns(s.Total)},{Ns(s.Self)},{Ns(s.Max)},{(allocations ? s.Bytes : -1)},{s.Suspensions}");
+                    int id = w.Seen[m];
+                    var s = w.Stats[id];
+                    methods.WriteLine($"{prefix}{id},{s.Calls},{Ns(s.Total)},{Ns(s.Self)},{Ns(s.Max)},{(allocations ? s.Bytes : -1)},{s.Suspensions}");
                     if (!deep) continue;
                     for (int i = 0; i < s.Histogram.Length; i++)
-                        if (s.Histogram[i] != 0) hist.WriteLine($"{prefix}{pair.Key},{Ns(1L << i)},{s.Histogram[i]}");
+                        if (s.Histogram[i] != 0) hist.WriteLine($"{prefix}{id},{Ns(1L << i)},{s.Histogram[i]}");
                 }
                 foreach (var pair in w.Metrics)
                     metrics.WriteLine($"{prefix}{pair.Key.Item1},{pair.Key.Item2},{pair.Value}");
-                foreach (var path in w.Paths.Values)
-                    paths.WriteLine($"{prefix}{path.Name},{path.Calls},{Ns(path.Total)}");
+                var names = new string[w.RouteCount];
+                for (int i = 0; i < names.Length; i++)
+                {
+                    var path = w.Routes[i];
+                    names[i] = path.Parent < 0 ? path.Id.ToString() : names[path.Parent] + ">" + path.Id;
+                    paths.WriteLine($"{prefix}{names[i]},{path.Calls},{Ns(path.Total)}");
+                }
                 for (int i = 0; i < w.Used; i++)
                 {
                     var sample = w.Slow[i];
-                    slow.WriteLine($"{prefix}{sample.id},{Ns(sample.ticks)},{sample.path?.Name ?? sample.id.ToString()}");
+                    slow.WriteLine($"{prefix}{sample.id},{Ns(sample.ticks)},{(sample.path < 0 ? sample.id.ToString() : names[sample.path])}");
                 }
             }
             File.AppendAllText(FileName("weeks"), $"{week},{wall},{a},{b},{c},{(deep ? 1 : 0)},{(allocations ? bytes : -1)},{pathsLost},{slowLost}\n");
