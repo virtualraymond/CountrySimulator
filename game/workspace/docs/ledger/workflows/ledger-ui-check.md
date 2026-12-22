@@ -8,6 +8,8 @@ Apply the following instructions only within the authorized scope. Start with [U
 
 Prefer [Real Earth](../SETUP.md#test-map-selection) for representative UI evidence when the map is optional. Preserve requested maps and the scenarios needed to reproduce each assigned state. This preference does not authorize extra gameplay.
 
+**New screens and pictures.** Pictures listed in `game/art/manifest.json` are [packed and preloaded](../runs/Startup-loading/README.md#picture-pack) by every build with no further step. A new report screen opened through `ReadReport` waits for the simulation until its source is added to `CampaignDesk.StoredReports`. Add it when [mounting it reads nothing live](../reference/performance.md). Leave quotes and decisions out.
+
 ## Evidence categories
 
 Keep every assigned pair, including all 128 original obligations, under its original name and scope. Record the category, rationale, tested revision, full paths to native captures and reference originals, layer observations, action evidence and open issues for each pair. Classify each state independently, even within one panel.
