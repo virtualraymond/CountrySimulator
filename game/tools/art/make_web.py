@@ -36,6 +36,8 @@ DEFAULT_OUT = os.path.join(GAME, "art")
 
 # Use -> (1x width, 2x width). build_plan.md 6.6.
 USES = {
+    "queueSymbol": (36, 72),
+    "queueFitting": (64, 128),
     # Unity stages the first width >=96 and the largest. The two coincide here.
     "nativeHud": (48, 96),
     "hudFrame": (64, 128),
@@ -199,8 +201,7 @@ REGISTRY = {
 
 QUEUE_UI = {
     f"queue-ui-{name}": (
-        f"_original/construction/queue-controls/queue-control-{name}-01.png" if folder == "original"
-        else f"construction/queue-atlases/{folder}-01/{name}.png",
+        f"construction/queue-atlases/{folder}-01/{name}.png",
         "registryPanel" if folder == "surfaces" else "queueIcon",
     )
     for folder, names in (
@@ -208,7 +209,6 @@ QUEUE_UI = {
         ("filters", "administration agriculture industry government bricks"),
         ("surfaces", "normal selected filters-header queue-header investment"),
         ("queue", "balance"),
-        ("original", "rim navy-face cancel-x"),
     )
     for name in names.split()
 }
@@ -311,6 +311,7 @@ def main(argv=None):
     ap.add_argument("--masters", default=DEFAULT_MASTERS)
     ap.add_argument("--out", default=DEFAULT_OUT)
     ap.add_argument("--force", action="store_true", help="re-encode everything")
+    ap.add_argument("--queue-layers", action="store_true", help="refresh only Construction interface layers in an existing catalogue")
     ap.add_argument("--check", action="store_true", help="verify outputs against the manifest")
     args = ap.parse_args(argv)
 
@@ -338,6 +339,19 @@ def main(argv=None):
         {"category": "banners", "name": "bn-temperate-woodland", "master": "banners/bn-temperate-woodland.png"},
         {"category": "banners", "name": "bn-usa-1836-office", "master": "_original/politics/usa-1836/office.png"},
     ]
+    queue_layers = {}
+    for folder, names, profile in (
+        ("queue-controls", "queue-control-cancel-x-01 queue-control-navy-face-01 queue-control-rim-01", "queueSymbol"),
+        ("header-buttons", "header-button-base-01 header-back-glyph-01 header-close-glyph-01", "queueFitting"),
+        ("header-ornaments-01", "upper-left crest upper-right lower-left divider lower-right rail", "queueFitting"),
+        ("picker-symbols-01", "measure productivity edit wheat check cross plus", "queueSymbol"),
+        ("picker-buttons-01", "rim-normal rim-focus rim-disabled face-normal face-hover face-pressed face-disabled rim-selected", "queueSymbol"),
+    ):
+        for stem in names.split():
+            name = "cq-" + stem
+            queue_layers[name] = profile
+            layers.append({"category": "construction", "name": name,
+                           "master": f"_original/construction/{folder}/{stem}.png"})
     # Only mounted HUD art ships. Unused sheet crops stay in the master library.
     hud_layers = {
         "icons": ("alert authority briefcase budget bureaucracy construction-crane "
@@ -376,6 +390,11 @@ def main(argv=None):
             category = "buildingactions" if use == "nativeAction" else "registry"
             source.append({"category": category, "name": name, "master": master})
     images, problems = [], []
+    if args.queue_layers:
+        source = [rec for rec in source if rec["name"] in queue_layers]
+        if not previous or len(source) != len(queue_layers):
+            sys.exit("Queue refresh requires an existing catalogue and all Construction layers")
+        images.extend(entry for key, entry in previous.items() if key not in queue_layers)
     made = skipped = 0
     seen = set()
 
@@ -424,6 +443,8 @@ def main(argv=None):
         market = rec.get("marketGood", (prev or {}).get("marketGood", False))
         if cat == "construction" and name == "queue-progress-leading-edge":
             uses = ["queueEdge"]
+        if name in queue_layers:
+            uses = [queue_layers[name]]
         if cat == "hud" and (name == "hud-idle" or rec["master"].startswith("campaign-hud/frames/")):
             uses = ["hudFrame"]
         key = settings_key(cat, uses) + ("-center1" if market else "-action2" if cat == "buildingactions" else "")
@@ -437,6 +458,8 @@ def main(argv=None):
             key += "-trim1-lossless"
         if framed:
             key += "-building-frame64-pad2-i40-c54-a50-native4-sourcebox"
+        if name in queue_layers:
+            key += "-trim16-rgb-alpha100"
         if not args.force and prev and prev.get("sourceHash") == src_hash and prev.get("settings") == key \
                 and outputs_present(prev, out_dir):
             images.append(prev)
@@ -448,6 +471,14 @@ def main(argv=None):
             has_alpha = im.mode in ("RGBA", "LA", "PA") or "transparency" in im.info
             img = im.convert("RGBA" if has_alpha else "RGB")
         mw, mh = img.size
+        if name in queue_layers:
+            # Bound visible art without letting isolated transparent fringe pixels
+            # shrink the painted control. Preserve the master and its native dimensions.
+            bounds = img.getchannel("A").point(lambda a: 255 if a >= 16 else 0).getbbox()
+            if not bounds:
+                sys.exit(f"Empty queue layer: {name}")
+            x, y, right, bottom = bounds
+            img = img.crop((max(0, x-2), max(0, y-2), min(mw, right+2), min(mh, bottom+2)))
         if cat == "hud":
             # Grid cells have uneven transparent gutters and occasional faint
             # generation noise. Fit the visible shape, preserving wide frames.
@@ -468,7 +499,7 @@ def main(argv=None):
         os.makedirs(os.path.join(out_dir, cat), exist_ok=True)
         for use in uses:
             for scale, want in enumerate(sizes(cat, use), 1):
-                width = min(want, img.width if framed else mw)
+                width = min(want, img.width if framed or name in queue_layers else mw)
                 action = use in ("nativeAction", "queueIcon")
                 lossless = action or cat in ("hud", "population", "registry") or use in ("nativeBuilding", "queueProgress", "queueEdge")
                 data, height = encode(img, width, has_alpha, lossless, market, action, use if framed else None)
@@ -500,7 +531,7 @@ def main(argv=None):
     # Drop stale outputs of ids that no longer exist, only inside our own category folders.
     keep = {f["file"].replace("\\", "/") for e in images for f in e["files"]}
     removed = 0
-    for cat in PROFILES:
+    for cat in (() if args.queue_layers else PROFILES):
         d = os.path.join(out_dir, cat)
         if not os.path.isdir(d):
             continue

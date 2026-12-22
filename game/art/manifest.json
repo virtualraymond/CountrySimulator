@@ -11,6 +11,14 @@
   "pillow": "13.0.0"
  },
  "uses": {
+  "queueSymbol": [
+   36,
+   72
+  ],
+  "queueFitting": [
+   64,
+   128
+  ],
   "nativeHud": [
    48,
    96
@@ -107,9 +115,9 @@
   ]
  },
  "totals": {
-  "images": 989,
-  "files": 2668,
-  "bytes": 41576326,
+  "images": 1014,
+  "files": 2718,
+  "bytes": 41660962,
   "firstScreenBytes": 6287200
  },
  "images": [
@@ -38090,6 +38098,902 @@
    ]
   },
   {
+   "id": "cq-check",
+   "category": "construction",
+   "alpha": true,
+   "source": "_original/construction/picker-symbols-01/check.png",
+   "sourceSize": [
+    418,
+    418
+   ],
+   "sourceHash": "f4bf68db72ff72621086a865c735cd5ee67696ef0a4a6d6a062f200f8ca8bee6",
+   "settings": "7f78480d5389642f-trim16-rgb-alpha100",
+   "files": [
+    {
+     "use": "queueSymbol",
+     "scale": 1,
+     "width": 36,
+     "height": 32,
+     "file": "construction/cq-check-36.webp",
+     "bytes": 958,
+     "hash": "9b8627d1164f693f3110b5648013e633dca6c6431c7c1ff6bc5eabf8d5b9ea7b"
+    },
+    {
+     "use": "queueSymbol",
+     "scale": 2,
+     "width": 72,
+     "height": 65,
+     "file": "construction/cq-check-72.webp",
+     "bytes": 2080,
+     "hash": "bfd691cea04e48c8113d2c76f9659f5bd61b47c7a62037c5c7ffc0943e7514c2"
+    }
+   ]
+  },
+  {
+   "id": "cq-crest",
+   "category": "construction",
+   "alpha": true,
+   "source": "_original/construction/header-ornaments-01/crest.png",
+   "sourceSize": [
+    418,
+    450
+   ],
+   "sourceHash": "3890b8fafa4d803e094f24978c3deb1ae7033d4ddaf59cfaf4b42e8d5a9e8d9c",
+   "settings": "87f2ec0395aa29d2-trim16-rgb-alpha100",
+   "files": [
+    {
+     "use": "queueFitting",
+     "scale": 1,
+     "width": 64,
+     "height": 23,
+     "file": "construction/cq-crest-64.webp",
+     "bytes": 1556,
+     "hash": "6d6d4f8e0aa0c4bed45bd82e3184f523575054cd20c67eb2f6a5256ac5be44cf"
+    },
+    {
+     "use": "queueFitting",
+     "scale": 2,
+     "width": 128,
+     "height": 46,
+     "file": "construction/cq-crest-128.webp",
+     "bytes": 4268,
+     "hash": "6a84e3046b658b610ce839ed085f49d50d98f8ee5e1fcae5eac45941dce7f9f9"
+    }
+   ]
+  },
+  {
+   "id": "cq-cross",
+   "category": "construction",
+   "alpha": true,
+   "source": "_original/construction/picker-symbols-01/cross.png",
+   "sourceSize": [
+    418,
+    418
+   ],
+   "sourceHash": "5b38f260aea99ebe572539ec9b20b9e68ee687dd6c6223346ddbcf6586f97bb2",
+   "settings": "7f78480d5389642f-trim16-rgb-alpha100",
+   "files": [
+    {
+     "use": "queueSymbol",
+     "scale": 1,
+     "width": 36,
+     "height": 35,
+     "file": "construction/cq-cross-36.webp",
+     "bytes": 1206,
+     "hash": "c609771bdab8bd05454ebacda4bc6fddc13bc88a8655b0f1ac0f4b4c83d836db"
+    },
+    {
+     "use": "queueSymbol",
+     "scale": 2,
+     "width": 72,
+     "height": 71,
+     "file": "construction/cq-cross-72.webp",
+     "bytes": 2676,
+     "hash": "6fa1cdd2d02703946f799d8cda80431c91aa2a51988ac3ffd1dc6a089e73afde"
+    }
+   ]
+  },
+  {
+   "id": "cq-divider",
+   "category": "construction",
+   "alpha": true,
+   "source": "_original/construction/header-ornaments-01/divider.png",
+   "sourceSize": [
+    418,
+    396
+   ],
+   "sourceHash": "01b7a00b4c43c86fb09ca7c3cd5180ae736bd247f7b24c9fd3d7742a12ad35d1",
+   "settings": "87f2ec0395aa29d2-trim16-rgb-alpha100",
+   "files": [
+    {
+     "use": "queueFitting",
+     "scale": 1,
+     "width": 64,
+     "height": 13,
+     "file": "construction/cq-divider-64.webp",
+     "bytes": 1302,
+     "hash": "3a93698f4a6da5ccacd96941158dc509fa8aa4ad98a858937d9381faf39d9b84"
+    },
+    {
+     "use": "queueFitting",
+     "scale": 2,
+     "width": 128,
+     "height": 25,
+     "file": "construction/cq-divider-128.webp",
+     "bytes": 3266,
+     "hash": "bad6c4df2072f4c2e8c8d25d5aa7eba605cd8aed5013069214f8d9d93f323a09"
+    }
+   ]
+  },
+  {
+   "id": "cq-edit",
+   "category": "construction",
+   "alpha": true,
+   "source": "_original/construction/picker-symbols-01/edit.png",
+   "sourceSize": [
+    418,
+    418
+   ],
+   "sourceHash": "bcab2223fe77cd8b3c9c9f0bb02398ebd1121dd32c8ded09546eff8928737ff9",
+   "settings": "7f78480d5389642f-trim16-rgb-alpha100",
+   "files": [
+    {
+     "use": "queueSymbol",
+     "scale": 1,
+     "width": 36,
+     "height": 37,
+     "file": "construction/cq-edit-36.webp",
+     "bytes": 1392,
+     "hash": "70c9691eac6244255e9c3cf50723c2fd73be59844d868553ed08b50e5c16b518"
+    },
+    {
+     "use": "queueSymbol",
+     "scale": 2,
+     "width": 72,
+     "height": 73,
+     "file": "construction/cq-edit-72.webp",
+     "bytes": 3328,
+     "hash": "4f7dbfc1c29ef11cadbb2017c2698653acbe1f80b6223c0ed0e4c8b602b3814e"
+    }
+   ]
+  },
+  {
+   "id": "cq-face-disabled",
+   "category": "construction",
+   "alpha": true,
+   "source": "_original/construction/picker-buttons-01/face-disabled.png",
+   "sourceSize": [
+    500,
+    383
+   ],
+   "sourceHash": "0f6209faa1ba08300d0b5ed172113bd44dc967dbdda3a6518201e5b0d055c080",
+   "settings": "7f78480d5389642f-trim16-rgb-alpha100",
+   "files": [
+    {
+     "use": "queueSymbol",
+     "scale": 1,
+     "width": 36,
+     "height": 19,
+     "file": "construction/cq-face-disabled-36.webp",
+     "bytes": 304,
+     "hash": "79b849ba8a0531a0960b7991684316ff78bf526255c96df8121d51958ddd90c2"
+    },
+    {
+     "use": "queueSymbol",
+     "scale": 2,
+     "width": 72,
+     "height": 38,
+     "file": "construction/cq-face-disabled-72.webp",
+     "bytes": 696,
+     "hash": "242fb1b71f25376206226990f88e290acca3bfe16edac97121e998aa290025cc"
+    }
+   ]
+  },
+  {
+   "id": "cq-face-hover",
+   "category": "construction",
+   "alpha": true,
+   "source": "_original/construction/picker-buttons-01/face-hover.png",
+   "sourceSize": [
+    447,
+    323
+   ],
+   "sourceHash": "dd94f51d2a40fc4d5a7475e94364024dab965bccbf3e773cc2eecc676550c0ed",
+   "settings": "7f78480d5389642f-trim16-rgb-alpha100",
+   "files": [
+    {
+     "use": "queueSymbol",
+     "scale": 1,
+     "width": 36,
+     "height": 19,
+     "file": "construction/cq-face-hover-36.webp",
+     "bytes": 364,
+     "hash": "bad2aa4c4e278b75963ccfb21d1a754977bba1f0821bb3a308abbf43cc562d95"
+    },
+    {
+     "use": "queueSymbol",
+     "scale": 2,
+     "width": 72,
+     "height": 37,
+     "file": "construction/cq-face-hover-72.webp",
+     "bytes": 852,
+     "hash": "d4ef4f99445b9d8bd6839f14a358b78a1c057cfd794d4ea75c61879d88555d1f"
+    }
+   ]
+  },
+  {
+   "id": "cq-face-normal",
+   "category": "construction",
+   "alpha": true,
+   "source": "_original/construction/picker-buttons-01/face-normal.png",
+   "sourceSize": [
+    500,
+    323
+   ],
+   "sourceHash": "3fa5dfabf4ed29d98e2ed8452e751337515fc7faabc71d1b67f18d0dd81be726",
+   "settings": "7f78480d5389642f-trim16-rgb-alpha100",
+   "files": [
+    {
+     "use": "queueSymbol",
+     "scale": 1,
+     "width": 36,
+     "height": 19,
+     "file": "construction/cq-face-normal-36.webp",
+     "bytes": 342,
+     "hash": "5e175342ea89db131384b99e434828ef72b0c6b9d5cf15242f543bc61618a862"
+    },
+    {
+     "use": "queueSymbol",
+     "scale": 2,
+     "width": 72,
+     "height": 38,
+     "file": "construction/cq-face-normal-72.webp",
+     "bytes": 778,
+     "hash": "fc675189f1acc89dab8f41e2a07a481fab8de62ec16dd685d2ce28f7140be633"
+    }
+   ]
+  },
+  {
+   "id": "cq-face-pressed",
+   "category": "construction",
+   "alpha": true,
+   "source": "_original/construction/picker-buttons-01/face-pressed.png",
+   "sourceSize": [
+    501,
+    323
+   ],
+   "sourceHash": "ed08afab5a0a38775de8f450017c136547e6f88839829fb2a33faa899928e8cb",
+   "settings": "7f78480d5389642f-trim16-rgb-alpha100",
+   "files": [
+    {
+     "use": "queueSymbol",
+     "scale": 1,
+     "width": 36,
+     "height": 19,
+     "file": "construction/cq-face-pressed-36.webp",
+     "bytes": 362,
+     "hash": "df3c097b09f025f50fc14d88dd960d90ee8faec3f3d5e1bfdd16ba0b0a40b0ce"
+    },
+    {
+     "use": "queueSymbol",
+     "scale": 2,
+     "width": 72,
+     "height": 37,
+     "file": "construction/cq-face-pressed-72.webp",
+     "bytes": 804,
+     "hash": "dabb3b0a92865c8531ea2b090e68081666f5e2f63aa73009e6785994910ef3a3"
+    }
+   ]
+  },
+  {
+   "id": "cq-header-back-glyph-01",
+   "category": "construction",
+   "alpha": true,
+   "source": "_original/construction/header-buttons/header-back-glyph-01.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "12944c69ef245e1a125bef451b3f66350aa1c1782b9a930cb40b5ad168f919eb",
+   "settings": "87f2ec0395aa29d2-trim16-rgb-alpha100",
+   "files": [
+    {
+     "use": "queueFitting",
+     "scale": 1,
+     "width": 64,
+     "height": 67,
+     "file": "construction/cq-header-back-glyph-01-64.webp",
+     "bytes": 2346,
+     "hash": "6f9fde93e05b603d8bd7deb9d412de7153de1a254ba13344db33d60b6512e4fd"
+    },
+    {
+     "use": "queueFitting",
+     "scale": 2,
+     "width": 128,
+     "height": 133,
+     "file": "construction/cq-header-back-glyph-01-128.webp",
+     "bytes": 5028,
+     "hash": "662acecceeeb33e1e1aff73dbab7c0d122d53bac52af82cfab072d58a04cf23c"
+    }
+   ]
+  },
+  {
+   "id": "cq-header-button-base-01",
+   "category": "construction",
+   "alpha": true,
+   "source": "_original/construction/header-buttons/header-button-base-01.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "446bfa264b30635f65bf5ba03d9eea6c695ae0a1c89f6d04709d9db9a347faa7",
+   "settings": "87f2ec0395aa29d2-trim16-rgb-alpha100",
+   "files": [
+    {
+     "use": "queueFitting",
+     "scale": 1,
+     "width": 64,
+     "height": 66,
+     "file": "construction/cq-header-button-base-01-64.webp",
+     "bytes": 1922,
+     "hash": "f986f79dea9c964980fa3990ecf5ae367d986144e36d831a2260a26c23a531dc"
+    },
+    {
+     "use": "queueFitting",
+     "scale": 2,
+     "width": 128,
+     "height": 133,
+     "file": "construction/cq-header-button-base-01-128.webp",
+     "bytes": 4810,
+     "hash": "d6e782481c8bb581ee99d9e2956327d48e808ae45cb82013a2469fa8be440888"
+    }
+   ]
+  },
+  {
+   "id": "cq-header-close-glyph-01",
+   "category": "construction",
+   "alpha": true,
+   "source": "_original/construction/header-buttons/header-close-glyph-01.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "d617321d0a03db3808317f7b9e03595b7b72085304f01b59f34ad3c02af4fa2a",
+   "settings": "87f2ec0395aa29d2-trim16-rgb-alpha100",
+   "files": [
+    {
+     "use": "queueFitting",
+     "scale": 1,
+     "width": 64,
+     "height": 63,
+     "file": "construction/cq-header-close-glyph-01-64.webp",
+     "bytes": 2220,
+     "hash": "6836913986c29a12fd1c7714947017dc63c094a93ec9de7cbcf3ca77c82660fc"
+    },
+    {
+     "use": "queueFitting",
+     "scale": 2,
+     "width": 128,
+     "height": 126,
+     "file": "construction/cq-header-close-glyph-01-128.webp",
+     "bytes": 4654,
+     "hash": "796a8146e9f32e112535ff9c5e8c51ccedd70d7d6c02be5abb5f759f1993170b"
+    }
+   ]
+  },
+  {
+   "id": "cq-lower-left",
+   "category": "construction",
+   "alpha": true,
+   "source": "_original/construction/header-ornaments-01/lower-left.png",
+   "sourceSize": [
+    418,
+    396
+   ],
+   "sourceHash": "10f6e27fe829c015cd18c70968c489522da83dd0da4577c83e3db89ea6668db3",
+   "settings": "87f2ec0395aa29d2-trim16-rgb-alpha100",
+   "files": [
+    {
+     "use": "queueFitting",
+     "scale": 1,
+     "width": 64,
+     "height": 52,
+     "file": "construction/cq-lower-left-64.webp",
+     "bytes": 1872,
+     "hash": "96996c706cfdcafc5cf90eec520f469b7327d5af2f3961f3bb14f422197efbb3"
+    },
+    {
+     "use": "queueFitting",
+     "scale": 2,
+     "width": 128,
+     "height": 104,
+     "file": "construction/cq-lower-left-128.webp",
+     "bytes": 4730,
+     "hash": "73156d69a2991332cb63d2bb29886d7a88c2fbf8cf5ce0e804b3e17801e663c6"
+    }
+   ]
+  },
+  {
+   "id": "cq-lower-right",
+   "category": "construction",
+   "alpha": true,
+   "source": "_original/construction/header-ornaments-01/lower-right.png",
+   "sourceSize": [
+    418,
+    396
+   ],
+   "sourceHash": "52450438d432d720573d83d14688a819ca141be575789c5b8f81191588f93313",
+   "settings": "87f2ec0395aa29d2-trim16-rgb-alpha100",
+   "files": [
+    {
+     "use": "queueFitting",
+     "scale": 1,
+     "width": 64,
+     "height": 52,
+     "file": "construction/cq-lower-right-64.webp",
+     "bytes": 1884,
+     "hash": "4a4cf37e9623912ec8fee07152addb6369db355b7f0a18d13cff4131f5da4a15"
+    },
+    {
+     "use": "queueFitting",
+     "scale": 2,
+     "width": 128,
+     "height": 104,
+     "file": "construction/cq-lower-right-128.webp",
+     "bytes": 4798,
+     "hash": "6fc9a964bd331b95edd7b23ec700ec751be3fba33c62b8d4c05148e901692b0c"
+    }
+   ]
+  },
+  {
+   "id": "cq-measure",
+   "category": "construction",
+   "alpha": true,
+   "source": "_original/construction/picker-symbols-01/measure.png",
+   "sourceSize": [
+    418,
+    418
+   ],
+   "sourceHash": "815de4bcfae53699890fa160ea731985b1d408c0ac2e118cdade780f2b7a37aa",
+   "settings": "7f78480d5389642f-trim16-rgb-alpha100",
+   "files": [
+    {
+     "use": "queueSymbol",
+     "scale": 1,
+     "width": 36,
+     "height": 16,
+     "file": "construction/cq-measure-36.webp",
+     "bytes": 802,
+     "hash": "ac13f934634ad20e65056592d8f927e568ae5140daf0b51607a0c629829edcf0"
+    },
+    {
+     "use": "queueSymbol",
+     "scale": 2,
+     "width": 72,
+     "height": 32,
+     "file": "construction/cq-measure-72.webp",
+     "bytes": 1896,
+     "hash": "41313144a483d556d067c8305fd838e2d62b74322f3478f100dd6eb167110610"
+    }
+   ]
+  },
+  {
+   "id": "cq-plus",
+   "category": "construction",
+   "alpha": true,
+   "source": "_original/construction/picker-symbols-01/plus.png",
+   "sourceSize": [
+    418,
+    418
+   ],
+   "sourceHash": "b90a4c936318eaa7f714328c3fb41764541e1d6e4882b601866c1e5e3d3c3a91",
+   "settings": "7f78480d5389642f-trim16-rgb-alpha100",
+   "files": [
+    {
+     "use": "queueSymbol",
+     "scale": 1,
+     "width": 36,
+     "height": 36,
+     "file": "construction/cq-plus-36.webp",
+     "bytes": 952,
+     "hash": "6794e7883479b52fe94a1c717179659acba0b6bf02c6c9f4690984d857653bbc"
+    },
+    {
+     "use": "queueSymbol",
+     "scale": 2,
+     "width": 72,
+     "height": 73,
+     "file": "construction/cq-plus-72.webp",
+     "bytes": 2028,
+     "hash": "e2436dbaa3e425e3bd26f193005ceda90e79d882a2f227760befd36fc182250a"
+    }
+   ]
+  },
+  {
+   "id": "cq-productivity",
+   "category": "construction",
+   "alpha": true,
+   "source": "_original/construction/picker-symbols-01/productivity.png",
+   "sourceSize": [
+    418,
+    418
+   ],
+   "sourceHash": "d896eea49ad2398396fa80634e18e3ee72f91600813b6faefa6b256ac50fe637",
+   "settings": "7f78480d5389642f-trim16-rgb-alpha100",
+   "files": [
+    {
+     "use": "queueSymbol",
+     "scale": 1,
+     "width": 36,
+     "height": 48,
+     "file": "construction/cq-productivity-36.webp",
+     "bytes": 1384,
+     "hash": "df9d5a752136cab02c7fd1501aad1fe761038ac7a2878bc6f1d3839e4613cfdc"
+    },
+    {
+     "use": "queueSymbol",
+     "scale": 2,
+     "width": 72,
+     "height": 96,
+     "file": "construction/cq-productivity-72.webp",
+     "bytes": 3634,
+     "hash": "f28cdfabdd8bc9bc1a5e9d0d5bee8dc4bee11a4cf77d8c4bc58110f2be4c791b"
+    }
+   ]
+  },
+  {
+   "id": "cq-queue-control-cancel-x-01",
+   "category": "construction",
+   "alpha": true,
+   "source": "_original/construction/queue-controls/queue-control-cancel-x-01.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "9bc7ee86f644d130f8111d63e7006a9e32842c6e8d6e567ac425dc04f9d1b5aa",
+   "settings": "7f78480d5389642f-trim16-rgb-alpha100",
+   "files": [
+    {
+     "use": "queueSymbol",
+     "scale": 1,
+     "width": 36,
+     "height": 36,
+     "file": "construction/cq-queue-control-cancel-x-01-36.webp",
+     "bytes": 1412,
+     "hash": "cd89a7685c2cdb90ff717c026786c106b6c386a495ee45b3de8e6eef1ccc9a56"
+    },
+    {
+     "use": "queueSymbol",
+     "scale": 2,
+     "width": 72,
+     "height": 71,
+     "file": "construction/cq-queue-control-cancel-x-01-72.webp",
+     "bytes": 2814,
+     "hash": "e79fa8621e22b2d02845f6164800090c9356c8ce74f92c377ab471bd02fd1e5f"
+    }
+   ]
+  },
+  {
+   "id": "cq-queue-control-navy-face-01",
+   "category": "construction",
+   "alpha": true,
+   "source": "_original/construction/queue-controls/queue-control-navy-face-01.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "9ddf1afbb86422f5a82398ff6775d2d0cd08ad1f7521b31a696989c5ae86907b",
+   "settings": "7f78480d5389642f-trim16-rgb-alpha100",
+   "files": [
+    {
+     "use": "queueSymbol",
+     "scale": 1,
+     "width": 36,
+     "height": 36,
+     "file": "construction/cq-queue-control-navy-face-01-36.webp",
+     "bytes": 724,
+     "hash": "629658fb70c887721995e2a3135a478cfda8e72ed4ae9790caaf09d88f1d703e"
+    },
+    {
+     "use": "queueSymbol",
+     "scale": 2,
+     "width": 72,
+     "height": 73,
+     "file": "construction/cq-queue-control-navy-face-01-72.webp",
+     "bytes": 1550,
+     "hash": "f5a80d3d33b7f6ecacdf4239754ca14815146ba7842f6359284e5eff11f3784c"
+    }
+   ]
+  },
+  {
+   "id": "cq-queue-control-rim-01",
+   "category": "construction",
+   "alpha": true,
+   "source": "_original/construction/queue-controls/queue-control-rim-01.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "f572f202c50025f7412b50db4c226f2035deb1c472e4d96c83ec96922d80d653",
+   "settings": "7f78480d5389642f-trim16-rgb-alpha100",
+   "files": [
+    {
+     "use": "queueSymbol",
+     "scale": 1,
+     "width": 36,
+     "height": 36,
+     "file": "construction/cq-queue-control-rim-01-36.webp",
+     "bytes": 1202,
+     "hash": "88452ca2ae83dcd4bfb0ba21a790c6b32bb88c5d94d914b76476bf2482ca3ce5"
+    },
+    {
+     "use": "queueSymbol",
+     "scale": 2,
+     "width": 72,
+     "height": 71,
+     "file": "construction/cq-queue-control-rim-01-72.webp",
+     "bytes": 2622,
+     "hash": "fdfc7a0205ac3f5de815182375f7177e05896c948c7d7a27e7ff260b520c5182"
+    }
+   ]
+  },
+  {
+   "id": "cq-rail",
+   "category": "construction",
+   "alpha": true,
+   "source": "_original/construction/header-ornaments-01/rail.png",
+   "sourceSize": [
+    418,
+    408
+   ],
+   "sourceHash": "7d8d0b38889ac6382758c576abf72a90c6f58fda7ce3bae5c301f3200448fd46",
+   "settings": "87f2ec0395aa29d2-trim16-rgb-alpha100",
+   "files": [
+    {
+     "use": "queueFitting",
+     "scale": 1,
+     "width": 64,
+     "height": 17,
+     "file": "construction/cq-rail-64.webp",
+     "bytes": 848,
+     "hash": "ae562805e8d813eb0900aa8efba30e236e5a944bbe7ee99f0650ef9fd221399c"
+    },
+    {
+     "use": "queueFitting",
+     "scale": 2,
+     "width": 128,
+     "height": 34,
+     "file": "construction/cq-rail-128.webp",
+     "bytes": 2052,
+     "hash": "39382ee06acb62f0b1355d0630b6f361599e5818af572bb1ae8194a5a3b59b34"
+    }
+   ]
+  },
+  {
+   "id": "cq-rim-disabled",
+   "category": "construction",
+   "alpha": true,
+   "source": "_original/construction/picker-buttons-01/rim-disabled.png",
+   "sourceSize": [
+    501,
+    380
+   ],
+   "sourceHash": "787fe8748c77a19e7d8d12344c0e20a17b33d9044bce86723aa34c07e3a7abc2",
+   "settings": "7f78480d5389642f-trim16-rgb-alpha100",
+   "files": [
+    {
+     "use": "queueSymbol",
+     "scale": 1,
+     "width": 36,
+     "height": 20,
+     "file": "construction/cq-rim-disabled-36.webp",
+     "bytes": 458,
+     "hash": "1528db6647008e45bca37476b7b54f2c9656a726c54db8213072d08b0fbe73e0"
+    },
+    {
+     "use": "queueSymbol",
+     "scale": 2,
+     "width": 72,
+     "height": 39,
+     "file": "construction/cq-rim-disabled-72.webp",
+     "bytes": 920,
+     "hash": "93fdd504234077b83cb232095607c20e9b514d51ff39bd893341c35042faed86"
+    }
+   ]
+  },
+  {
+   "id": "cq-rim-focus",
+   "category": "construction",
+   "alpha": true,
+   "source": "_original/construction/picker-buttons-01/rim-focus.png",
+   "sourceSize": [
+    447,
+    380
+   ],
+   "sourceHash": "0924617648be58807e25c926006338f153965a95f3590923fd75d666caa71898",
+   "settings": "7f78480d5389642f-trim16-rgb-alpha100",
+   "files": [
+    {
+     "use": "queueSymbol",
+     "scale": 1,
+     "width": 36,
+     "height": 20,
+     "file": "construction/cq-rim-focus-36.webp",
+     "bytes": 608,
+     "hash": "98329516b0b4ab10e1e8d7020f1cffc24bfd56d41195f39eb31afe7485f761d1"
+    },
+    {
+     "use": "queueSymbol",
+     "scale": 2,
+     "width": 72,
+     "height": 41,
+     "file": "construction/cq-rim-focus-72.webp",
+     "bytes": 1378,
+     "hash": "a0a323212eac04e70030301d193de661375234297cd1920546a339b580c324fb"
+    }
+   ]
+  },
+  {
+   "id": "cq-rim-normal",
+   "category": "construction",
+   "alpha": true,
+   "source": "_original/construction/picker-buttons-01/rim-normal.png",
+   "sourceSize": [
+    500,
+    380
+   ],
+   "sourceHash": "138e0e672cf1d839f3ffaf9281796355ab72ba3199f19ee3629610e79d7a53a1",
+   "settings": "7f78480d5389642f-trim16-rgb-alpha100",
+   "files": [
+    {
+     "use": "queueSymbol",
+     "scale": 1,
+     "width": 36,
+     "height": 20,
+     "file": "construction/cq-rim-normal-36.webp",
+     "bytes": 530,
+     "hash": "9f9d9cc89724a4c42103674563a9d2c55a3044a99ccc6d96d8fb6c8f3b2fc9f3"
+    },
+    {
+     "use": "queueSymbol",
+     "scale": 2,
+     "width": 72,
+     "height": 39,
+     "file": "construction/cq-rim-normal-72.webp",
+     "bytes": 1240,
+     "hash": "cc904313b185fd30e2853172540ceeda8ebd0f41c5b753626bc45e62ee35b924"
+    }
+   ]
+  },
+  {
+   "id": "cq-rim-selected",
+   "category": "construction",
+   "alpha": true,
+   "source": "_original/construction/picker-buttons-01/rim-selected.png",
+   "sourceSize": [
+    501,
+    383
+   ],
+   "sourceHash": "2a18daf62cb5e5fb7ce99caef4311112006157cfb7a04af6cc5b055b76050058",
+   "settings": "7f78480d5389642f-trim16-rgb-alpha100",
+   "files": [
+    {
+     "use": "queueSymbol",
+     "scale": 1,
+     "width": 36,
+     "height": 19,
+     "file": "construction/cq-rim-selected-36.webp",
+     "bytes": 568,
+     "hash": "8ef835960d428ba67a4406aa1639c8908d0830b1c124fafd80c043b7cb56d037"
+    },
+    {
+     "use": "queueSymbol",
+     "scale": 2,
+     "width": 72,
+     "height": 39,
+     "file": "construction/cq-rim-selected-72.webp",
+     "bytes": 1410,
+     "hash": "656d6d852df896f4d64016a0db12f8e8bb045eeabb1e9028ae6c322e8d4ba227"
+    }
+   ]
+  },
+  {
+   "id": "cq-upper-left",
+   "category": "construction",
+   "alpha": true,
+   "source": "_original/construction/header-ornaments-01/upper-left.png",
+   "sourceSize": [
+    418,
+    450
+   ],
+   "sourceHash": "301d7015170790003b2c99faf9d9edcf21a5578315610307ed152ba5dc398131",
+   "settings": "87f2ec0395aa29d2-trim16-rgb-alpha100",
+   "files": [
+    {
+     "use": "queueFitting",
+     "scale": 1,
+     "width": 64,
+     "height": 55,
+     "file": "construction/cq-upper-left-64.webp",
+     "bytes": 1940,
+     "hash": "2ce89a19398b4e55ce91af3b553007c6382344c43769b86add45f3b59b6f7fae"
+    },
+    {
+     "use": "queueFitting",
+     "scale": 2,
+     "width": 128,
+     "height": 110,
+     "file": "construction/cq-upper-left-128.webp",
+     "bytes": 5016,
+     "hash": "174880bb6e48d82f576f8a6b70d24d8b3aa56ed205109fd3b82b5f72264ca842"
+    }
+   ]
+  },
+  {
+   "id": "cq-upper-right",
+   "category": "construction",
+   "alpha": true,
+   "source": "_original/construction/header-ornaments-01/upper-right.png",
+   "sourceSize": [
+    418,
+    450
+   ],
+   "sourceHash": "91b0f1be938a38490dc248f64893e622d4c24a51a8381adbff166aff261cf0dd",
+   "settings": "87f2ec0395aa29d2-trim16-rgb-alpha100",
+   "files": [
+    {
+     "use": "queueFitting",
+     "scale": 1,
+     "width": 64,
+     "height": 55,
+     "file": "construction/cq-upper-right-64.webp",
+     "bytes": 1994,
+     "hash": "965fbeed0132cb91ac4d71bbdb3bd83f2fca0e51ecbf3f26a4ce6a9893187243"
+    },
+    {
+     "use": "queueFitting",
+     "scale": 2,
+     "width": 128,
+     "height": 110,
+     "file": "construction/cq-upper-right-128.webp",
+     "bytes": 4960,
+     "hash": "aca298d0a7bb79bdf5d21d9a5160e97fece4d12c01900da7960c9cbc23458e4b"
+    }
+   ]
+  },
+  {
+   "id": "cq-wheat",
+   "category": "construction",
+   "alpha": true,
+   "source": "_original/construction/picker-symbols-01/wheat.png",
+   "sourceSize": [
+    418,
+    418
+   ],
+   "sourceHash": "d9aa4fa729c575f84f5fdaa7c68115c143a243419e72a262a3002fe47305c45e",
+   "settings": "7f78480d5389642f-trim16-rgb-alpha100",
+   "files": [
+    {
+     "use": "queueSymbol",
+     "scale": 1,
+     "width": 36,
+     "height": 49,
+     "file": "construction/cq-wheat-36.webp",
+     "bytes": 1876,
+     "hash": "8ba4546cb3c04db4f2027efbea7c06cfce2c75d66f5ad4b9d4e51201f9f30345"
+    },
+    {
+     "use": "queueSymbol",
+     "scale": 2,
+     "width": 72,
+     "height": 98,
+     "file": "construction/cq-wheat-72.webp",
+     "bytes": 4874,
+     "hash": "dd39045a6a6a172420d39ea490ccfe9ee22670bc60ea07be24639a56d4e34514"
+    }
+   ]
+  },
+  {
    "id": "queue-ui-move-up",
    "category": "construction",
    "alpha": true,
@@ -38630,102 +39534,6 @@
      "file": "construction/queue-ui-balance-96.webp",
      "bytes": 13940,
      "hash": "0b45d8586b89e79418e0783aec8f6207e5fb96356fd3e53c2ca310234d587a09"
-    }
-   ]
-  },
-  {
-   "id": "queue-ui-rim",
-   "category": "construction",
-   "alpha": true,
-   "source": "_original/construction/queue-controls/queue-control-rim-01.png",
-   "sourceSize": [
-    1254,
-    1254
-   ],
-   "sourceHash": "f572f202c50025f7412b50db4c226f2035deb1c472e4d96c83ec96922d80d653",
-   "settings": "8fc6612faaf3b2bf-trim100",
-   "files": [
-    {
-     "use": "queueIcon",
-     "scale": 1,
-     "width": 48,
-     "height": 48,
-     "file": "construction/queue-ui-rim-48.webp",
-     "bytes": 1646,
-     "hash": "aa8b9128d39b17469fe2d51bad08663a91cf94aeb7a660f47903a1bb6d2e5117"
-    },
-    {
-     "use": "queueIcon",
-     "scale": 2,
-     "width": 96,
-     "height": 96,
-     "file": "construction/queue-ui-rim-96.webp",
-     "bytes": 4592,
-     "hash": "0c7cb636d95ae8ec752fc9b1007915069f5e4412879fe6a8ef1159b1b0ec7b62"
-    }
-   ]
-  },
-  {
-   "id": "queue-ui-navy-face",
-   "category": "construction",
-   "alpha": true,
-   "source": "_original/construction/queue-controls/queue-control-navy-face-01.png",
-   "sourceSize": [
-    1254,
-    1254
-   ],
-   "sourceHash": "9ddf1afbb86422f5a82398ff6775d2d0cd08ad1f7521b31a696989c5ae86907b",
-   "settings": "8fc6612faaf3b2bf-trim100",
-   "files": [
-    {
-     "use": "queueIcon",
-     "scale": 1,
-     "width": 48,
-     "height": 48,
-     "file": "construction/queue-ui-navy-face-48.webp",
-     "bytes": 2556,
-     "hash": "a732102b209dd483c63309d2319711ed29c506401c0530498d71933675840ca1"
-    },
-    {
-     "use": "queueIcon",
-     "scale": 2,
-     "width": 96,
-     "height": 96,
-     "file": "construction/queue-ui-navy-face-96.webp",
-     "bytes": 8058,
-     "hash": "040a4d3bd5feb5c14e5e9701ea85b3f30bf5b4460ef225b4c05f2ed44a2924c8"
-    }
-   ]
-  },
-  {
-   "id": "queue-ui-cancel-x",
-   "category": "construction",
-   "alpha": true,
-   "source": "_original/construction/queue-controls/queue-control-cancel-x-01.png",
-   "sourceSize": [
-    1254,
-    1254
-   ],
-   "sourceHash": "9bc7ee86f644d130f8111d63e7006a9e32842c6e8d6e567ac425dc04f9d1b5aa",
-   "settings": "8fc6612faaf3b2bf-trim100",
-   "files": [
-    {
-     "use": "queueIcon",
-     "scale": 1,
-     "width": 48,
-     "height": 48,
-     "file": "construction/queue-ui-cancel-x-48.webp",
-     "bytes": 2672,
-     "hash": "630161b89ed185fd30fe2722862017c0f99e21f1a3de6f0a880c4b2de7524ec7"
-    },
-    {
-     "use": "queueIcon",
-     "scale": 2,
-     "width": 96,
-     "height": 96,
-     "file": "construction/queue-ui-cancel-x-96.webp",
-     "bytes": 8330,
-     "hash": "2f6446528ede5e7ea7d6dc9b350c0486a29e6d4068ffd4e3fd7ed0cf0d3a539d"
     }
    ]
   }
