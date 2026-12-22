@@ -36,10 +36,15 @@ DEFAULT_OUT = os.path.join(GAME, "art")
 
 # Use -> (1x width, 2x width). build_plan.md 6.6.
 USES = {
-    "nativeHud": (96, 176),  # Fit the narrowest cropped glyph without enlarging it.
+    # Unity stages the first width >=96 and the largest. The two coincide here.
+    "nativeHud": (48, 96),
+    "hudFrame": (64, 128),
     "queueEdge": (49, 98),
     "queueProgress": (1015, 2030),  # Queue tracks are exported at half and full native width.
     "nativeAction": (48, 96),  # Complete button surfaces, loaded on demand by building panels.
+    "registryPanel": (192, 352),  # Preserve the authored native bevel at full panel size.
+    "registryHint": (96, 192),    # Matched cloth and nine-sliced frame.
+    "registryScene": (192, 384),  # Wide row illustrations preserve their aspect ratio.
     "nativeProfession": (48, 96),  # On-demand profession detail panels.
     "nativeStratum": (32, 64),  # Class emblems loaded only in Population.
     "nativeBuilding": (176, 236),  # Physical widths for building lists and state panels, lossless WebP.
@@ -57,6 +62,7 @@ PROFILES = {
     "hud": ["nativeHud"],
     "construction": ["queueProgress"],
     "buildingactions": ["nativeAction"],
+    "registry": ["registryPanel"],
     "goods":     ["icon", "card"],
     "buildings": ["icon", "card"],
     "pmicons":   ["icon"],           # pm-<building>.<method>: production-method icons (Codex), shown at 24-30 px
@@ -164,6 +170,35 @@ def encode(img, width, has_alpha, lossless=False, market=False, action=False):
         opts["alpha_quality"] = ENCODER["alpha_quality"]
     small.save(buf, "WEBP", **opts)
     return buf.getvalue(), height
+
+
+# The Registry crops retain their source sheet gutters. Trim only on export.
+REGISTRY = {
+    f"action-reg-{folder}-{name}": (f"_original/building-registry/{folder}/{name}.png", use)
+    for folder, names, use in (
+        ("buttons", "brass brass-hover pewter pewter-hover", "nativeAction"),
+        ("symbols", "add open", "nativeAction"),
+        ("methods", "ship planting", "nativeAction"),
+        ("method-variants", "iron-frame fruit subsistence", "nativeAction"),
+        ("surfaces", "employment reserves state state-hover", "registryPanel"),
+        ("surfaces", "tooltip-cloth tooltip-rim", "registryHint"),
+        ("vignettes", "shipyard wheat fishing food subsistence", "registryScene"),
+    )
+    for name in names.split()
+}
+
+
+def registry_crop(img, name):
+    bounds = img.getchannel("A").point([0] * 8 + [255] * 248).getbbox()
+    if not bounds:
+        raise ValueError(f"Empty Registry master: {name}")
+    crop = img.crop(bounds)
+    if name.startswith("action-reg-vignettes-"):
+        return crop
+    extent = max(crop.size) + 2
+    square = Image.new("RGBA", (extent, extent))
+    square.paste(crop, ((extent - crop.width) // 2, (extent - crop.height) // 2))
+    return square
 
 
 def load_previous(manifest_path):
@@ -283,6 +318,12 @@ def main(argv=None):
 
     manifest_path = os.path.join(out_dir, "manifest.json")
     previous = load_previous(manifest_path)
+    # A checkout may carry the published WebPs without the local PNG archive.
+    # Keep those entries through stale-file cleanup when no master is available.
+    for name, (master, use) in REGISTRY.items():
+        if name not in catalogued and (name in previous or os.path.isfile(os.path.join(masters, master))):
+            category = "buildingactions" if use == "nativeAction" else "registry"
+            source.append({"category": category, "name": name, "master": master})
     images, problems = [], []
     made = skipped = 0
     seen = set()
@@ -297,7 +338,12 @@ def main(argv=None):
             continue
         seen.add(name)
         src_path = os.path.join(masters, rec["master"])
+        registry = REGISTRY.get(name)
         if not os.path.isfile(src_path):
+            if registry and name in previous and outputs_present(previous[name], out_dir):
+                images.append(previous[name])
+                skipped += 1
+                continue
             problems.append(f"{name}: master missing at {rec['master']}")
             continue
         uses = [population_uses[name]] if cat == "population" and name in population_uses else PROFILES[cat]
@@ -310,10 +356,13 @@ def main(argv=None):
         market = rec.get("marketGood", (prev or {}).get("marketGood", False))
         if cat == "construction" and name == "queue-progress-leading-edge":
             uses = ["queueEdge"]
+        if cat == "hud" and (name == "hud-idle" or rec["master"].startswith("campaign-hud/frames/")):
+            uses = ["hudFrame"]
         key = settings_key(cat, uses) + ("-center1" if market else "-action2" if cat == "buildingactions" else "")
-        if cat == "hud":
-            key += "-trim1"
-        elif cat == "population":
+        if registry:
+            uses = [registry[1]]
+            key = settings_key(cat, uses) + "-registry-trim8-centered"
+        if cat in ("hud", "population"):
             key += "-trim1-lossless"
         if not args.force and prev and prev.get("sourceHash") == src_hash and prev.get("settings") == key \
                 and outputs_present(prev, out_dir):
@@ -333,6 +382,8 @@ def main(argv=None):
             if not bounds:
                 raise ValueError("Empty HUD master: " + name)
             img = img.crop(bounds)
+        elif registry:
+            img = registry_crop(img, name)
         elif cat == "population":
             img = population_crop(img, uses[0])
         files = []
@@ -340,7 +391,7 @@ def main(argv=None):
         for use in uses:
             for scale, want in enumerate(sizes(cat, use), 1):
                 width = min(want, mw)
-                data, height = encode(img, width, has_alpha, cat == "population" or use in ("nativeHud", "nativeBuilding", "nativeAction", "queueProgress", "queueEdge"), market, use == "nativeAction")
+                data, height = encode(img, width, has_alpha, cat in ("hud", "population", "registry") or use in ("nativeBuilding", "nativeAction", "queueProgress", "queueEdge"), market, use == "nativeAction")
                 rel = f"{cat}/{name}-{width}.webp"
                 # The same width can serve two uses (never happens with today's table,
                 # but a capped size could collide): write once, list under both.

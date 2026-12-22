@@ -488,7 +488,25 @@ namespace Ledger.Player
             if((cash!=2 && cash!=3) || separator<0){HintLabel(box,text,14);return;}
             box.style.width=264;
             box.style.backgroundColor=(Color)new Color32(48,35,40,255);
-            box.style.unityBackgroundImageTintColor=new Color(1.08f,.82f,.94f,1);
+            var cloth=Painting("action-reg-surfaces-tooltip-cloth",true);
+            var rim=Painting("action-reg-surfaces-tooltip-rim",true);
+            if(cloth!=null && rim!=null)
+            {
+                box.style.backgroundImage=cloth;
+                // Keep the existing one-point border in layout and paint over it.
+                Edge(box,Color.clear,1,3);
+                var frame=new VisualElement{pickingMode=PickingMode.Ignore};
+                var style=frame.style;
+                style.position=Position.Absolute;
+                style.left=style.right=style.top=style.bottom=-1;
+                style.backgroundImage=rim;
+                int corner=Mathf.RoundToInt(rim.width*13f/96f);
+                style.unitySliceLeft=style.unitySliceRight=corner;
+                style.unitySliceTop=style.unitySliceBottom=corner;
+                style.unitySliceScale=48f/rim.width;
+                box.Add(frame);
+            }
+            else box.style.unityBackgroundImageTintColor=new Color(1.08f,.82f,.94f,1);
             var heading=BarBox(box,0,0);
             heading.pickingMode=PickingMode.Ignore;
             heading.style.backgroundColor=(Color)new Color32(97,62,76,125);
