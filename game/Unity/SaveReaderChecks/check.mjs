@@ -12,8 +12,19 @@ import {decodeTyped,encodeTyped} from '../../saves/codec.js';
 const root=process.argv[2];
 const read=name=>readFileSync(join(root,name));
 const dll=join(import.meta.dirname,'bin/Release/net8.0/SaveReaderChecks.dll');
-for (const {id,saveShape,hash} of JSON.parse(read('catalog.json'))) {
-  if (process.argv.length>3 && !process.argv.slice(3).includes(id)) continue;
+const focused=process.argv.slice(3).includes('--retired-disease');
+const catalog=JSON.parse(read('catalog.json'));
+if(focused) assert.ok(catalog.some(entry=>entry.id==='aurelith'),'Aurelith required for --retired-disease');
+for (const {id,saveShape,hash} of catalog) {
+  function roundTrip(inputs) {
+    const replies=execFileSync('dotnet',[dll,root],{
+      input:[{id,hash,saveShape},...inputs].map(x=>JSON.stringify(x)).join('\n')+'\n',
+      encoding:'utf8',maxBuffer:512*1024*1024
+    }).trim().split(/\r?\n/).map(x=>JSON.parse(x));
+    assert.equal(replies.length,inputs.length);
+    return replies;
+  }
+  if (focused ? id!=='aurelith' : process.argv.length>3 && !process.argv.slice(3).includes(id)) continue;
   const opening=JSON.parse(gunzipSync(read(id+'.opening.gz')));
   const tables=JSON.parse(read(id+'.runtime.json'));
   for(const t of Object.values(tables)) t.index=new Map(t.rows.map((r,i)=>[r.id,i]));
@@ -41,6 +52,35 @@ for (const {id,saveShape,hash} of JSON.parse(read('catalog.json'))) {
       const values=decodeTyped(section[key]);
       values[2]=123;
       section[key]=encodeTyped(values);
+    }
+    if(focused) {
+      // Give each flow a distinct nonzero value so shifting migration into the old death slot fails.
+      const columns=[['pop','month',9],['pop','year',8],['pop','lastYear',8],['flows','pop',8]];
+      for(const [section,key,stride] of columns) {
+        for(const input of [interim,retired]) {
+          const values=decodeTyped(input.state[section][key]);
+          assert.ok(values.length>=stride && values.length%stride===0);
+          for(let i=0;i<values.length;i+=stride) {
+            values[i+2]=input===retired ? 123 : 0;
+            for(let j=3;j<=7;j++) values[i+j]=i+j;
+          }
+          input.state[section][key]=encodeTyped(values);
+        }
+      }
+      const [clean,migrated]=roundTrip([interim,retired]);
+      assert.ok(clean.save,clean.error);
+      assert.ok(migrated.save,migrated.error);
+      assert.deepStrictEqual(migrated.save,clean.save);
+      assert.deepStrictEqual(migrated.save.inbox,interim.inbox);
+      assert.equal(migrated.save.openingCount,1);
+      for(const [section,key] of columns)
+        assert.deepStrictEqual(decodeTyped(migrated.save.state[section][key]),
+          decodeTyped(interim.state[section][key]),section+'.'+key);
+      const [reopened]=roundTrip([migrated.save]);
+      assert.ok(reopened.save,reopened.error);
+      assert.deepStrictEqual(reopened.save,migrated.save);
+      console.log(id,'interim retiredDisease reimport');
+      continue;
     }
     if(opening.ids.goods.length===64) {
       const expanded=cases.expanded=structuredClone(opening);
@@ -90,10 +130,7 @@ for (const {id,saveShape,hash} of JSON.parse(read('catalog.json'))) {
     const missing=cases.missing=structuredClone(opening);
     delete missing.state.stocks.qty;
   }
-  const output=execFileSync('dotnet',[dll,root],{
-    input:[{id,hash,saveShape},...Object.values(cases)].map(x=>JSON.stringify(x)).join('\n')+'\n',
-    encoding:'utf8',maxBuffer:512*1024*1024
-  }).trim().split(/\r?\n/).map(x=>JSON.parse(x));
+  const output=roundTrip(Object.values(cases));
   let cleanInterim;
   for(const [name,input] of Object.entries(cases)) {
     const reply=output.shift();
