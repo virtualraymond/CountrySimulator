@@ -346,7 +346,7 @@ namespace Ledger.Player
                         if (skippingLesson) return;
                         var order = (JObject)action["cmd"].DeepClone();
                         order["nation"] = nation;
-                        session.Issue(order);
+                        session.IssueChecked(order);
                         Send("command",order);
                     });
                     button.style.height = StyleKeyword.Auto;

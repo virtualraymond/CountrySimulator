@@ -336,6 +336,7 @@ namespace Ledger.Player
                 void Repay()
                 {
                     if(repaying)return;
+                    if(session.HeldOrders?.Invoke() is string held){Result(held);return;}
                     // Move focus off the numeric editor so it commits and permits report refresh.
                     repay.Focus();
                     double requested=amount.value;

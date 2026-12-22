@@ -41,6 +41,8 @@ partial class NavigationDesk
     {
         internal static int frameCount;
         internal const float unscaledDeltaTime=.004f;
+        static readonly Stopwatch since=Stopwatch.StartNew();
+        internal static float unscaledTime=>(float)since.Elapsed.TotalSeconds;
     }
 
     sealed class Element
@@ -50,6 +52,13 @@ partial class NavigationDesk
         internal object panel=>null;
         internal IEnumerable<Element> Children()=>Array.Empty<Element>();
         internal void Add(Element child)=>child.parent=this;
+        internal Focus focusController=>null;
+    }
+
+    sealed class Focus
+    {
+        internal Focus focusedElement=>null;
+        internal void Blur(){}
     }
 
     sealed class PaintingBatch : IDisposable
@@ -63,6 +72,7 @@ partial class NavigationDesk
     {
         internal string route;
         internal int week,orders;
+        internal long? figures;
         internal Action reopen;
     }
 
@@ -90,12 +100,26 @@ partial class NavigationDesk
     bool repaying=>false;
     Visit activeVisit,refreshVisit;
     PendingEarlyReport pendingEarlyReport;
-    ReportSnapshot[] reportCache=new ReportSnapshot[4];
+    ReportStore reports=new ReportStore();
+    bool storedHitPending,mounting;
+    long? mountDay;
+    readonly Dictionary<string,string> preparedKeys=new(StringComparer.Ordinal);
+    readonly Dictionary<string,long> unreadable=new(StringComparer.Ordinal);
+    volatile bool playing;
+    float activeAt;
+    // Background preparation runs only where a scenario asks for it.
+    bool prepare,storing;
+    bool GoodsLayoutCheck=>!prepare;
+    bool isolatedEarthSlots=>false;
+    bool isolatedHudYear=>false;
+    int lesson=>0;
+    string openPanel="desk";
+    JObject mountedView;
+    bool Exclusive=>busy && !stepping && !readingReport;
     Task activeStep=Task.CompletedTask;
     Action nextAction;
     volatile bool stopPlayback;
     bool busy,stepping,readingReport,automaticStep,goingBack,orderDebug;
-    bool goodsHitPending;
     bool measure;
     int stepOrders,stepPending,navigationVersion,shownOrders,alertIndex,lastBudgetTab;
     double speed=1,credit;
@@ -120,7 +144,8 @@ partial class NavigationDesk
     void Pause()=>speed=0;
     Element Panel()=>page;
     void Failed(Element panel,Exception error)=>failure=error;
-    void Desk(){CancelNavigation();activeVisit=null;visits.Clear();}
+    void Desk(){CancelNavigation();activeVisit=null;visits.Clear();openPanel="desk";}
+    void Forget()=>reports=new ReportStore();
     void CampaignMenu(){}
     void Decorate(Element element){}
     void SaveMenu(){}
@@ -129,8 +154,8 @@ partial class NavigationDesk
     void Alerts(){}
     void Frame(string route){}
     void Navigate(string route)=>Open(route);
-    bool NeedsReport()=>activeVisit!=null &&
-        (activeVisit.week!=session.DisplayDay.Week || activeVisit.orders!=session.OrderVersion);
+    bool NeedsReport()=>activeVisit!=null && (activeVisit.figures!=null ||
+        activeVisit.week!=session.DisplayDay.Week || activeVisit.orders!=session.OrderVersion);
 
     void ReloadReport()
     {
@@ -151,10 +176,12 @@ partial class NavigationDesk
             {
                 Require(owner==session,"old session mounted");
                 Require(id==clickId,"superseded click mounted");
-                Require((int)view["week"]==session.DisplayDay.Week,"wrong mounted week");
+                var figures=mounting?mountDay:refreshVisit==null?activeVisit?.figures:null;
+                Require((int)view["week"]==(figures is long shown?(int)(shown/7):session.DisplayDay.Week),"wrong mounted week");
                 Require((string)view["nation"]==Nation,"wrong mounted nation");
                 if(reload!=null)Require(activeVisit==reload && refreshVisit==reload,"refresh replaced visit");
-                if(stepping)
+                // Stored hits mount during a step without an early request.
+                if(stepping && !storing)
                 {
                     var p=pendingEarlyReport;
                     Require(p!=null && p.owner==owner && p.step==activeStep,"wrong early owner");
@@ -164,7 +191,10 @@ partial class NavigationDesk
                 if(reload==null && activeVisit!=null)visits.Add(activeVisit);
                 var visit=reload??new Visit();
                 visit.route=name;
-                visit.week=(int)view["week"];
+                visit.week=session.DisplayDay.Week;
+                visit.figures=figures;
+                openPanel=name;
+                mountedView=view;
                 visit.orders=owner.OrderVersion;
                 visit.reopen=()=>Open(name,state);
                 activeVisit=visit;
@@ -210,7 +240,7 @@ partial class NavigationDesk
         Check();
     }
 
-    void Idle()=>Until(()=>!busy && nextAction==null && queuedActions.Count==0 &&
+    void Idle()=>Until(()=>!busy && !storedHitPending && nextAction==null && queuedActions.Count==0 &&
         pendingEarlyReport==null && !NeedsReport(),"desk idle");
 
     void WeekStart()
@@ -237,6 +267,8 @@ partial class NavigationDesk
         Console.Error.WriteLine("queue step-start "+route);
         Desk();
         WeekStart();
+        // A stored copy would bypass the early path.
+        Forget();
         int before=mounts.Count;
         long day=session.DisplayDay.Index;
         int orders=session.OrderVersion;
@@ -261,6 +293,7 @@ partial class NavigationDesk
         Console.Error.WriteLine("queue superseded navigation");
         Desk();
         WeekStart();
+        Forget();
         int before=mounts.Count;
         StartDay();
         Click("budget");
@@ -274,6 +307,7 @@ partial class NavigationDesk
     {
         Console.Error.WriteLine("queue repeated scoped Goods navigation");
         Desk();
+        Forget();
         var grain=session.Inspect("ui/good|grain",false,()=>false);
         string state=(string)grain["capital"];
         var goods=(JArray)grain["commodities"];
@@ -314,7 +348,10 @@ partial class NavigationDesk
             var market=new Ledger.Simulation.GoodsRequest("grain",state,1,true);
             string before=session.Snapshot().Serialize();
             long day=session.DisplayDay.Index;
-            session.Inspect(source,false,()=>false,market);
+            ReadReport(source,_=>{},goodsRequest:market);
+            Idle();
+            ReadReport(source,_=>{},goodsRequest:request);
+            Idle();
             expected=session.Inspect(source,false,()=>false,request);
             orders=stepOrders=session.OrderVersion;
             stepPending=session.PendingOrders.Count;
@@ -341,20 +378,24 @@ partial class NavigationDesk
                 Require(entered.Wait(TimeSpan.FromSeconds(10)),"missing held Goods worker");
                 ReadReport(source,Superseded,goodsRequest:market);
                 Uninterrupted();
-                Require(goodsHitPending,"missing Market admission");
+                Require(storedHitPending,"missing Market hit");
                 CancelNavigation();
                 ReadReport(source,Accept,goodsRequest:request);
                 Uninterrupted();
-                Require(goodsHitPending && accepted==0,"missing Local Prices admission");
-                pump.Tick();
-                Check();
+                Require(storedHitPending && accepted==0,"missing Local Prices hit");
+                Until(()=>accepted==1,"stored Local Prices mount");
                 Uninterrupted();
                 CheckLocal();
-                Require(!goodsHitPending && !ReferenceEquals(result,expected) && JToken.DeepEquals(result,expected),
-                    "detached Local Prices payload mismatch");
+                Require(!storedHitPending && !ReferenceEquals(result,expected) && JToken.DeepEquals(result,expected),
+                    "stored Local Prices payload mismatch");
                 result["goodsReport"]["state"]="presenter edit";
-                Require((string)expected["goodsReport"]["state"]==state &&
-                    !session.TryTakeGoods(source,request,day,orders,out _),"shared or reusable Goods report");
+                accepted=0;
+                result=null;
+                ReadReport(source,Accept,goodsRequest:request);
+                Until(()=>accepted==1,"second stored Local Prices mount");
+                Uninterrupted();
+                CheckLocal();
+                Require(JToken.DeepEquals(result,expected),"first caller's edits reached the stored report");
             }
             finally
             {
@@ -365,10 +406,11 @@ partial class NavigationDesk
             pump.Tick();
             Check();
             Require(accepted==1 && session.DisplayDay.Index==day && session.Snapshot().Serialize()==before,
-                "detached Goods navigation repeated or changed the campaign");
+                "stored Goods navigation repeated or changed the campaign");
         }
         WeekStart();
-        if(session.ReuseGoods)CheckDetached();
+        CheckDetached();
+        Forget();
 
         Console.Error.WriteLine("queue scoped Goods during automatic step");
         orders=session.OrderVersion;
@@ -390,19 +432,20 @@ partial class NavigationDesk
         Console.Error.WriteLine("queue replace "+(early?"early":"ordinary"));
         Desk();
         if(early)WeekStart();
+        Forget();
         int before=mounts.Count;
         var original=session;
         if(early)StartDay();
         Click(early?"markets":"construction");
         Require(early?pendingEarlyReport!=null:readingReport,"replacement missed read");
         session=other;
-        reportCache=new ReportSnapshot[4];
+        Forget();
         CancelNavigation();
         Idle();
         Require(mounts.Count==before,"replaced session mounted");
         if(early)original.AcceptStep();
         session=original;
-        reportCache=new ReportSnapshot[4];
+        Forget();
         CancelNavigation();
     }
 
@@ -410,6 +453,7 @@ partial class NavigationDesk
     {
         Console.Error.WriteLine("queue issue and cancel during read");
         Desk();
+        Forget();
         int before=mounts.Count;
         Click("construction");
         Require(readingReport,"construction read missing");
@@ -426,6 +470,7 @@ partial class NavigationDesk
     {
         Console.Error.WriteLine("queue final day and refresh");
         Desk();
+        Forget();
         while(!session.DisplayDay.WeekEnd)
         {
             int remaining=6-session.DisplayDay.DayOfWeek;
@@ -494,6 +539,7 @@ partial class NavigationDesk
         Console.Error.WriteLine("queue construction burst");
         issuedLevels.Clear();
         Desk();
+        Forget();
         WeekStart();
         Click("construction");
         Idle();
@@ -515,7 +561,256 @@ partial class NavigationDesk
             mounts.Count>before && !NeedsReport(),"construction refresh lost visit");
     }
 
-    void Exercise(CampaignSession other,bool measure)
+    // Keeps the worker inside a step: the stop callback on a normal day, Observe on the final one.
+    void Held(Action during)
+    {
+        var owner=session;
+        using var entered=new ManualResetEventSlim();
+        using var release=new ManualResetEventSlim();
+        void Block()
+        {
+            entered.Set();
+            if(!release.Wait(TimeSpan.FromSeconds(30)))throw new TimeoutException("Blocked desk worker");
+        }
+        if(owner.DisplayDay.WeekEnd)
+        {
+            var observe=owner.Observe;
+            owner.Observe=(reasons,alerts)=>{Block();observe?.Invoke(reasons,alerts);};
+            try
+            {
+                Step(false,1);
+                Require(stepping && entered.Wait(TimeSpan.FromSeconds(10)),"missing held final day");
+                during();
+            }
+            finally
+            {
+                owner.Observe=observe;
+                release.Set();
+            }
+            return;
+        }
+        busy=stepping=automaticStep=true;
+        stopPlayback=false;
+        stepOrders=owner.OrderVersion;
+        stepPending=owner.PendingOrders.Count;
+        activeStep=owner.StartStep(false,1,()=>{Block();return true;});
+        try
+        {
+            Require(entered.Wait(TimeSpan.FromSeconds(10)),"missing held day");
+            during();
+        }
+        finally
+        {
+            release.Set();
+            try{activeStep.GetAwaiter().GetResult();}
+            finally{owner.AcceptStep();activeStep=Task.CompletedTask;Ready();}
+        }
+    }
+
+    // Gives a wrongly admitted or superseded continuation the chance to mount.
+    void Settle()
+    {
+        for(int i=0;i<5;i++)Tick();
+    }
+
+    void OpenIdle(string route)
+    {
+        Desk();
+        Click(route);
+        Idle();
+    }
+
+    static void Advance(CampaignSession target,long index)
+    {
+        while(target.Clock.Next.Index<index)
+        {
+            int days=(int)Math.Min(index-target.Clock.Next.Index,7-target.Clock.Next.DayOfWeek);
+            target.StartStep(false,days,()=>false).GetAwaiter().GetResult();
+            target.AcceptStep();
+        }
+    }
+
+    void Stored(CampaignSession reading,CampaignSession twin,JObject command)
+    {
+        Console.Error.WriteLine("queue stored reports");
+        var original=session;
+        double gear=speed;
+        Desk();
+        Forget();
+        session=reading;
+        storing=true;
+        reading.HeldOrders=HeldOrders;
+        var sent=new List<(long day,JObject command)>();
+        void Sent()=>sent.Add((session.DisplayDay.Index,command));
+        string Key(string route)=>ReportStore.Key(ReportSource(route,null),route=="population",null);
+
+        WeekStart();
+        OpenIdle("buildings");
+        Desk();
+        Step(false,6);
+        Idle();
+        Require(session.DisplayDay.WeekEnd,"expected final day");
+        int week=session.DisplayDay.Week;
+        int before=mounts.Count;
+        Visit visit=null;
+        Held(()=>{
+            Click("buildings");
+            Until(()=>mounts.Count>before,"older copy mount");
+            visit=activeVisit;
+            Require(!activeStep.IsCompleted && visit.figures!=null && stopPlayback,"older copy not marked outdated");
+        });
+        Idle();
+        Require(mounts.Count==before+2 && activeVisit==visit && visit.figures==null &&
+            session.DisplayDay.Week==week+1,"outdated copy not refreshed once");
+
+        Desk();
+        before=mounts.Count;
+        Held(()=>{
+            Click("buildings");
+            Until(()=>mounts.Count>before,"exact copy mount");
+            Require(!activeStep.IsCompleted && activeVisit.figures==null && !stopPlayback,"exact copy interrupted playback");
+        });
+        Idle();
+        Step(false,2);
+        Idle();
+        Require(mounts.Count==before+1,"exact copy read again");
+
+        Desk();
+        Forget();
+        before=mounts.Count;
+        Held(()=>{
+            Click("buildings");
+            Settle();
+            Require(mounts.Count==before,"mounted without a copy");
+        });
+        Idle();
+        Require(mounts.Count==before+1,"missing ordinary mount");
+
+        OpenIdle("population");
+        Desk();
+        before=mounts.Count;
+        Held(()=>{
+            Click("buildings");
+            Click("population");
+            Click("buildings");
+            Until(()=>mounts.Count>before,"latest copy mount");
+            Settle();
+            Require(mounts.Count==before+1 && mounts[before].route=="buildings","superseded copy mounted");
+        });
+        Idle();
+        Require(mounts.Count==before+1,"rapid clicks mounted twice");
+
+        Desk();
+        session.Issue((JObject)command.DeepClone());
+        Sent();
+        before=mounts.Count;
+        Held(()=>{
+            Click("buildings");
+            Until(()=>mounts.Count>before,"pre-order copy mount");
+            Require(activeVisit.figures!=null && stopPlayback,"pre-order copy not outdated");
+            int version=session.OrderVersion,count=session.PendingOrders.Count;
+            bool refused=false;
+            try{session.Issue((JObject)command.DeepClone());}
+            catch(InvalidOperationException){refused=true;}
+            Require(refused && session.OrderVersion==version && session.PendingOrders.Count==count,
+                "order accepted from an outdated report");
+            session.IssueChecked((JObject)command.DeepClone());
+            Sent();
+            Require(session.OrderVersion==version+1,"checked order refused");
+        });
+        Idle();
+        Require(activeVisit.figures==null,"order refresh missing");
+        session.Issue((JObject)command.DeepClone());
+        Sent();
+        Idle();
+
+        Desk();
+        OpenIdle("buildings");
+        Desk();
+        before=mounts.Count;
+        Held(()=>{
+            Click("buildings");
+            Require(storedHitPending,"missing stored hit");
+            session=original;
+            for(int i=0;i<5;i++){pump.Tick();Check();}
+            session=reading;
+            Require(mounts.Count==before,"mounted for a replaced session");
+            CancelNavigation();
+        });
+        Idle();
+        Require(mounts.Count==before,"replaced session mounted later");
+
+        OpenIdle("events");
+        Desk();
+        Require(reports.Peek(Key("events"))==null,"stored a quote report");
+        before=mounts.Count;
+        Held(()=>{
+            Click("events");
+            Require(!storedHitPending,"quote report hit");
+            Settle();
+            Require(mounts.Count==before,"quote report mounted while held");
+        });
+        Idle();
+        Require(mounts.Count==before+1,"missing events mount");
+
+        OpenIdle("population");
+        var copy=(JObject)reports.Peek(Key("population")).data.DeepClone();
+        void Edit()
+        {
+            mountedView.RemoveAll();
+            Require(JToken.DeepEquals(reports.Peek(Key("population")).data,copy),"presenter edited the stored report");
+        }
+        Edit();
+        Desk();
+        before=mounts.Count;
+        Held(()=>{
+            Click("population");
+            Until(()=>mounts.Count>before,"population copy mount");
+            Edit();
+        });
+        Idle();
+
+        Desk();
+        Forget();
+        speed=0;
+        prepare=true;
+        before=mounts.Count;
+        var menus=new[]{"markets","buildings","population","budget","trade"};
+        Until(()=>!busy && menus.All(menu=>reports.Peek(Key(menu))!=null),"prepare five menus");
+        Require(mounts.Count==before,"preparation mounted a report");
+        Forget();
+        Until(()=>busy,"preparation start");
+        Require(readingReport,"preparation is not a read");
+        Click("buildings");
+        Idle();
+        Require(mounts.Count==before+1 && mounts[before].route=="buildings","click during preparation");
+        Desk();
+        Forget();
+        speed=gear;
+        credit=0;
+        double until=clock.Elapsed.TotalMilliseconds+600;
+        Until(()=>{
+            Require(!busy && menus.All(menu=>reports.Peek(Key(menu))==null),"prepared while running");
+            return clock.Elapsed.TotalMilliseconds>=until;
+        },"running without preparation");
+        prepare=false;
+
+        foreach(var order in sent)
+        {
+            Advance(twin,order.day);
+            twin.Issue((JObject)order.command.DeepClone());
+        }
+        Advance(twin,reading.Clock.Next.Index);
+        Require(reading.Snapshot().Serialize()==twin.Snapshot().Serialize(),"reads changed the campaign");
+
+        reading.HeldOrders=null;
+        storing=false;
+        Desk();
+        session=original;
+        Forget();
+    }
+
+    void Exercise(CampaignSession other,CampaignSession reading,CampaignSession twin,bool measure)
     {
         // Keep a nonzero gear without allowing automatic credit to start unrelated steps.
         speed=.0001;
@@ -540,6 +835,7 @@ partial class NavigationDesk
             Replace(other,true);
             ChangeOrders(build.command);
             Boundary();
+            Stored(reading,twin,build.command);
         }
         Burst(build.type);
         Require(speed==gear,"playback speed changed");
@@ -559,10 +855,12 @@ partial class NavigationDesk
         Console.Error.WriteLine("queue loading Earth 1836 USA");
         using var main=EarlyReportChecks.Fresh(Path.Combine(root,"main"),content,"earth1836",Nation);
         using var other=EarlyReportChecks.Fresh(Path.Combine(root,"other"),content,"earth1836",Nation);
+        using var reading=measure?null:EarlyReportChecks.Fresh(Path.Combine(root,"reading"),content,"earth1836",Nation);
+        using var twin=measure?null:EarlyReportChecks.Fresh(Path.Combine(root,"twin"),content,"earth1836",Nation);
         var desk=new NavigationDesk{session=main};
         var prior=SynchronizationContext.Current;
         SynchronizationContext.SetSynchronizationContext(desk.pump);
-        try{desk.Exercise(other,measure);}
+        try{desk.Exercise(other,reading,twin,measure);}
         finally
         {
             desk.stopPlayback=true;

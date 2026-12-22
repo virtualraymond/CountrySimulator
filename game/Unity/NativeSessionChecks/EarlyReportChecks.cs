@@ -225,80 +225,10 @@ internal static class EarlyReportChecks
         catch(OperationCanceledException) { }
         // Refresh the typed entry so the alternate tab evicts the untyped report.
         var reference=Read(stateRoute,true,local);
-        var alternate=new GoodsRequest("grain",state,3,true);
-        var otherTab=Read(stateRoute,false,alternate);
-        var frozen=reference.DeepClone();
+        Read(stateRoute,false,new GoodsRequest("grain",state,3,true));
         ((JArray)reference["commodities"]).Clear();
         if(beforeReads!=Hash(session.Snapshot().Serialize()))throw new InvalidDataException("Goods reads changed save");
-        long day=session.DisplayDay.Index;
         int version=session.OrderVersion;
-        void Miss(GoodsRequest selection,long index,int orders)
-        {
-            if(session.TryTakeGoods(stateRoute,selection,index,orders,out var miss) || miss!=null)
-                throw new InvalidDataException($"Unexpected Goods transfer day={index} orders={orders}");
-        }
-        Miss(local,day,version);
-        JObject taken;
-        // Pause inside the worker to prove the handoff does not require its monitor.
-        using(var entered=new ManualResetEventSlim())
-        using(var release=new ManualResetEventSlim())
-        {
-            var step=session.StartStep(false,7,()=>
-            {
-                entered.Set();
-                if(!release.Wait(TimeSpan.FromSeconds(10)))throw new TimeoutException("Blocked Goods transfer");
-                return false;
-            });
-            try
-            {
-                if(!entered.Wait(TimeSpan.FromSeconds(10)))throw new TimeoutException("Missing Goods worker");
-                Miss(local,day+1,version);
-                Miss(local,day,version+1);
-                Miss(new GoodsRequest("grain",state,2,true),day,version);
-                if(!session.TryTakeGoods(stateRoute,local,day,version,out taken))
-                    throw new InvalidDataException("Missing Goods transfer");
-                Miss(local,day,version);
-                release.Set();
-                step.GetAwaiter().GetResult();
-                if(session.DisplayDay.Index!=day || session.Clock.Next.Index!=day+7)
-                    throw new InvalidDataException("Max step did not pin the accepted Goods day");
-                if(!session.TryTakeGoods(stateRoute,alternate,day,version,out var after) ||
-                    !JToken.DeepEquals(otherTab,after) || !Annotations(otherTab,out _).SequenceEqual(Annotations(after,out _)))
-                    throw new InvalidDataException("Missing Goods transfer before acceptance");
-                Miss(alternate,day,version);
-                Miss(local,day,version);
-            }
-            finally
-            {
-                release.Set();
-                try { step.GetAwaiter().GetResult(); }
-                finally { session.AcceptStep(); }
-            }
-        }
-        Miss(local,day,version);
-        Miss(alternate,day,version);
-        Read(stateRoute,false,local);
-        session.StartStep(false,0,()=>false).GetAwaiter().GetResult();
-        Miss(local,session.DisplayDay.Index,session.OrderVersion);
-        session.AcceptStep();
-        if(!JToken.DeepEquals(frozen,taken) || !Annotations(frozen,out _).SequenceEqual(Annotations(taken,out _)))
-            throw new InvalidDataException("Transferred Goods changed across publications");
-        ((JArray)taken["commodities"]).Clear();
-        Read(stateRoute,false,local);
-        Read(stateRoute,true,local);
-        // A failed step must drop the pinned report even before the desk accepts it.
-        var cancelled=session.StartStep(false,7,()=>throw new OperationCanceledException());
-        try
-        {
-            cancelled.GetAwaiter().GetResult();
-            throw new InvalidDataException("Expected cancelled Goods step");
-        }
-        catch(OperationCanceledException)
-        {
-            Miss(local,session.DisplayDay.Index,version);
-        }
-        finally { session.AcceptStep(); }
-        Read(stateRoute,false,local);
         // The first cancellation probe is at ReadPublished entry. Issue at the
         // next one, inside Describe, before the report is eligible for admission.
         int probes=0;
@@ -318,7 +248,6 @@ internal static class EarlyReportChecks
         Read(grain,false);
         Read(grain,true);
         session.StartStep(false,1,()=>false).GetAwaiter().GetResult();
-        Miss(local,session.DisplayDay.Index,session.OrderVersion);
         session.AcceptStep();
         Read(grain,false);
         Read(grain,true);

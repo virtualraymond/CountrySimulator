@@ -579,8 +579,8 @@ namespace Ledger.Player
                 var body=activeVisit.content;
                 Require(lastBudgetTab==(capital?3:0) && body.Q(capital?"Investors":"National Revenue")?.panel!=null,
                     "wrong Budget tab");
-                var entry=reportCache[capital?0:1];
-                Require(entry.day==session.DisplayDay.Index && entry.orders==version && entry.data!=null,
+                var entry=reports.Peek(ReportStore.Key(capital?"budget":"budget-overview",false,null));
+                Require(entry!=null && entry.day==session.DisplayDay.Index && entry.orders==version && entry.data!=null,
                     "stale report key");
                 var fresh=await Task.Run(()=>session.Inspect("budget"));
                 var books=(JObject)fresh["books"];
@@ -652,13 +652,13 @@ namespace Ledger.Player
 
             Rail("Buildings");
             await Wait("buildings");
-            var directory=reportCache[2].data;
+            var directory=reports.Peek(ReportStore.Key("buildings-directory",false,null))?.data;
             Require(directory!=null && activeVisit.content.Q("directory-row-farm")!=null,"missing directory");
             var freshDirectory=await Task.Run(()=>session.Inspect("buildings-directory"));
             void CheckDirectory()
             {
-                var entry=reportCache[2];
-                Require(entry.day==session.DisplayDay.Index && entry.orders==version &&
+                var entry=reports.Peek(ReportStore.Key("buildings-directory",false,null));
+                Require(entry!=null && entry.day==session.DisplayDay.Index && entry.orders==version &&
                     ReferenceEquals(entry.data,directory) && directory["selectedBuilding"]==null &&
                     JToken.DeepEquals(directory,freshDirectory),"directory replaced, stale or mutated by site selection");
             }

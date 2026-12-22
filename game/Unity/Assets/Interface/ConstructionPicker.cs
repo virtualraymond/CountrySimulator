@@ -360,7 +360,7 @@ namespace Ledger.Player
                 var args=new JObject {["type"]=type,["state"]=best.id,["size"]=count};
                 if(best.leg.HasValue)args["leg"]=best.leg.Value;
                 if(front)args["front"]=true;
-                session.Issue(JObject.FromObject(new {kind="state_build",nation,args}));
+                session.IssueChecked(JObject.FromObject(new {kind="state_build",nation,args}));
                 SyncBuildOrders(active.Clock.Next.Week);
                 RefreshBuildRoom();
                 BuildSubmitted?.Invoke();

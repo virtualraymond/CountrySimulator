@@ -1,4 +1,4 @@
-// node Unity/NativeSessionChecks/queue.mjs CONTENT [--source CampaignDesk.cs] [--session CampaignSession.cs] [--measure]
+// node Unity/NativeSessionChecks/queue.mjs CONTENT [--source CampaignDesk.cs] [--session CampaignSession.cs] [--measure] [--build-only]
 // Compile the selected desk members against the real session. CSV goes to stdout.
 import {execFileSync} from 'node:child_process';
 import {existsSync,mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
@@ -7,7 +7,7 @@ import {dirname,join,resolve} from 'node:path';
 import {parseArgs} from 'node:util';
 
 const {values,positionals}=parseArgs({allowPositionals:true,options:{
-  source:{type:'string'},session:{type:'string'},measure:{type:'boolean'}
+  source:{type:'string'},session:{type:'string'},measure:{type:'boolean'},'build-only':{type:'boolean'}
 }});
 if(positionals.length!==1)throw new Error('Expected CONTENT');
 const content=resolve(positionals[0]);
@@ -128,7 +128,8 @@ function take(collection,name,optional=false){
   return true;
 }
 for(const name of ['CancelNavigation','Defer','QueueAction','Ready','PendingEarlyReport',
-  'EarlyOrdersMatch','ClearEarlyRequest','TryShowEarlyReport','Update','Step','ReportSnapshot','ReadReport'])
+  'EarlyOrdersMatch','ClearEarlyRequest','TryShowEarlyReport','Update','Step','StoredReports','Mount',
+  'HeldOrders','PreparedMenus','PrepareReport','ReadReport'])
   take(desk,name);
 const modern=take(desk,'EarlyReports',true);
 const eligible=take(desk,'EarlyReport',true);
@@ -177,7 +178,7 @@ ${parts.join('\n')}
     '-p:IntermediateOutputPath='+obj+'/', '-p:QueueSource='+generated,
     '-p:SessionSource='+session,'-p:SlotsOnly=false'],
     {...options,stdio:values.measure?['inherit',2,2]:'inherit'});
-  execFileSync('dotnet',[join(bin,'NativeSessionChecks.dll'),root,content,'queue',
+  if(!values['build-only'])execFileSync('dotnet',[join(bin,'NativeSessionChecks.dll'),root,content,'queue',
     ...(values.measure?['--measure']:[])],options);
 }finally{
   rmSync(root,{recursive:true,force:true});

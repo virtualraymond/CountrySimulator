@@ -94,14 +94,14 @@ namespace Ledger.Player
 
         // Only operations requiring an idle world wait. Keep the latest destination
         // while camera gestures, scrolling and playback controls remain live.
-        bool readingReport,goodsHitPending;
+        bool readingReport,storedHitPending;
         string opening;
 
         bool Exclusive => busy && !stepping && !readingReport;
 
         void CancelNavigation()
         {
-            goodsHitPending=false;
+            storedHitPending=false;
             ClearEarlyRequest(false);
             navigationVersion++;
             nextAction=null;
@@ -131,7 +131,7 @@ namespace Ledger.Player
 
         bool Defer(Action action,string destination="report")
         {
-            if(goodsHitPending)CancelNavigation();
+            if(storedHitPending)CancelNavigation();
             if (!busy) return false;
             // Yield at the next atomic day boundary without changing the gear.
             if (stepping) stopPlayback = true;
@@ -143,7 +143,7 @@ namespace Ledger.Player
 
         bool QueueAction(Action action)
         {
-            if(goodsHitPending)CancelNavigation();
+            if(storedHitPending)CancelNavigation();
             if (!busy) return false;
             if (stepping) stopPlayback = true;
             ClearEarlyRequest(true);
@@ -167,7 +167,7 @@ namespace Ledger.Player
             if (busy) return;
             var action = nextAction;
             nextAction = null;
-            if(!goodsHitPending)opening=null;
+            if(!storedHitPending)opening=null;
             action?.Invoke();
         }
 
@@ -221,8 +221,9 @@ namespace Ledger.Player
             CloseAtlas();
             Pause();
             session = next;
+            session.HeldOrders=HeldOrders;
             incoming=null;
-            reportCache=new ReportSnapshot[4];
+            reports=new ReportStore();
             shownOrders = 0;
             CancelNavigation();
             queuedActions.Clear();
@@ -825,17 +826,19 @@ namespace Ledger.Player
             Pause();
             session.Dispose();
             session=null;
-            reportCache=null;
+            reports=null;
             lesson=0;
             Draw();
         }
 
         // A local edit covers only its own order. Never swallow an earlier
         // invalidation or a newer weekly publication while a panel is open.
-        void IssueLocal(JObject cmd,string route)
+        // current marks an order that does not come from the visible report.
+        void IssueLocal(JObject cmd,string route,bool current=false)
         {
             int before=session.OrderVersion;
-            session.Issue(cmd);
+            if(current)session.IssueChecked(cmd);
+            else session.Issue(cmd);
             if(activeVisit!=null && activeVisit.route==route && activeVisit.orders==before)
                 activeVisit.orders=session.OrderVersion;
         }
@@ -972,7 +975,13 @@ namespace Ledger.Player
             string events = (int?)status?["pending"] > 0 ? "Decisions waiting · " + status["pending"] : "";
             if (status?["due"]?.Type == JTokenType.Integer) events += " · Due in " + status["due"] + " weeks";
             if ((bool?)status?["crisis"] == true) events += "   Banking crisis · Open Events";
-            feedback.text = opening ?? string.Join("\n", new[] { events, WatchWarnings(view), session.Warning,
+            string outdated="";
+            if(activeVisit?.figures is long shown)
+            {
+                var then=new GameDate((int)(shown/SimulationDay.DaysPerWeek));
+                outdated=$"Figures from Day {shown%SimulationDay.DaysPerWeek+1}, Week {then.WeekOfMonth+1}, Month {then.Month+1}, {then.Year}. Updating…";
+            }
+            feedback.text = opening ?? string.Join("\n", new[] { outdated, events, WatchWarnings(view), session.Warning,
                 orderDebug ? pending : null, orderDebug ? (string)view["orderDiagnostics"] : null, (string)view["result"],
                 session.Ended ? "Campaign ended · " + view["ended"] : "" }.Where(s => !string.IsNullOrEmpty(s)));
             feedback.style.backgroundColor = string.IsNullOrEmpty(feedback.text) ? Color.clear : (Color)new Color32(25,34,43,235);
@@ -1046,7 +1055,7 @@ namespace Ledger.Player
             if(report==null || !session.earlyWindow || activeStep.IsCompleted)return;
             try
             {
-                pending.show(report);
+                Mount(pending.show,report,null);
                 if(pendingEarlyReport==pending)opening=null;
             }
             catch(Exception error)
@@ -1064,6 +1073,8 @@ namespace Ledger.Player
         {
             DrawAtlas();
             if (session == null) return;
+            if(speed!=0)playing=true;
+            if(busy || speed!=0)activeAt=Time.unscaledTime;
             TryShowEarlyReport();
             if (!repaying && shownOrders != session.OrderVersion)
             {
@@ -1072,7 +1083,8 @@ namespace Ledger.Player
                 // Only a new publication or an explicit outliner edit changes its rows.
                 Refresh();
             }
-            if (!busy && !goodsHitPending && NeedsReport()) ReloadReport();
+            if (!busy && !storedHitPending && NeedsReport()) ReloadReport();
+            PrepareReport();
             if (speed == 0) return;
             credit = double.IsInfinity(speed) ? 7 : Math.Min(7, credit + Time.unscaledDeltaTime * speed * 7);
             if (busy || credit < 1) return;
@@ -1130,59 +1142,143 @@ namespace Ledger.Player
             }
         }
 
-        // One worker at a time owns these snapshots. Each campaign gets fresh slots.
-        // Budget edits nested values. Plain Buildings and Workforce keep selections outside the report.
-        struct ReportSnapshot
+        // Planner, project and events are left out on purpose: they are quotes or decisions.
+        static readonly System.Collections.Generic.HashSet<string> StoredReports = new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal) {
+            "ui/good",
+        };
+        ReportStore reports;
+
+        bool mounting;
+        long? mountDay;
+
+        // Frame reads these to mark a report drawn from an older day or order version.
+        void Mount(Action<JObject> show,JObject view,long? day)
         {
-            internal long day;
-            internal int orders;
-            internal JObject data;
+            mounting=true;
+            mountDay=day;
+            try { show(view); }
+            finally { mounting=false; mountDay=null; }
         }
-        ReportSnapshot[] reportCache;
+
+        string HeldOrders()
+        {
+            if(activeVisit?.figures==null)return null;
+            // A focused field would block the refresh.
+            page.focusController?.focusedElement?.Blur();
+            return "These figures are being updated. Choose again in a moment.";
+        }
+
+        static readonly string[] PreparedMenus={};
+        readonly System.Collections.Generic.Dictionary<string,string> preparedKeys=new System.Collections.Generic.Dictionary<string,string>(StringComparer.Ordinal);
+        readonly System.Collections.Generic.Dictionary<string,long> unreadable=new System.Collections.Generic.Dictionary<string,long>(StringComparer.Ordinal);
+        volatile bool playing;
+        float activeAt;
+
+        // Read the main menus while the game is paused, so first visits have figures.
+        // A lesson refresh is dropped while busy, so tutorials are left alone.
+        async void PrepareReport()
+        {
+            if(speed!=0 || session==null || session.Ended || busy || storedHitPending || nextAction!=null || NeedsReport() ||
+                GoodsLayoutCheck || isolatedEarthSlots || isolatedHudYear || lesson!=0 ||
+                openPanel is "saves" or "menu" or "setup" or null || Time.unscaledTime-activeAt<.25f)return;
+            var active=session;
+            long day=active.DisplayDay.Index;
+            string source=null,key=null;
+            bool omit=false;
+            foreach(var menu in PreparedMenus)
+            {
+                string candidate=ReportSource(menu);
+                if(!preparedKeys.TryGetValue(candidate,out var candidateKey))
+                    preparedKeys.Add(candidate,candidateKey=ReportStore.Key(candidate,menu=="population",null));
+                if(reports.Peek(candidateKey)?.day==day || unreadable.TryGetValue(candidate,out long failed) && failed==day)continue;
+                source=candidate;
+                key=candidateKey;
+                omit=menu=="population";
+                break;
+            }
+            if(source==null)return;
+            int orders=active.OrderVersion,version=navigationVersion;
+            playing=false;
+            busy=readingReport=true;
+            bool Stopped()=>System.Threading.Volatile.Read(ref navigationVersion)!=version ||
+                System.Threading.Volatile.Read(ref nextAction)!=null || actionsWaiting || active.OrderVersion!=orders || playing;
+            try
+            {
+                var data=await Task.Run(()=>{
+                    try { return Stopped()?null:active.Inspect(source,omit,Stopped); }
+                    catch(OperationCanceledException){return null;}
+                });
+                if(this!=null && data!=null && data["goodsFallback"]==null && session==active &&
+                    active.DisplayDay.Index==day && active.OrderVersion==orders)
+                    reports.Keep(key,new StoredReport(day,orders,data));
+            }
+            catch(Exception error)
+            {
+                Debug.LogException(error);
+                unreadable[source]=day;
+            }
+            finally { Ready(); }
+        }
 
         // Keep the current report mounted while the next one is being read.
         async void ReadReport(string source,Action<JObject> show,Func<JObject,string> detail=null,bool readOnlyReport=false,bool omitHouseholds=false,GoodsRequest? goodsRequest=null,bool budgetOverview=false,Func<Exception,bool> recoverBack=null)
         {
             if(session==null)return;
-            if(goodsHitPending)CancelNavigation();
-            // The detached snapshot represents the displayed day throughout a Max batch.
-            // Unlike a worker projection it needs neither a yield request nor an early window.
-            bool CanTakeGoods()=>busy && stepping && automaticStep && !stopPlayback &&
-                !session.DisplayDay.WeekEnd && session.OrderVersion==stepOrders && session.PendingOrders.Count==0 &&
-                !actionsWaiting && queuedActions.Count==0 && nextAction==null && pendingEarlyReport==null &&
-                session.earlyRequest==null && !goingBack && recoverBack==null && refreshVisit==null &&
-                detail==null && !activeStep.IsCompleted;
-            if(goodsRequest is GoodsRequest exact && CanTakeGoods())
+            if(storedHitPending)CancelNavigation();
+            void ReadFailed(Exception error,CampaignSession owner,int intent)
+            {
+                if(this!=null && owner==session && intent==navigationVersion && nextAction==null)
+                {
+                    goingBack=false;
+                    Pause();
+                    if(recoverBack==null || !recoverBack(error))Failed(Panel(),error);
+                }
+            }
+            // Explicit Budget links retain their original navigation and early-read eligibility.
+            // Only the publication read and its cache key use the reduced payload.
+            string reader=budgetOverview && source=="budget"?"budget-overview":source;
+            // These readers never edit their report, so they can share the stored one.
+            bool share=readOnlyReport && refreshVisit==null;
+            string key=detail==null && StoredReports.Contains(ReportStore.Family(reader))?ReportStore.Key(reader,omitHouseholds,goodsRequest):null;
+            if(key!=null && busy && !Exclusive && refreshVisit==null && queuedActions.Count==0 && reports.Find(key) is StoredReport kept)
             {
                 var owner=session;
-                var step=activeStep;
-                long hitDay=owner.DisplayDay.Index;
-                int hitOrders=owner.OrderVersion;
-                if(owner.TryTakeGoods(source,exact,hitDay,hitOrders,out var hit))
+                // The newest click replaces an earlier one that is still waiting.
+                ClearEarlyRequest(false);
+                nextAction=null;
+                int intent=++navigationVersion;
+                storedHitPending=true;
+                Opening(source);
+                bool Current()=>kept.day==owner.DisplayDay.Index && kept.orders==owner.OrderVersion;
+                // Reach the refresh at the next day boundary, as a waiting click would.
+                if(stepping && !Current())stopPlayback=true;
+                try
                 {
-                    int intent=++navigationVersion;
-                    goodsHitPending=true;
-                    Opening(source);
-                    // Finish dispatching the initiating event before replacing its controls.
+                    var copy=share?null:Task.Run(()=>(JObject)kept.data.DeepClone());
+                    // Finish dispatching the click before replacing its controls.
                     await Task.Yield();
-                    if(this==null || session!=owner || navigationVersion!=intent || !goodsHitPending)return;
-                    goodsHitPending=false;
+                    var stored=share?kept.data:await copy;
+                    if(this==null || session!=owner || navigationVersion!=intent || !storedHitPending)return;
+                    storedHitPending=false;
                     opening=null;
-                    if(step==activeStep && owner.DisplayDay.Index==hitDay && owner.OrderVersion==hitOrders && CanTakeGoods())
+                    if(!Exclusive && queuedActions.Count==0)
                     {
-                        try { show(hit); }
-                        catch(Exception error)
-                        {
-                            if(this!=null && session==owner && navigationVersion==intent && nextAction==null)
-                            {
-                                Pause();
-                                Failed(Panel(),error);
-                            }
-                        }
+                        Mount(show,stored,Current()?(long?)null:kept.day);
+                        Refresh();
                         return;
                     }
-                    // The click is still current but the publication window closed.
-                    // Fall through to the ordinary guarded read with the same request.
+                    // An order or exclusive action arrived first. Read behind it as usual.
+                }
+                catch(Exception error)
+                {
+                    if(this!=null && session==owner && navigationVersion==intent)
+                    {
+                        storedHitPending=false;
+                        opening=null;
+                        reports.Remove(key);
+                        ReadFailed(error,owner,intent);
+                    }
+                    return;
                 }
             }
             if(Defer(()=>ReadReport(source,show,detail,readOnlyReport,omitHouseholds,goodsRequest,budgetOverview,recoverBack),source))
@@ -1208,15 +1304,8 @@ namespace Ledger.Player
             long day=active.DisplayDay.Index;
             bool Stopped()=>System.Threading.Volatile.Read(ref navigationVersion)!=version ||
                 System.Threading.Volatile.Read(ref nextAction)!=null || actionsWaiting || active.OrderVersion!=orders;
-            var cache=reportCache;
-            // Explicit Budget links retain their original navigation and early-read eligibility.
-            // Only the publication read and its cache key use the reduced payload.
-            string reader=budgetOverview && source=="budget"?"budget-overview":source;
-            int slot=detail!=null ? -1 : reader switch {
-                "budget"=>0, "budget-overview"=>1,
-                "buildings-directory" when readOnlyReport && reload==null=>2,
-                "workforce" when readOnlyReport && reload==null=>3, _=>-1
-            };
+            var exact=key==null?null:reports.Find(key);
+            if(exact!=null && (exact.day!=day || exact.orders!=orders))exact=null;
             if(reload==null)Opening(source);
             busy=readingReport=true;
             try
@@ -1230,19 +1319,16 @@ namespace Ledger.Player
                         try
                         {
                             if(Stopped())return null;
-                            if(slot>=0)
-                            {
-                                var entry=cache[slot];
-                                var data=entry.data;
-                                if(data==null || entry.day!=day || entry.orders!=orders)
-                                    data=fresh=active.Inspect(reader,false,Stopped);
-                                if(Stopped())return null;
-                                return slot is 2 or 3 ? data : (JObject)data.DeepClone();
-                            }
-                            var report=active.Inspect(reader,omitHouseholds,Stopped,goodsRequest);
+                            var report=exact?.data ?? active.Inspect(reader,omitHouseholds,Stopped,goodsRequest);
                             if(Stopped())return null;
-                            var selected=detail?.Invoke(report);
-                            return selected==null?report:active.Inspect(selected,false,Stopped);
+                            if(detail!=null)
+                            {
+                                var selected=detail(report);
+                                return selected==null?report:active.Inspect(selected,false,Stopped);
+                            }
+                            if(key==null)return report;
+                            if(exact==null)fresh=report;
+                            return share?report:(JObject)report.DeepClone();
                         }
                         catch(OperationCanceledException){return null;}
                     });
@@ -1256,7 +1342,8 @@ namespace Ledger.Player
                         if(reload==null)nextAction=()=>ReadReport(source,show,detail,readOnlyReport,omitHouseholds,goodsRequest,budgetOverview,recoverBack);
                         return;
                     }
-                    if(fresh!=null)cache[slot]=new ReportSnapshot{day=day,orders=orders,data=fresh};
+                    if(fresh!=null && key!=null && fresh["goodsFallback"]==null)
+                        reports.Keep(key,new StoredReport(day,orders,fresh));
                 }
                 catch(Exception) when(nextAction!=null)
                 {
@@ -1274,22 +1361,14 @@ namespace Ledger.Player
                     // An order refresh replaces the report before its timed receipt expires.
                     // Keep the original scheduled element only on this same visit.
                     var receipt=reload==null?null:page.Children().FirstOrDefault(child=>child.name=="build-notice");
-                    show(view);
+                    Mount(show,view,null);
                     if(receipt!=null && receipt.parent==null && activeVisit?.route==reload.route)
                         page.Add(receipt);
                     if(activeVisit!=null && !busy)activeVisit.orders=orders;
                 }
                 finally { refreshVisit=prior; }
             }
-            catch(Exception error)
-            {
-                if(this!=null && active==session && version==navigationVersion && nextAction==null)
-                {
-                    goingBack=false;
-                    Pause();
-                    if(recoverBack==null || !recoverBack(error))Failed(Panel(),error);
-                }
-            }
+            catch(Exception error) { ReadFailed(error,active,version); }
         }
 
         string ReportSource(string name,string state=null)

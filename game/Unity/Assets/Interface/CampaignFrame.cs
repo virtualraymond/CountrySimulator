@@ -28,6 +28,7 @@ namespace Ledger.Player
             public string route, state, selection;
             public VisualElement content, plans;
             public int week, orders;
+            public long? figures; // Day of an outdated report, null when current.
             public Action reopen;
         }
         readonly List<Visit> visits=new List<Visit>();
@@ -57,7 +58,7 @@ namespace Ledger.Player
         bool NeedsReport()
         {
             if (activeVisit?.content?.panel == null || actions?.parent != page ||
-                (activeVisit.week == session.DisplayDay.Week && activeVisit.orders == session.OrderVersion))
+                (activeVisit.figures == null && activeVisit.week == session.DisplayDay.Week && activeVisit.orders == session.OrderVersion))
                 return false;
             // Do not detach a captured pointer, an editor or a modal mid-interaction.
             var focus=page.focusController?.focusedElement as VisualElement;
@@ -413,9 +414,8 @@ namespace Ledger.Player
 
         void Go(string route)
         {
-            // Let ReadReport handle these requests while the playback worker can still serve them.
-            bool early=stepping && automaticStep && EarlyReport(ReportSource(route));
-            if(!early && route!="desk" && Defer(()=>Go(route),route=="markets"?"market-panel":route))return;
+            // Report routes reach ReadReport, which serves or defers them itself.
+            if(route is "menu" or "saves" or "setup" or "planner" or "alerts" && Defer(()=>Go(route),route))return;
             switch(route)
             {
                 case "desk": Desk();break;
@@ -520,7 +520,8 @@ namespace Ledger.Player
             CancelNavigation();
             if(visits.Count==0){Desk();return;}
             var previous=visits[visits.Count-1];
-            bool stale=previous.week!=session.DisplayDay.Week || previous.orders!=session.OrderVersion || previous.content==null;
+            bool stale=previous.week!=session.DisplayDay.Week || previous.orders!=session.OrderVersion || previous.figures!=null ||
+                previous.content==null;
             if(stale && previous.route is ("good" or "buildings" or "population" or "budget" or "trade"))
             {
                 reopeningBack=previous;
@@ -542,6 +543,7 @@ namespace Ledger.Player
             page.Add(previous.content);
             if(previous.plans!=null)page.Add(previous.plans);
             if(previous.route=="state") keyboardState=previous.state;
+            activeVisit=null;
             Frame(previous.route,previous.reopen,previous.selection);
         }
 
@@ -682,13 +684,15 @@ namespace Ledger.Player
         void Frame(string route,Action reopen=null,string selection=null)
         {
             if(session==null)return;
+            // A local redraw of an outdated report stays outdated. Map and alerts draw live data.
+            var figures=mounting?mountDay:refreshVisit==null && route is not ("desk" or "map" or "lens" or "alerts")?activeVisit?.figures:null;
             if(refreshVisit==null)Remember(route,selection);
             openPanel=route;
             int panelWeek=session.DisplayDay.Week;
             var content=page.Children().FirstOrDefault(x=>x.name!="plans");
             var plans=page.Q("plans");
             reopen??=()=>Go(route);
-            activeVisit=route=="desk"?null:new Visit{route=route,selection=selection,week=panelWeek,orders=session.OrderVersion,content=content,plans=plans,reopen=reopen,
+            activeVisit=route=="desk"?null:new Visit{route=route,selection=selection,week=panelWeek,orders=session.OrderVersion,figures=figures,content=content,plans=plans,reopen=reopen,
                 state=route=="state"?keyboardState:null};
             page.Clear();
             var root=actions=new VisualElement();

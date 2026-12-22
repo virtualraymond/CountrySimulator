@@ -392,20 +392,6 @@ namespace Ledger.Player
             return newest;
         }
 
-        internal bool TryTakeGoods(string panel,GoodsRequest request,long day,int orders,out JObject view)
-        {
-            view=null;
-            if(!System.Threading.Monitor.TryEnter(this.orders))return false;
-            try
-            {
-                if(!ReuseGoods || disposed || displayed==null || !automaticStep || displayedDay.WeekEnd ||
-                    displayedDay.Index!=day || orders!=OrderVersion || this.orders.Count!=0 || pendingOrders.Count!=0)return false;
-                view=DetachGoods(panel,request,day,orders)?.View;
-                return view!=null;
-            }
-            finally { System.Threading.Monitor.Exit(this.orders); }
-        }
-
         JObject ReadGoods(NativeWorld w,string panel,GoodsRequest? request,Func<bool> stopped)
         {
             long day,generation;
@@ -616,7 +602,16 @@ namespace Ledger.Player
 
         int orderVersion;
         public int OrderVersion => System.Threading.Volatile.Read(ref orderVersion);
+        internal Func<string> HeldOrders;
         public void Issue(JObject command)
+        {
+            // Throwing keeps the control from showing a receipt for an order never sent.
+            if(HeldOrders?.Invoke() is string held)throw new InvalidOperationException(held);
+            IssueChecked(command);
+        }
+
+        // For orders that are not drawn from the visible report, or that recheck the world first.
+        internal void IssueChecked(JObject command)
         {
             if (disposed) throw new ObjectDisposedException(nameof(CampaignSession));
             if (command?["kind"]?.Type != JTokenType.String || !commands.Contains((string)command["kind"]))
