@@ -159,3 +159,4 @@ fad74f64df899955489ba21aeea6e188dcd6be7d32c34ffd4733eea001184403,perf,Earth-104-
 70973fd98e2948cb08934f12e8beec1c49ce82c7dcaa3ae4ccb5ca6600295035,perf,captures/player-experience-96ced879/histogram.csv,Keep the header-only Standard table with its capture for offline report regeneration.
 945a1204104096a2fd986f40ddc078175d369c33c3cba137ddb3bbf71889ec32,perf,captures/player-experience-96ced879/bias.csv,Keep the header-only Standard table with its capture for offline report regeneration.
 968875ce7b14702edc9baa10d72e1d4843bb47f9e3e15ff006650d40cd660d4d,perf,captures/player-experience-96ced879/metrics.json,Preserve the workload schema used by this instrumented build.
+cafcf2980f0a98464e581f9ccf3ca3c73bd9e05e97bc3b63f114cc4105acb793,perf,captures/player-experience-96ced879/paths.csv,Keep the Standard path table with the capture. It has headers only because path sampling requires Deep.
