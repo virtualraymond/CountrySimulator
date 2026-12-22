@@ -153,7 +153,7 @@ def group_days(raw):
     return "\n".join(lines)+"\n"
 
 
-DESTINATIONS = {"market-panel":"markets", "trade-summary":"trade"}
+DESTINATIONS = {"buildings-directory":"buildings","construction-queue":"construction","market-panel":"markets", "trade-summary":"trade"}
 
 
 def match_tabs(clicks, routes, ends, stop):

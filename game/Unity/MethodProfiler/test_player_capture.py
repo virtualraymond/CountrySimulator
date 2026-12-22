@@ -43,19 +43,23 @@ class PlayerCaptureTests(unittest.TestCase):
         self.assertIn("frame,update_ms,gap_ms,end_ms", probe)
         self.assertIn("WaitForEndOfFrame", probe)
         self.assertIn("FileMode.CreateNew", probe)
-        self.assertEqual(self.desk.read_text(encoding="utf8").count("ExperienceCapture.Measure(4)"), 2)
+        desk = self.desk.read_text(encoding="utf8")
+        self.assertEqual(desk.count("ExperienceCapture.Measure(4)"), 3)
+        for call in ["Mount(show,view,null);", "Mount(show,stored,Current()?(long?)null:kept.day);",
+                     "Mount(pending.show,report,null);"]:
+            self.assertIn("using(global::ExperienceCapture.Measure(4)) { " + call + " }", desk)
         with self.assertRaises(ValueError):
             player_capture.apply(self.project)
 
     def test_driver(self):
-        self.desk.write_text(self.desk.read_text(encoding="utf8").replace("show(view);", 'show(view);\n                    if(probeOn)Mark("mounted");'), encoding="utf8")
+        self.desk.write_text(self.desk.read_text(encoding="utf8").replace("Mount(show,view,null);", 'Mount(show,view,null);\n                    if(probeOn)Mark("mounted");'), encoding="utf8")
         player_capture.apply(self.project)
         desk = self.desk.read_text(encoding="utf8")
-        self.assertLess(desk.index('Route("mount-end-",source)'), desk.index('Mark("mounted")'))
+        self.assertLess(desk.index('Route("mount-end-",source)', desk.index("Mount(show,view,null);")), desk.index('Mark("mounted")'))
         self.assertIn('Route("early-return-",pending.request.source)', desk)
 
     def test_missing_anchor(self):
-        self.desk.write_text(self.desk.read_text(encoding="utf8").replace("show(view);", "show (view);"), encoding="utf8")
+        self.desk.write_text(self.desk.read_text(encoding="utf8").replace("Mount(show,view,null);", "Mount (show,view,null);"), encoding="utf8")
         snapshot = {f: f.read_bytes() for f in self.project.rglob("*") if f.is_file()}
         with self.assertRaisesRegex(ValueError, "Expected one"):
             player_capture.apply(self.project)

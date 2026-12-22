@@ -95,9 +95,9 @@ public static class SpeedTrace {
 }
 }"""
 put(r/'Player/CampaignSession.cs',[('int before = Clock.Next.Week;', 'SpeedTrace.Start(); int before = Clock.Next.Week;'),('if (AutosaveEnabled && before != Clock.Next.Week','SpeedTrace.Finish(); if (AutosaveEnabled && before != Clock.Next.Week'),('Action<string> boundary = null;','Action<string> boundary = phase => SpeedTrace.Mark(phase);'),('var w = transaction.Published;', 'SpeedTrace.Mark("publish"); var w = transaction.Published;')])
-put(n/'Transactions.cs',[('working = Published.Fork(spareColumns,copy,retired);','SpeedTrace.Mark("clone"); working = Published.Fork(spareColumns,copy,retired); SpeedTrace.Mark("prepare");')])
+put(n/'Transactions.cs',[('working = Published.Fork(spareColumns,copy);','SpeedTrace.Mark("clone"); working = Published.Fork(spareColumns,copy); SpeedTrace.Mark("prepare");')])
 put(n/'WeeklySchedule.cs',[('if (late != null)','boundary?.Invoke("ledger"); if (late != null)'),('NativeInvestment.Prepare(w','boundary?.Invoke("prepareInvestment"); NativeInvestment.Prepare(w')])
-put(n/'NativeFreight.cs',[('NativeRoutes.Run(w','SpeedTrace.Mark("routes"); NativeRoutes.Run(w'),('var p = new Planner','SpeedTrace.Mark("shipping"); var p = new Planner')])
+put(n/'NativeFreight.cs',[('PoolPlanner.Run(w','SpeedTrace.Mark("routes"); PoolPlanner.Run(w')])
 put(n/'NativeClearing.cs',[('var c = Get(w, scratch);','SpeedTrace.Mark("markets"); var c = Get(w, scratch);'),('yield return "goods";','yield return "goods"; SpeedTrace.Mark("settlement");')])
 put(n/'NativeLabourDecisions.cs',[(s,'SpeedTrace.Mark("'+k+'"); '+s) for k,s in [('allocation','NativeAllocation.Separate(w'),('wages','NativeWages.Pay(w')]])
 
@@ -107,7 +107,7 @@ i=0
 for file,keys in {
  'NativeClearing':'NativeHouseholds.SetBudgets NativePosting.PostSells NativeTraders.PostSells Stores NativePosting.PostBuys NativeHouseholds.Post NativeTraders.PostBuys PostSites book.ClearUniform observe SettleBook RecordSales grid.RecordMarket grid.UpdatePrice NativeServices.Run NativeFreight.Dispatch NativePosting.Settle NativeTraders.Settle',
  'NativeLabourDecisions':'PrepareNeeds Decide NativeAllocation.Separate NativeAllocation.Match NativeAllocation.Plots NativeAllocation.Groups NativeWages.Pay NativeWages.Update',
- 'NativeFreight':'Land NativeRoutes.Run p.Prepare p.Book NativeServices.MonthEnd'
+ 'NativeFreight':'Land PoolPlanner.Run NativeServices.MonthEnd'
 }.items():
  p=n/(file+'.cs');s=pending[p] if p in pending else p.read_text(encoding='utf-8-sig')
  for key in keys.split():
