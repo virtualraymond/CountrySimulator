@@ -14,7 +14,7 @@ def main():
     p.add_argument("--minutes", type=int)
     p.add_argument("--workload")
     p.add_argument("--owner", help="readable task owner")
-    p.add_argument("--phase", choices=("play", "compile", "link", "packaging", "suite", "guard", "profiling", "queued"))
+    p.add_argument("--phase", choices=("play", "compile", "link", "packaging", "suite", "integration", "profiling", "queued"))
     args = p.parse_args()
     path = Path(__file__).resolve().parents[4] / "STATUS.md"
     heading = "## Simulation windows"
@@ -26,9 +26,9 @@ def main():
     if args.owner is not None and (not args.owner.strip() or not args.owner.isprintable() or len(args.owner)>32):
         p.error("supply a one-line owner of 1 to 32 characters")
     import msvcrt
-    with (Path.home() / "lon/.ledger/status.lock").open("a+b") as guard:
-        guard.seek(0)
-        msvcrt.locking(guard.fileno(), msvcrt.LK_LOCK, 1)
+    with (Path.home() / "lon/status.lock").open("a+b") as lock_file:
+        lock_file.seek(0)
+        msvcrt.locking(lock_file.fileno(), msvcrt.LK_LOCK, 1)
         raw = path.read_bytes()
         text = raw.decode("utf-8")
         newline = "\r\n" if "\r\n" in text else "\n"
