@@ -2,7 +2,7 @@
 
 ## Whole player capture
 
-Use the [player guide](file:///C:/Users/virtu.RAYMONDPC/lon/v2/game/Unity/MethodProfiler/PLAYER.md) for gameplay. The camera, tabs, orders and interaction delays matter when the simulation advances quickly but the player still waits. The original simulation-only workflow below remains appropriate for settlement comparisons.
+Use the [trace workflow](../../workflows/unity-tick-trace.md) and the guarded `Unity/MethodProfiler/PLAYER.md` guide for gameplay. The camera, tabs, orders and interaction delays matter when the simulation advances quickly but the player still waits. The original simulation-only workflow below remains appropriate for settlement comparisons.
 
 The [opportunity report](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Documents/ChatGPT/Perf/captures/player-experience-96ced879/README.md), [timeline](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Documents/ChatGPT/Perf/captures/player-experience-96ced879/player.html) and [method tables](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Documents/ChatGPT/Perf/captures/player-experience-96ced879/report.html) cover one visible Windows IL2CPP Release run at 96ced879. The tool was under development when captured. The build used 4,169 Standard probes across 425 simulation files. Earth 1836, USA, seed 1, standard, Max, 3840 × 2160, network off. The tour issued 12 orders and reached day 84 without a pause. The final serialized hash 2944850cbe79a7f6 matches the earlier ordered tour. No economic rule changed.
 
