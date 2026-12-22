@@ -218,7 +218,7 @@ namespace Ledger.Player
                     searchWell.Add(glass);
                 }
             }
-            var clearSearch=Seal(searchWell,Painting("action-close")!=null?"action-close":"ui-ic-close",
+            var clearSearch=Seal(searchWell,HasPainting("action-close")?"action-close":"ui-ic-close",
                 "Clear search",22,()=>{search.value="";search.Focus();});
             clearSearch.name="registry-search-clear";
             clearSearch.AddToClassList("registry-filter-hint");

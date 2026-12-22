@@ -76,6 +76,7 @@ namespace Ledger.Editor
             var campaign = Array.Find(scene.GetRootGameObjects(), obj => obj.name == "Campaign");
             if (!campaign || !campaign.GetComponent<UIDocument>() || GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(campaign) != 0)
                 throw new InvalidOperationException("Campaign scene needs a UI document and no missing scripts.");
+            PaintingBake.Bake();
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
                 scenes = new[] { Main },
@@ -84,6 +85,9 @@ namespace Ledger.Editor
             });
             if (report.summary.result != BuildResult.Succeeded)
                 throw new Exception("Windows player build failed with " + report.summary.totalErrors + " errors");
+            // Every catalog picture is in the pack, which is all a player reads.
+            foreach (var source in Directory.GetFiles("Builds/" + output + "/Ledger_Data/StreamingAssets/Ledger/Paintings", "*.webp"))
+                File.Delete(source);
         }
     }
 }

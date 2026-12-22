@@ -19,7 +19,7 @@ namespace Ledger.Player
                 "professionals"=>"bn-pop-mortarboard","proprietors"=>"bn-pop-top-hat","gentry"=>"bn-pop-signet",
                 "clergymen"=>"bn-pop-prayer","officers"=>"bn-pop-medal",_=>null
             };
-            return key!=null&&Painting(key)!=null?key:"pf-"+id;
+            return key!=null&&HasPainting(key)?key:"pf-"+id;
         }
 
         static void PopulationFrame(VisualElement area)
@@ -69,7 +69,7 @@ namespace Ledger.Player
 
         static void PopulationArrow(Button button,string key)
         {
-            if(!Painting(key))return;
+            if(!HasPainting(key))return;
             button.text="";
             button.style.alignItems=Align.Center;button.style.justifyContent=Justify.Center;
             Art(button,key,14,14).pickingMode=PickingMode.Ignore;
@@ -379,7 +379,7 @@ namespace Ledger.Player
                 strip.style.backgroundImage=Painting("bn-pop-filters-heading",true)??Painting("bn-directory-building-title",true);
                 strip.style.paddingLeft=7;
                 strip.style.borderBottomColor=FineRule;strip.style.borderBottomWidth=1;
-                var glyph=Art(strip,Painting("bn-pop-fold")?"bn-pop-fold":"action-filter-chevron",16,16);
+                var glyph=Art(strip,HasPainting("bn-pop-fold")?"bn-pop-fold":"action-filter-chevron",16,16);
                 glyph.style.marginRight=4;
                 ReportCopy(strip,title,14,true).style.color=BarIvory;
                 var content=new VisualElement();parent.Add(content);
@@ -1242,7 +1242,7 @@ namespace Ledger.Player
                         var swatch=new VisualElement();legend.Add(swatch);
                         swatch.style.width=swatch.style.height=expandedJobs?14:10;swatch.style.backgroundColor=tile.style.backgroundColor;
                         swatch.style.marginRight=4;Edge(swatch,FineRule,.6f,2);
-                        if(jobs&&id!=null&&Painting(PopulationSymbol(id))!=null)
+                        if(jobs&&id!=null&&HasPainting(PopulationSymbol(id)))
                             Art(legend,PopulationSymbol(id),14,14).style.marginRight=2;
                         var label=ReportCopy(legend,caption,expandedJobs?13:11);
                         label.style.whiteSpace=WhiteSpace.NoWrap;
@@ -1458,7 +1458,7 @@ namespace Ledger.Player
                         ColorUtility.TryParseHtmlString((string)report["palette"][(int)prof["p"]],out var tint);
                         swatch.style.width=swatch.style.height=10;swatch.style.backgroundColor=tint;
                         swatch.style.marginRight=5;
-                        if(Painting(PopulationSymbol(profId))!=null)Art(key,PopulationSymbol(profId),16,16).style.marginRight=3;
+                        if(HasPainting(PopulationSymbol(profId)))Art(key,PopulationSymbol(profId),16,16).style.marginRight=3;
                         var job=ReportCopy(key,(string)prof["name"],12);
                         job.style.flexGrow=job.style.flexShrink=1;
                         job.style.color=BarBlue;

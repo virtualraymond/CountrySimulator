@@ -442,23 +442,23 @@ namespace Ledger.Player
                 {
                     if(LuxuryChoice(type,card) is string variant)return variant;
                     string method=(string)card["id"];
-                    if(Painting("pm-"+method)!=null)return "pm-"+method;
+                    if(HasPainting("pm-"+method))return "pm-"+method;
                     if((string)card["group"]=="technique")
                     {
                         foreach(var flow in card["outputs"].Concat(card["inputs"]))
-                            if(Painting("g-"+flow["good"])!=null)return "g-"+flow["good"];
+                            if(HasPainting("g-"+flow["good"]))return "g-"+flow["good"];
                         return "ui-ic-gear-run";
                     }
                     string special=method.Split('.').Last() switch
                     {
                         "hand" or "muscle"=>"unrest","horse"=>"wagon","water"=>"river",_=>null
                     };
-                    if(special!=null && Painting("ui-ic-"+special)!=null)return "ui-ic-"+special;
+                    if(special!=null && HasPainting("ui-ic-"+special))return "ui-ic-"+special;
                     var step=t.Find("methodsteps",method);
                     foreach(var source in new[]{(step?["delta"] as JObject)?["inputs"],step?["equipment"]})
                         if(source is JArray flows)
                             foreach(var flow in flows)
-                                if(Painting("g-"+flow["good"])!=null)return "g-"+flow["good"];
+                                if(HasPainting("g-"+flow["good"]))return "g-"+flow["good"];
                     return (string)card["group"] switch {"power"=>"ui-ic-gear-run","labour"=>"ui-ic-worker",_=>"ui-ic-crate"};
                 }
                 string ForecastTip(JToken card)
@@ -542,7 +542,7 @@ namespace Ledger.Player
                                     string good=((string)flow["good"]).Replace("service:","");
                                     var cell=Strip(flowLine);
                                     cell.style.marginRight=4;
-                                    if(Painting("g-"+good)!=null)Art(cell,"g-"+good,20,20);
+                                    if(HasPainting("g-"+good))Art(cell,"g-"+good,20,20);
                                     else Text(cell,Name("services",good),12);
                                     Text(cell,$"{(double)flow["qty"]/scale:N1}",13).tooltip=Name(t.Find("goods",good)!=null?"goods":"services",good)+" · "+tip;
                                 }
@@ -998,7 +998,7 @@ namespace Ledger.Player
             {
                 if(((double?)profession["employed"]??0)<=0)continue;
                 string professionArt="pf-"+profession["prof"];
-                if(Painting(professionArt)==null)continue;
+                if(!HasPainting(professionArt))continue;
                 var likeness=Art(workforceSummary,professionArt,63,78);
                 likeness.pickingMode=PickingMode.Position;
                 likeness.tooltip=$"{profession["name"]} · {(double)profession["employed"]*1000:N0} employed";
@@ -1028,7 +1028,7 @@ namespace Ledger.Player
                     var line=Strip(occupation);
                     line.style.alignItems=Align.Center;
                     string portrait="pf-"+job["prof"];
-                    Art(line,Painting(portrait)!=null?portrait:"ui-ic-worker",44,52);
+                    Art(line,HasPainting(portrait)?portrait:"ui-ic-worker",44,52);
                     Caption(line,(string)job["name"],true).style.flexGrow=1.1f;
                     Caption(line,$"£{(double?)job["wage"]:N2}");
                     double hired=(double)job["employed"],requiredStaff=(double)job["need"];

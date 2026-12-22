@@ -31,7 +31,29 @@ async function requireFile(path) {
   if(!info.isFile()||!info.size)throw Error('Missing content: '+path);
 }
 
-async function checkContent(dir) {
+// A built player ships the baked pack. A staged project still has the sources.
+async function checkPaintings(dir,catalog,packed) {
+  const folder=join(dir,'Paintings');
+  const images=Object.values(catalog).flat();
+  if(!images.length)throw Error('Missing paintings');
+  if(!packed) {
+    for(const [file] of images)await requireFile(join(folder,file));
+    return images.length;
+  }
+  const index=JSON.parse(await readFile(join(folder,'paintings.json'),'utf8'));
+  const {size}=await stat(join(folder,'paintings.pack'));
+  if(index.version!==1||index.bytes!==size)throw Error('Painting index does not match its pack');
+  for(const [key,[offset,length,width,height,mips,format]] of Object.entries(index.entries)) {
+    let expected=0;
+    for(let m=0,w=width,h=height;m<mips;m++,w=Math.max(1,w>>1),h=Math.max(1,h>>1))
+      expected+=format===4?w*h*4:format===25?Math.ceil(w/4)*Math.ceil(h/4)*16:NaN;
+    if(!(offset>=0&&length===expected&&offset+length<=size))throw Error('Bad painting entry: '+key);
+  }
+  for(const [file] of images)if(!index.entries[file])throw Error('Unpacked painting: '+file);
+  return images.length;
+}
+
+async function checkContent(dir,packed=false) {
   const catalog=JSON.parse(await readFile(join(dir,'catalog.json'),'utf8'));
   if(JSON.stringify(catalog.map(m=>m.id))!==JSON.stringify(MAPS.map(m=>m.id)))
     throw Error('Unexpected campaign catalog');
@@ -43,10 +65,8 @@ async function checkContent(dir) {
       'earth1836/wash.webp','earth1836/relief.png','earth1836/water.json','earth1836/indy.glb',
       'earth1836/indy-block.png','earth1836/indy-surfaces.png'])await requireFile(join(dir,file));
   if(!(await readdir(join(dir,'earth1836/heights'))).length)throw Error('Missing terrain');
-  const images=Object.values(JSON.parse(await readFile(join(dir,'interface.json'),'utf8'))).flat();
-  if(!images.length)throw Error('Missing paintings');
-  for(const [file] of images)await requireFile(join(dir,'Paintings',file));
-  console.log('Static content checked:',catalog.map(m=>m.id).join(', '),images.length,'paintings');
+  const images=await checkPaintings(dir,JSON.parse(await readFile(join(dir,'interface.json'),'utf8')),packed);
+  console.log('Static content checked:',catalog.map(m=>m.id).join(', '),images,'paintings');
 }
 
 async function audit(output) {
@@ -54,7 +74,7 @@ async function audit(output) {
   await requireFile(join(output,'UnityPlayer.dll'));
   await checkFiles(output);
   await requireFile(join(output,'PlayfairDisplay-OFL.txt'));
-  await checkContent(join(output,'Ledger_Data/StreamingAssets/Ledger'));
+  await checkContent(join(output,'Ledger_Data/StreamingAssets/Ledger'),true);
   console.log('Windows package checked:',output);
 }
 
