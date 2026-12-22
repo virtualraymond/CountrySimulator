@@ -1,11 +1,14 @@
 """Offline tests of the live campaign driver and staging guards."""
+import json
 import os
 from pathlib import Path
 import shutil
 import subprocess
 import tempfile
 import unittest
+from unittest import mock
 
+import player_capture
 import player_stage as tool
 
 
@@ -18,8 +21,15 @@ class PlayerStageTests(unittest.TestCase):
         source = self.instrumented
         self.assertLess(source.index("Probe.BeginWeek"), source.index('if(mode=="tour"'))
         self.assertLess(source.index("Probe.EndWeek"), source.index('Mark("done-'))
-        self.assertIn("DisplayDay.Index>=84", source)
+        self.assertIn("DisplayDay.Index>=runWeeks*7", source)
+        self.assertIn('GetEnvironmentVariable("QUEUE_WEEKS")??"12"', source)
+        self.assertIn('GetEnvironmentVariable("QUEUE_VISITS")??"4"', source)
+        self.assertIn("visit<runVisits", source)
+        self.assertIn("tour[visit++%4]", source)
         self.assertIn("DisplayDay.Index>=35+visit*14", source)
+        self.assertLess(source.index('Mark("running")'), source.index("QP clock {"))
+        self.assertIn('GetEnvironmentVariable("CHECK_PLAY"),false)', source)
+        self.assertIn('GetEnvironmentVariable("CHECK_PLAY"),true)', tool.driver(self.source, True))
         self.assertEqual(source.count("Probe.EndWeek()"), 2)
         step = source[source.index("async void Step("):]
         self.assertLess(step.index("if (busy)"), step.index("Probe.EndWeek()"))
@@ -28,7 +38,7 @@ class PlayerStageTests(unittest.TestCase):
 
     def test_manual_has_no_orders_or_forced_stop(self):
         self.assertIn('if(experiment=="manual")return;', self.instrumented)
-        self.assertIn('if(experiment!="manual" && session.DisplayDay.Index>=84)', self.instrumented)
+        self.assertIn('if(experiment!="manual" && session.DisplayDay.Index>=runWeeks*7)', self.instrumented)
         self.assertEqual(self.instrumented.count("global::ExperienceCapture.Event("), 1)
 
     def test_drift_and_double_injection(self):
@@ -36,6 +46,52 @@ class PlayerStageTests(unittest.TestCase):
                      self.source + self.source, self.instrumented):
             with self.assertRaises(ValueError):
                 tool.driver(text)
+
+    def staged(self, mode, configuration):
+        """Run prepare on a tiny project with every external step replaced."""
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        project = Path(temp.name).resolve() / "test/preview"
+        desk = project / "Assets/Player/CampaignDesk.cs"
+        desk.parent.mkdir(parents=True)
+        desk.write_text(self.source, encoding="utf8")
+        probe = project / "Assets/Simulation/Sample.cs"
+        probe.parent.mkdir()
+        probe.write_text("// LedgerProfiling\n", encoding="utf8")
+        updates = {"TEMP": temp.name, "CODEX_THREAD_ID": "test"}
+        previous = {key: os.environ.get(key) for key in updates}
+        try:
+            os.environ.update(updates)
+            with mock.patch.object(tool.subprocess, "run") as run, \
+                    mock.patch.object(tool.stage, "checkout_info", return_value=("rev", False)), \
+                    mock.patch.object(tool.stage, "source_fingerprint", return_value="hash"), \
+                    mock.patch.object(tool.workloads, "inject", return_value={}), \
+                    mock.patch.object(tool, "patch"), mock.patch.object(player_capture, "apply"):
+                tool.prepare(project, mode, configuration)
+        finally:
+            for key, value in previous.items():
+                if value is None:
+                    os.environ.pop(key, None)
+                else:
+                    os.environ[key] = value
+        self.assertTrue(probe.read_text(encoding="utf8").startswith("#define LEDGER_PROFILE\n"))
+        meta = json.loads((project / "player.json").read_text(encoding="utf8"))
+        self.assertEqual((meta["mode"], meta["configuration"]), (mode, configuration))
+        commands = [[str(a) for a in call.args[0]] for call in run.call_args_list]
+        self.assertEqual([c[-2:] for c in commands if any("earth_trace.py" in a for a in c)],
+                         [["trace", configuration]])
+        return project, commands
+
+    def test_light_has_empty_manifest_and_no_weaver(self):
+        project, commands = self.staged("light", "Release")
+        self.assertEqual((project / "manifest.json").read_text(encoding="utf8"), "[]")
+        self.assertFalse([c for c in commands if c[0] == "dotnet"])
+
+    def test_deep_passes_mode_to_weaver_and_probe(self):
+        project, commands = self.staged("deep", "Master")
+        self.assertEqual([c[-1] for c in commands if any(a.endswith("Weaver.dll") for a in c)], ["deep"])
+        desk = (project / "Assets/Player/CampaignDesk.cs").read_text(encoding="utf8")
+        self.assertIn('GetEnvironmentVariable("CHECK_PLAY"),true)', desk)
 
     def test_stage_refuses_live_project_and_open_preview(self):
         # Restoring all of os.environ drops unrelated empty Git settings on Windows.
@@ -79,6 +135,7 @@ return @{flags=$flags; settings=$settings}
 foreach($mode in 'tour','panel','empty','orders','manual'){
  $result=Get-LaunchSettings staged $mode capture
  if($result.settings.QUEUE_RUN -ne $mode){throw 'lost mode'}
+ if($result.settings.QUEUE_WEEKS -ne '12' -or $result.settings.QUEUE_VISITS -ne '4'){throw 'wrong run defaults'}
  if($mode -eq 'manual'){
   if($result.flags -or $result.settings.LEDGER_UI_ROUTE){throw 'automated manual'}
  } elseif($result.flags -notmatch 'ledgerEarthCheck' -or $result.settings.LEDGER_UI_NATION -ne 'usa'){

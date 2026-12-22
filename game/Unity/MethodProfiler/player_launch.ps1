@@ -3,7 +3,11 @@ param(
  [Parameter(Mandatory)][string]$Project,
  [Parameter(Mandatory)][ValidateSet("empty","orders","panel","tour","manual")][string]$Mode,
  [Parameter(Mandatory)][string]$OutDir,
- [string]$PlayerRoot
+ [string]$PlayerRoot,
+ [ValidateRange(1,520)][int]$Weeks=12,
+ [ValidateRange(0,64)][int]$Visits=4,
+ [ValidateRange(0,100000)][int]$TimeoutMinutes=0,
+ [string]$Label
 )
 $ErrorActionPreference='Stop'
 $original="$Project/Builds/Stages"
@@ -19,11 +23,14 @@ if(!$art -or ($art | Where-Object {$_.FullName.Length -ge 260})){throw 'Missing 
 $dir=(New-Item -ItemType Directory -Path $OutDir).FullName
 $meta=Get-Content -LiteralPath "$Project/player.json" -Raw | ConvertFrom-Json
 $meta | Add-Member -NotePropertyName scenario -NotePropertyValue $Mode
+$meta | Add-Member -NotePropertyName weeks -NotePropertyValue $Weeks
+$meta | Add-Member -NotePropertyName visits -NotePropertyValue $Visits
+if($Label){$meta | Add-Member -NotePropertyName label -NotePropertyValue $Label}
 $meta | ConvertTo-Json | Set-Content -LiteralPath "$dir/player.json" -Encoding utf8
 foreach($name in 'manifest.json','metrics.json'){Copy-Item -LiteralPath "$Project/$name" -Destination $dir}
 (Get-FileHash "$root/GameAssembly.dll").Hash | Set-Content "$dir/assembly.txt"
 New-Item -ItemType Directory "$dir/slots" | Out-Null
-$settings=@{CHECK_PLAY=$dir; QUEUE_RUN=$Mode; LEDGER_SAVE_CAPTURE="$dir/slots";
+$settings=@{CHECK_PLAY=$dir; QUEUE_RUN=$Mode; QUEUE_WEEKS="$Weeks"; QUEUE_VISITS="$Visits"; LEDGER_SAVE_CAPTURE="$dir/slots";
  LEDGER_UI_ROUTE='press-earth'; LEDGER_PRESS_DRY='1'; LEDGER_EARTH_BUTTONS='1'; LEDGER_UI_NATION='usa'}
 $flags='-ledgerEarthCheck -ledgerLayoutCheck '
 if($Mode -eq 'manual'){
@@ -66,8 +73,11 @@ function Read-ExternalLoad([int]$ownedId){
  $otherPlayer=[bool](Get-Process -Name Ledger -ErrorAction SilentlyContinue | Where-Object Id -ne $ownedId)
  return @{otherPlayer=$otherPlayer;compiler=$compiling;nodeCores=$seconds/[Math]::Max(0.001,$elapsed)}
 }
+# Player CPU since the previous sample separates its own workers from other load.
+$playerSample=@{at=[Diagnostics.Stopwatch]::GetTimestamp();seconds=0.0}
 function Read-Load($phase,[int]$ownedId=0){
  $external=Read-ExternalLoad $ownedId
+ $now=[Diagnostics.Stopwatch]::GetTimestamp()
  $sample=[ordered]@{time=(Get-Date -Format o);phase=$phase;otherPlayer=$external.otherPlayer;compiler=$external.compiler;externalNodeCores=$external.nodeCores;cpu=$cpu.NextValue();diskBusy=100-$disk.NextValue();freeMB=$ram.NextValue();commit=$commit.NextValue()}
  if($phase -eq 'unity'){
   $playerProcess=Get-Process -Id $ownedId -ErrorAction SilentlyContinue
@@ -75,8 +85,18 @@ function Read-Load($phase,[int]$ownedId=0){
    $sample.playerPid=$ownedId
    $sample.playerPeakWorkingSetBytes=$playerProcess.PeakWorkingSet64
    $sample.playerPrivateBytes=$playerProcess.PrivateMemorySize64
+   $used=$null
+   try{$used=$playerProcess.TotalProcessorTime.TotalSeconds}catch{}
+   if($null -ne $used){
+    $wall=($now-$playerSample.at)/[double][Diagnostics.Stopwatch]::Frequency
+    $sample.logicalCores=[Environment]::ProcessorCount
+    $sample.playerCores=[Math]::Max(0.0,$used-$playerSample.seconds)/[Math]::Max(0.001,$wall)
+    $sample.externalCores=[Math]::Max(0.0,$sample.cpu/100*$sample.logicalCores-$sample.playerCores)
+    $playerSample.seconds=$used
+   }
   }
  }
+ $playerSample.at=$now
  $sample|ConvertTo-Json -Compress|Add-Content "$dir/load.jsonl"
  return $sample
 }
@@ -106,12 +126,18 @@ try {
 }
  $bad=0
  $busy=$false
- $until=(Get-Date).AddMinutes(20)
+ $limit=$TimeoutMinutes
+ if($limit -eq 0){
+  if($Weeks -le 12){$limit=20}
+  elseif($meta.mode -eq 'light'){$limit=[Math]::Max(20,[int][Math]::Ceiling($Weeks/2))}
+  else{$limit=[Math]::Max(20,$Weeks*3)}
+ }
+ $until=(Get-Date).AddMinutes($limit)
  while(!$p.WaitForExit(1000)){
   if((Get-Date) -gt $until -and $Mode -ne "manual"){ $busy=$true; $p.Kill(); $p.WaitForExit(); break }
   $s=Read-Load $phase $p.Id
   if(!(Test-Window) -or $s.otherPlayer -or $s.compiler -or $s.externalNodeCores -ge 0.8){$busy=$true}
-  if($s.cpu -gt 80 -or $s.diskBusy -gt 85 -or $s.commit -gt 90 -or $s.freeMB -lt 2500){$bad++}else{$bad=0}
+  if($s.externalCores -ge 2 -or $s.diskBusy -gt 85 -or $s.commit -gt 90 -or $s.freeMB -lt 2500){$bad++}else{$bad=0}
   if($bad -ge 2){$busy=$true}
  }
  if($busy){Set-Content "$dir/rejected" $phase;throw "Heavy load during $phase. Pair excluded."}

@@ -1,6 +1,7 @@
 """Offline checks for continuous capture. No Unity player required."""
 import csv
 import json
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -97,6 +98,101 @@ class PlayerReportTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"before the next click"):
             reader.match_tabs([dict(start=100,destination="markets"),
                                dict(start=105,destination="trade")], routes, [110,135], 150)
+
+    def light_capture(self):
+        meta = dict(schema=1, scenario="empty", revision="example", configuration="Release",
+                    backend="IL2CPP", mode="light", weeks=2, visits=0, source_sha256="source")
+        self.write("player.json", json.dumps(meta))
+        marks = [("running",0,10), ("start",0,20), ("accepted",7,30), ("start",7,40),
+                 ("accepted",14,50), ("done-0",14,60)]
+        log = "QP setup empty earth1836 usa 1 1 3840x2160\nQP run 2 0\n"
+        log += "QP clock 10.000 2026-12-22T10:00:00.0000000Z\n"
+        log += "".join(f"QP {t} {k} {day} desk\n" for k,day,t in marks) + "QP hash abc123\n"
+        self.write("player.log", log)
+        self.write("actions.csv", "frame,qp_ms,label,clock_ms\n0,-1,boot,0\n" +
+                   "".join(f"1,{t},{k},{t}\n" for k,day,t in marks) + "3,-1,quit,78\n")
+        self.write("stages.txt", "".join(
+            f"opening 1 0 0\nday{i} 5 0 1\nheap {(i+1)*1000000}\n" for i in range(14)))
+        self.write("weeks.csv", "week,wall_ns,gc0,gc1,gc2,deep,allocated_bytes,dropped_paths,dropped_slow\n"
+                   "1,4000000,0,0,0,0,-1,0,0\n2,5000000,0,0,0,0,-1,0,0\n")
+        self.write("metrics.csv", "week,thread,id,metric,count\n")
+        self.write("metrics.json", json.dumps(dict(PopulationGroups=dict(cadence="monthly"))))
+
+    def test_two_week_light_capture(self):
+        self.light_capture()
+        result = reader.build(self.folder)
+        self.assertEqual(result["clock_anchor"], dict(qp_ms=10.0, utc="2026-12-22T10:00:00.0000000Z"))
+        with (self.folder/"weekly.csv").open(encoding="utf8", newline="") as f:
+            rows = list(csv.DictReader(f))
+        self.assertEqual([r["week"] for r in rows], ["1","2"])
+        self.assertEqual([r["month_end"] for r in rows], ["0","0"])
+        self.assertEqual(float(rows[0]["stage_day_ms"]), 35)
+        self.assertEqual(float(rows[0]["probe_ms"]), 4)
+        self.assertEqual(rows[1]["gen0"], "7")
+        self.assertEqual(float(rows[1]["heap_mb"]), 14)
+        self.assertEqual(result["weekly_summary"]["elapsed_ms"], dict(ordinary=20, month_end=None))
+        self.assertEqual(result["weekly_summary"]["playback_seconds"], .05)
+        self.assertIn("Game weeks", (self.folder/"player.html").read_text(encoding="utf8"))
+        for name in ("report.html","hotspots.csv","bias.csv"):
+            self.assertFalse((self.folder/name).exists())
+
+    def test_baseline_pairing(self):
+        self.light_capture()
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        base = Path(temp.name)/"base"
+        shutil.copytree(self.folder, base)
+        with self.assertRaisesRegex(ValueError,"first"):
+            reader.build(self.folder, baselines=[base])
+        reader.build(base)
+        pair = reader.build(self.folder, baselines=[base])["clean_pair"]
+        self.assertEqual([r["playback_s"] for r in pair["launches"]], [.05,.05])
+        stages = {r["stage"]: r for r in pair["stages"]}
+        self.assertEqual(stages["week"]["clean_ms"], 40)
+        self.assertEqual(stages["day"]["profiled_ordinary_ms"], 70)
+        self.assertEqual(stages["day"]["ratio"], 1)
+        self.assertEqual(stages["day"]["clean_month_end_ms"], 0)
+        self.assertIn("Repeat launches", (self.folder/"player.html").read_text(encoding="utf8"))
+        with self.assertRaisesRegex(ValueError,"Duplicate"):
+            reader.build(self.folder, baselines=[base,base])
+        other = reader.read_json(base/"summary.json")
+        other["play"]["world_hash"] = "different"
+        (base/"summary.json").write_text(json.dumps(other), encoding="utf8")
+        with self.assertRaisesRegex(ValueError,"world hash"):
+            reader.build(self.folder, baselines=[base])
+
+    def test_weekly_load(self):
+        self.light_capture()
+        samples = [dict(time="2026-12-22T11:00:00.0150000+01:00", phase="unity", cpu=40,
+                        externalCores=.5, diskBusy=1, freeMB=9000),
+                   dict(time="2026-12-22T11:00:00.0350000+01:00", phase="unity", cpu=90,
+                        externalCores=2.5, diskBusy=1, freeMB=9000),
+                   dict(time="2026-12-22T11:00:00.0360000+01:00", phase="waiting", cpu=99,
+                        diskBusy=1, freeMB=9000)]
+        self.write("load.jsonl", "".join(json.dumps(s)+"\n" for s in samples))
+        result = reader.build(self.folder)
+        first, second = result["weekly"]
+        self.assertEqual((first["load_samples"], first["cpu_max"], first["disturbed"]), (1,40,0))
+        self.assertEqual((second["load_samples"], second["external_cores_mean"], second["disturbed"]), (1,2.5,1))
+        self.assertEqual(result["weekly_summary"]["disturbed_weeks"], [2])
+
+    def test_month_end_warning(self):
+        self.light_capture()
+        self.write("metrics.csv", "week,thread,id,metric,count\n2,1,-1,PopulationGroups,5\n")
+        result = reader.build(self.folder)
+        warnings = result["weekly_summary"]["month_end_warnings"]
+        self.assertEqual(len(warnings), 1)
+        self.assertIn("week 2", warnings[0])
+        self.assertIn("Month-end mismatch", (self.folder/"player.html").read_text(encoding="utf8"))
+
+    def test_month_end_weeks(self):
+        self.assertEqual([n for n in range(1,66) if reader.month_end(n)],
+                         [4,8,13,17,21,26,30,34,39,43,47,52,56,60,65])
+
+    def test_run_parameters(self):
+        self.assertEqual(reader.settings({}), ("standard",12,4))
+        self.assertEqual(reader.settings(dict(mode="deep"), 40, 16), ("deep",40,16))
+        self.assertEqual(reader.settings(dict(weeks=2, visits=0), 40, 16), ("standard",2,0))
 
     def test_export_frame_after_done(self):
         rows = [dict(frame=12, update_ms=33, end_ms=90)]
