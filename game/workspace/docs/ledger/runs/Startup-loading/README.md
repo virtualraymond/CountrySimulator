@@ -40,7 +40,8 @@ Windows IL2CPP Release players of 6f78bf64 (before) and a6979ab7 (after), Direct
 - The setup screen, map, Construction, Buildings, Trade, Market, goods and state pages are pixel-identical. See the [before](pages/before.csv) and [after](pages/after.csv) pixel hashes.
 - The changed player passed the built-in Earth button and save checks, which save, return to the title, restore the campaign and rebuild the map in a throwaway save folder.
 - 814 pictures are preloaded, about 36 MB of texture memory. Closing the campaign screen stops the preload and frees them. No picture file is used with two kinds of processing, so preloading cannot change what a row shows.
-- Not exercised: leaving while the map is still loading. That path was reviewed in code only.
+- A Windows build of delivered master `f5b1d021` repeated the save, title and restore check. It also closed normally, without errors, when the window was closed once during the map read and twice after the upload but before the campaign opened.
+- Not exercised: starting a second campaign while the first is still loading. The screen offers no control for it.
 
 To repeat it, run the player with `-ledgerLayoutCheck -ledgerEarthCheck -screen-fullscreen 0 -force-d3d11 -screen-width 3840 -screen-height 2160` and set `LEDGER_UI_STATIC=1`, `LEDGER_UI_DIRECT=1`, `LEDGER_UI_EARTH_REPORTS=1`, `LEDGER_UI_NATION=usa`, `LEDGER_UI_CAPTURE` to a picture path and `LEDGER_UI_BATCH` to `desk,construction,buildings,trade,markets,good,state`. Add `LEDGER_EARTH_BUTTONS=1` and `LEDGER_SAVE_CAPTURE` for the save check.
 
@@ -50,7 +51,7 @@ Use this for freezes when a campaign opens or a page is first visited, and befor
 
 - Change — Map data and small pictures load on workers during the loading screen. Keep the outline read ahead of session creation.
 - Verification — Compare the saved pixel hashes, or two new picture folders with the comparison script. All 22 saved pictures match.
-- Limits — No player frame times were measured, and leaving during map loading was reviewed in code only.
+- Limits — No player frame times were measured, and starting a second campaign during loading was reviewed in code only.
 - Maintenance — The [performance reference](../../reference/performance.md) now links this report under UI responsiveness and labels the speed gain unmeasured.
 - Skills — ledger-profile for [Codex](../../../../.agents/skills/ledger-profile/SKILL.md) and [Claude](../../../../.claude/skills/ledger-profile/SKILL.md) covers new measurements.
 - Run `python tools/compare.py BEFORE_FOLDER AFTER_FOLDER` on two folders of pictures. It needs Python with Pillow and reports each picture that differs. Expect "identical N of N" when nothing changed.
