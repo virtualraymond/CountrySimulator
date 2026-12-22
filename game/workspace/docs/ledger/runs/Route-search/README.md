@@ -53,6 +53,13 @@ Raymond chose to keep the change on 22 December 2026, knowing the later weeks ar
 
 [Weekly samples](player-weeks.csv) hold the whole week, of which the route step is a small part. The four groups were chosen in advance and are not adjusted for multiple comparisons. A difference this large in week 1 exceeds what the frozen replays measured for the route step, so garbage collection timing or noise may contribute. The players started from the packaged opening `05fb044297f1738b`, made without the separately verified release seed.
 
+### Repeat the player comparison
+
+1. Export both revisions and stage the older one with `Unity/MethodProfiler/stage.py --mode clean --configuration Master`. Its driver records weekly times and the final world hash in `run.json`. A plain export has no Git history, so supply the revision to `checkout_info`.
+2. Content generated directly under `Assets/StreamingAssets` stops with `Stale Earth simulation` unless a verified seed is supplied. These builds generated the packaged opening in another folder with `--native-only` and moved it into the stage.
+3. Build the older player, copy its whole project, replace only the changed files and build again. This keeps content identical and reuses the import cache. Each build took about eight minutes.
+4. Follow the load checks and order in the [paired protocol](../../workflows/runtime-benchmark.md#plan-a-fresh-comparison) with `CHECK_WEEKS=20`. Each launch took about 40 seconds. The Perf trial runner pins 104 weeks and an older baseline, so a private adaptation was used and not kept.
+
 ## Frozen-world timings
 
 Medians for the route step on .NET 8, in milliseconds, from [times.csv](times.csv). The machine was running other test suites. Six pairs were planned. Collection stopped early when Raymond asked to close out, leaving three complete pairs for the forced first search and two for each other world.
