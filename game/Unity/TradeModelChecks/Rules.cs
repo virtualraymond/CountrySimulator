@@ -57,10 +57,12 @@ static class RuleAudit
         }
         // Rule 4: a refused row needs a full end where nothing kept pays less.
         var weakest=Enumerable.Repeat(double.PositiveInfinity,S).ToArray(); var full=new bool[S];
+        // Earnings are in the buyer's money, so they are compared in gold.
+        double Gold(in Shipment r)=>r.Dst>=0&&owners[r.Dst]>=0 ? r.Earn*pars[owners[r.Dst]] : r.Earn;
         for(int s=0;s<S;s++)full[s]=used[s]>=basic[s]+rail[s]+port[s]-1e-6;
-        for(int k=0;k<list.Count;k++){ var r=list.Rows[k]; if(r.Guarantor>=0||!(r.Order>1e-9)||!(units.BulkAt(r.Good)>0))continue; if(r.Src>=0)weakest[r.Src]=Math.Min(weakest[r.Src],r.Earn); if(r.Dst>=0)weakest[r.Dst]=Math.Min(weakest[r.Dst],r.Earn); }
-        for(int k=0;k<list.Count;k++){ var r=list.Rows[k]; if(r.Order>1e-9)continue; if(r.Unfunded){cash++;continue;} refused++;
-            bool Fair(int e)=>e>=0&&full[e]&&(r.Guarantor>=0||weakest[e]>=r.Earn-1e-9);
+        for(int k=0;k<list.Count;k++){ var r=list.Rows[k]; if(r.Guarantor>=0||!(r.Order>1e-9)||!(units.BulkAt(r.Good)>0))continue; if(r.Src>=0)weakest[r.Src]=Math.Min(weakest[r.Src],Gold(r)); if(r.Dst>=0)weakest[r.Dst]=Math.Min(weakest[r.Dst],Gold(r)); }
+        for(int k=0;k<list.Count;k++){ var r=list.Rows[k]; if(r.Order>1e-9)continue; if(r.Unfunded){cash++;continue;} refused++; double worth=Gold(r);
+            bool Fair(int e)=>e>=0&&full[e]&&(r.Guarantor>=0||weakest[e]>=worth-1e-9);
             if(!Fair(r.Src)&&!Fair(r.Dst)){ if((r.Src<0||!full[r.Src])&&(r.Dst<0||!full[r.Dst]))unexplained++; else Fail("4 better cargo refused",week,$"row {k} {r.Src}->{r.Dst} good {r.Good} earns {r.Earn:F3}"); } }
         // Rule 6: ports get their share of the fee.
         var due=new double[S];

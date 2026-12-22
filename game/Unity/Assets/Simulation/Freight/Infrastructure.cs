@@ -68,7 +68,7 @@ namespace Ledger.Simulation
             {
                 infra.Basic[i]*=PerInfra; infra.Rail[i]*=PerInfra; infra.Port[i]*=PerInfra;
                 infra.Supply[i]=infra.Basic[i]+infra.Rail[i]+infra.Port[i];
-                double local=Tariffs.FxRate(par,Tariffs.Gold,owner[i]);
+                double local=Local(par,owner[i]);
                 infra.Rest[i]=Fee/2*local;
                 infra.Half[i]=saved!=null && saved.Length==S ? saved[i]*local : infra.Rest[i];
             }
@@ -98,6 +98,8 @@ namespace Ledger.Simulation
         // Fees are saved in gold, so a devaluation or a new owner leaves no stale
         // amount. In memory they are in the money of the state's owner.
         static double[] Par(NativeWorld w) => w.State["nations"]["par"] is JObject rates ? w.Column<double>(rates) : null;
+        // One gold unit in the owner's money. An unowned state keeps gold.
+        static double Local(double[] par,int owner) => par!=null && (uint)owner<(uint)par.Length ? Tariffs.FxRate(par,Tariffs.Gold,owner) : 1;
 
         // What reports and forecasts read: this week's use and the fee now quoted.
         // A campaign that has not planned a week yet is measured here.
@@ -119,7 +121,7 @@ namespace Ledger.Simulation
                 var owner=w.Column<int>(w.State["states"]["nation"]);
                 var par=Par(w);
                 r.Half=new double[states];
-                for(int s=0;s<states;s++)r.Half[s]=gold[s]*Tariffs.FxRate(par,Tariffs.Gold,owner[s]);
+                for(int s=0;s<states;s++)r.Half[s]=gold[s]*Local(par,owner[s]);
                 return r;
             }
             var live=Read(w);
@@ -147,7 +149,7 @@ namespace Ledger.Simulation
             var all=Levels(NativeData.Tables(w.Data));
             double level=(all.TryGetValue(type,out double v) ? v : 0)*PerInfra;
             double supply=Saved(w,"basic",s)+Saved(w,"rail",s)+Saved(w,"port",s);
-            double half=Saved(w,"half",s)*Tariffs.FxRate(Par(w),Tariffs.Gold,w.Column<int>(w.State["states"]["nation"])[s]);
+            double half=Saved(w,"half",s)*Local(Par(w),w.Column<int>(w.State["states"]["nation"])[s]);
             return supply+level>0 ? 2*half*Saved(w,"used",s)*level/(supply+level) : 0;
         }
 
@@ -185,7 +187,7 @@ namespace Ledger.Simulation
             var owner=w.Column<int>(w.State["states"]["nation"]);
             var par=Par(w);
             var gold=new double[next.Length];
-            for(int s=0;s<gold.Length;s++)gold[s]=next[s]*Tariffs.FxRate(par,owner[s],Tariffs.Gold);
+            for(int s=0;s<gold.Length;s++)gold[s]=next[s]/Local(par,owner[s]);
             Put("basic",Basic); Put("rail",Rail); Put("port",Port); Put("used",Used); Put("half",gold);
         }
     }
