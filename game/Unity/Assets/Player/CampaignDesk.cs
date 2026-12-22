@@ -1145,6 +1145,7 @@ namespace Ledger.Player
         // Planner, project and events are left out on purpose: they are quotes or decisions.
         static readonly System.Collections.Generic.HashSet<string> StoredReports = new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal) {
             "ui/good",
+            "buildings-directory","building-site",
         };
         ReportStore reports;
 
