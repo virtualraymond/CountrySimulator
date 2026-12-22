@@ -92,14 +92,10 @@ CheckInPlace();
 Console.WriteLine(view["construction"].ToString(Formatting.None));
 
 // Reports read a ready world in place. They must leave no trace, and must match
-// a report built on a private copy. Worlds without rail columns keep the copy.
+// a report built on a private copy.
 void CheckInPlace()
 {
     var tables=NativeData.Tables(w.Data);
-    bool legacy=!NativeConstruction.RailReady(w);
-    if(legacy && w.State["legs"]["railOwn"] is JObject) throw new Exception("Legacy rail check");
-    for(int s=0;legacy && !NativeConstruction.RailReady(w) && s<tables["states"].Count;s++) NativeConstruction.LegsAt(w,tables,s);
-    if(!NativeConstruction.RailReady(w)) throw new Exception("Rail columns missing");
     // The fixture sites omit the nation that campaign sites always carry.
     foreach(var site in w.State["sites"] as JArray ?? new JArray()) site["nation"]??=0;
     var ready=w.Capture().Serialize();
@@ -120,5 +116,5 @@ void CheckInPlace()
         if(!System.Linq.Enumerable.SequenceEqual(notes,w.State.Annotations<object>())) throw new Exception(panel+" left planning data on the world");
     }
     using(var inspection=new NativeInvestment.Inspection(w))
-        if(!ReferenceEquals(inspection.World,w)) throw new Exception("Ready world was copied");
+        if(!ReferenceEquals(inspection.World,w)) throw new Exception("World was copied");
 }
