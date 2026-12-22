@@ -820,13 +820,14 @@ namespace Ledger.Player
                 string Why(JToken q)=>((string)q["cause"]) switch {
                     "Blocked"=>"Blocked · "+(((string)q["block"]) switch {
                         "embargo_good"=>"embargo on this good","export_ban"=>"export ban",
-                        "closed_leg"=>"road or river closed",_=> (string)q["block"]??"embargo"}),
+                        _=> (string)q["block"]??"embargo"}),
                     "Infrastructure full"=>"Infrastructure full","No port"=>"No port","Supply short"=>"Sources sold out",
                     _=>"Imports would not pay"};
                 string Tip(JToken q)=>((string)q["cause"]) switch {
                     "Blocked"=>"Routes that would bring it are blocked.",
-                    "Infrastructure full"=>"A state on the way has no spare infrastructure. See Freight.",
-                    "No port"=>"Sources are across the water and there is no port here.",
+                    "Infrastructure full"=>"This state or the source has no spare infrastructure. See Freight.",
+                    "No port"=>(bool?)q["abroad"]==true?"Sources are across the water and have no port.":
+                        "Sources are across the water and there is no port here.",
                     "Supply short"=>"The sources sold out. More infrastructure will not help.",
                     _=>"Remaining bids are below the cost of bringing it in."};
                 int Affected(string cause)=>matches.Count(x=>losses[x.Index].Any(q=>(string)q["cause"]==cause));

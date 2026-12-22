@@ -123,7 +123,7 @@ namespace Ledger.Simulation
                 if (!(lost>0) || lost<demand[i]*.005) continue;
                 var why=shortage.Find(states[local],g);
                 losses.Add(new JObject { ["state"]=local, ["g"]=g, ["lost"]=lost, ["worth"]=lost*price[i],
-                    ["cause"]=why.Cause, ["block"]=why.Block });
+                    ["cause"]=why.Cause, ["block"]=why.Block, ["abroad"]=why.Abroad });
             }
             var output=new double[owners.Length];
             foreach (var b in s["buildings"])

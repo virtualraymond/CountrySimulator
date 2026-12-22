@@ -117,6 +117,7 @@ namespace Ledger.Simulation
         {
             internal string Cause,Block,Build;    // Build: what would help, or null
             internal int At;                      // state to build in, -1 if none
+            internal bool Abroad;                 // no port: it is the sources that lack one
         }
 
         readonly NativeWorld w;
@@ -156,8 +157,15 @@ namespace Ledger.Simulation
 
         bool Coastal(int s) => t["states"][s]["seaZone"] is JToken zone && zone.Type!=JTokenType.Null;
 
-        // A full state takes a railway, or a port on the coast without one.
-        internal string Relief(int s) => Coastal(s) && Blocks.PortState[Blocks.Of[s]]<0 ? "port" : "railway";
+        // What a full state can build: a port where its block has none, else a
+        // railway its owner knows, else a port. Null inland without railways.
+        internal string Relief(int s)
+        {
+            if(Coastal(s) && Blocks.PortState[Blocks.Of[s]]<0)return "port";
+            int n=Blocks.Nation[Blocks.Of[s]];
+            if(n>=0 && NativeConstruction.BuildingOpen(w,n,"railway"))return "railway";
+            return Coastal(s) ? "port" : null;
+        }
 
         List<int> Holders(int g)
         {
@@ -198,6 +206,7 @@ namespace Ledger.Simulation
                     if(Coastal(Blocks.States[i]))at=Blocks.States[i];
                 return new Why { Cause=NoPort,At=at,Build=at<0 ? null : "port" };
             }
+            if(!reached && cut && block==null)return new Why { Cause=NoPort,At=-1,Abroad=true };
             if(!reached && block!=null)return new Why { Cause=Blocked,Block=block,At=-1 };
             return new Why { Cause=!reached || sum.Order>.01 && sum.Bought<sum.Order*.95 ? SoldOut : Unpaid,At=-1 };
         }
