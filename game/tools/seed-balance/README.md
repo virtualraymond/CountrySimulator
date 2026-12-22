@@ -13,7 +13,7 @@ $env:LEDGER_EARTH_SEED_DIR = "$work/verification"
 node Unity/Tools/native-release.mjs --content-check
 ```
 
-Check each exit code. Stop on error. To retain the result, copy only the verified.json and earth1836 folder together to a private versioned directory. Set LEDGER_EARTH_SEED_DIR to it on the build machine. The default is LedgerOfNations/Seeds/earth1836 under local application data. No imported tables, private player, run cache or trace goes into Git. Verification compares the table hash and simulation fingerprint. Regenerate after a relevant change. Use a previous verified directory only with matching sources.
+Check each exit code. Stop on error. To retain the result, copy only the verified.json and earth1836 folder together to a private versioned directory. Set LEDGER_EARTH_SEED_DIR to it on the build machine. Without it the build uses the committed game/seeds/earth1836 when present, so a checkout whose simulation sources match needs no Victoria 3 install; otherwise LedgerOfNations/Seeds/earth1836 under local application data. Replace game/seeds/earth1836 with the new verified.json and earth1836 folder after regenerating. No private player, run cache or trace goes into Git; the verified seed in game/seeds/earth1836 is the only imported data committed. Verification compares the table hash and simulation fingerprint. Regenerate after a relevant change. Use a previous verified directory only with matching sources.
 
 ## Iteration
 
