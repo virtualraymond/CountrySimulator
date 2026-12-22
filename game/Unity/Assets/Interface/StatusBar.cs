@@ -13,7 +13,7 @@ namespace Ledger.Player
         static readonly Color BarGreen = new Color32(144,214,114,255), BarBlue = new Color32(141,206,246,255);
         static readonly Color BarRed = new Color32(255,127,108,255);
         const string InfluenceHint="Influence is unavailable. The game does not track national diplomatic influence.";
-        const string ConvoysHint="Convoys are unavailable. The game tracks local shipping, but has no national convoy pool.";
+        const string SupplyShipsHint="Supply Ships are unavailable. Ledger does not track ships assigned to armies or fleets.";
         static readonly double[] WheelRates = {1,2,5,20,double.PositiveInfinity};
         VisualElement barMetrics, barDayFill, barWheel, barWarnings, barSituationAnchor;
         VisualElement barPause, barPlay, barPressed;
@@ -801,7 +801,8 @@ namespace Ledger.Player
                 Inventory("flag",barMetrics.parent[0]);
                 Inventory("bureaucracy",Metric("Bureaucracy"));
                 Inventory("authority",Metric("Authority"));
-                foreach(var unavailable in new[]{("influence",InfluenceHint),("convoys",ConvoysHint)})
+                // Keep the existing capture ID for comparisons with earlier HUD reviews.
+                foreach(var unavailable in new[]{("influence",InfluenceHint),("convoys",SupplyShipsHint)})
                 {
                     var wrapper=Metric(unavailable.Item2);
                     var icon=wrapper?.Q<Image>();
@@ -923,27 +924,44 @@ namespace Ledger.Player
             }
             try
             {
-                // Inspect two distinct sectors, then resume at the slowest rate for one capture.
-                foreach(int gear in new[]{1,0})
+                // End on I. No frame may run at a higher speed, even during capture.
+                string[] rates={"1 week per second","2 weeks per second","5 weeks per second","20 weeks per second","Maximum"};
+                foreach(int gear in clockOnly ? new[]{1,2,3,4,0} : new[]{1,0})
                 {
                     var point=barWheel.LocalToWorld(DialPoint(70,66,46,(gear+.5f)/5));
                     var offset=barWheel.WorldToLocal(point)-new Vector2(70,66);
                     Require(offset.y<0 && offset.magnitude>28 && offset.magnitude<65 &&
                         (int)(Mathf.Atan2(-offset.y,-offset.x)*5/Mathf.PI)==gear,"wheel sector "+gear);
                     Press(barWheel,point);
-                    Require(barGear==gear && speed==WheelRates[gear] && barPressed==barPlay,"gear "+gear);
+                    string shown=barRun.text;
+                    bool selected=barGear==gear && speed==WheelRates[gear] && barPressed==barPlay;
                     Press(barPause);
-                    Require(speed==0 && barPressed==barPause && barGear==gear,"pause "+gear);
+                    Require(selected && shown==rates[gear],$"gear {gear+1} displayed {shown}");
+                    Require(speed==0 && barPressed==barPause && barGear==gear && barRun.text=="(Paused)","pause "+gear);
+                    RequireOpening();
                     await Shot("gear-"+(gear+1)+"-paused");
+                    RequireOpening();
+                    Require(!busy && session.Clock.Next.Index==reviewDay && openPanel=="desk","paused gear "+gear);
+                    if(clockOnly)Debug.Log($"HUD gear {gear+1} verified {shown} and paused on day {reviewDay}");
                 }
-                Press(barPlay);
-                Require(speed==WheelRates[0] && barPressed==barPlay && barRun.text=="1 week per second","resume");
-                await Shot("running");
-                Press(barPause);
-                Require(speed==0 && barPressed==barPause && barRun.text=="(Paused)","final pause");
+                if(clockOnly)
+                    Debug.Log("HUD clock paused-only review skipped resume and running capture");
+                else
+                {
+                    Press(barPlay);
+                    Require(speed==WheelRates[0] && barPressed==barPlay && barRun.text=="1 week per second","resume");
+                    await Shot("running");
+                    Press(barPause);
+                    Require(speed==0 && barPressed==barPause && barRun.text=="(Paused)","final pause");
+                }
             }
             finally { if(speed!=0)RequestPause(); }
             await Shot(null);
+            if(clockOnly)
+            {
+                RequireOpening();
+                Require(!busy && session.Clock.Next.Index==reviewDay,"clock day unchanged after final capture");
+            }
             Require(speed==0 && openPanel=="desk" && page.Q("atlas-state")!=null,"final desk");
             Debug.Log(clockOnly?"HUD clock reviewed with unchanged orders":"HUD controls reviewed with unchanged orders");
         }
@@ -1079,7 +1097,7 @@ namespace Ledger.Player
                 badge.generateVisualContent+=DrawUnavailable;
             }
             Unavailable("ui-rail-diplomacy",InfluenceHint);
-            Unavailable("ui-ic-ship",ConvoysHint);
+            Unavailable("ui-ic-ship",SupplyShipsHint);
             var creditCell=BarBox(upper,111,43);
             creditCell.style.marginRight=10;
             var gauge=BarBox(creditCell,43,30);

@@ -277,7 +277,7 @@ Revision `da54e825` · Earth 1836 USA, seed 1 · 3840 × 2160. Both reviews pass
 **Remaining national capacity gaps**
 
 - Influence has no published national capacity. Authority measures a different resource.
-- Convoys have no published national capacity. Local shipping figures do not establish one.
+- Supply Ships have no published national capacity or army and fleet allocations. Earlier captures use the label Convoys and the `convoys` capture ID remains unchanged. Local shipping figures cannot supply this value.
 
 No visual parity signoff.
 
