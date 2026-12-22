@@ -48,6 +48,11 @@ To repeat it, run the player with `-ledgerLayoutCheck -ledgerEarthCheck -screen-
 
 Use this for freezes when a campaign opens or a page is first visited, and before changing map loading or picture preloading.
 
+- Change — Map data and small pictures load on workers during the loading screen. Keep the outline read ahead of session creation.
+- Verification — Compare the saved pixel hashes, or two new picture folders with the comparison script. All 22 saved pictures match.
+- Limits — No player frame times were measured, and leaving during map loading was reviewed in code only.
+- Maintenance — The [performance reference](../../reference/performance.md) now links this report under UI responsiveness and labels the speed gain unmeasured.
+- Skills — ledger-profile for [Codex](../../../../.agents/skills/ledger-profile/SKILL.md) and [Claude](../../../../.claude/skills/ledger-profile/SKILL.md) covers new measurements.
 - Run `python tools/compare.py BEFORE_FOLDER AFTER_FOLDER` on two folders of pictures. It needs Python with Pillow and reports each picture that differs. Expect "identical N of N" when nothing changed.
 - Compare new captures with the saved hashes only on the same map, revision, resolution and graphics API.
 - To find decodes still on the main thread, capture with the player profiler and read its `decode-` events.
