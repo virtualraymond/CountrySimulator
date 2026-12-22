@@ -23,7 +23,7 @@ namespace Ledger.Player
             scene.generateVisualContent+=context=>{
                 var rect=scene.contentRect;
                 if(rect.width<=0 || rect.height<=0)return;
-                // Center-crop the cached portrait to fill the strip. Unity 6 maps
+                // Center-crop the cached panorama to fill the strip. Unity 6 maps
                 // normalized texture UVs into the dynamic atlas during rendering.
                 float scale=Mathf.Max(rect.width/painting.width,rect.height/painting.height);
                 float spanU=rect.width/(painting.width*scale);
@@ -677,6 +677,7 @@ namespace Ledger.Player
                         column.style.fontSize=at==2||at==7||at==8||at==9||at==6?10.5f:12;
                         column.tooltip+=desc?" · Descending":" · Ascending";
                     }
+                    if(grouped)column.style.fontSize=15;
                 }
                 int num=0;
                 var pinnedSites=Pins.Where(x=>(string)x["route"]=="site").Select(x=>(string)x["id"]).ToHashSet();
@@ -687,23 +688,6 @@ namespace Ledger.Player
                     if(expandFirst){open.Add(key);expandFirst=false;}
                     var entry=Line(table);
                     IndustryInset(entry,num++%2==0?new Color32(43,43,39,246):new Color32(33,35,34,246));
-                    string scene=type switch {
-                        "farm"=>"wheat","fishery"=>"fishing","shipyard"=>"shipyard",
-                        "cannery"=>"food","plots"=>"subsistence",_=>null
-                    };
-                    var landscape=scene!=null?Painting("action-reg-vignettes-"+scene,true):null;
-                    VisualElement backdrop=landscape!=null
-                        ?new Image{image=landscape,scaleMode=ScaleMode.StretchToFill}
-                        :Painting(BuildingPaintingKey(type),large:true,tilePixels:236) is Texture2D painting?RegistryScene(painting):null;
-                    if(backdrop!=null)
-                    {
-                        backdrop.pickingMode=PickingMode.Ignore;
-                        backdrop.style.position=Position.Absolute;
-                        backdrop.style.right=backdrop.style.top=backdrop.style.bottom=0;
-                        backdrop.style.width=grouped?108:84;
-                        backdrop.style.opacity=.29f;
-                        entry.Add(backdrop);
-                    }
                     var tick=SelectionBox(set.All(selected.Contains),Title(first));
                     tick.showMixedValue=!tick.value && set.Any(selected.Contains);
                     tick.RegisterValueChangedCallback(e=>{
@@ -711,8 +695,6 @@ namespace Ledger.Player
                         tick.showMixedValue=false;SelectionChanged();Draw(offset);
                     });
                     entry.Add(tick);
-                    const int portraitSize=36;
-                    var portrait=Art(entry,BuildingPaintingKey(type),portraitSize,portraitSize);
                     bool expanded=open.Contains(key);
                     string marker=expandIcon!=null?"":expanded?"▼":"▶";
                     Button disclosure=null;
@@ -726,8 +708,25 @@ namespace Ledger.Player
                         if(!open.Add(key))open.Remove(key);
                         Draw(offset);
                     });
-                    name.style.height=39;
+                    name.style.height=grouped?51:39;
                     name.style.backgroundImage=titleSurface;
+                    var landscape=Painting("action-reg-vignettes-pan-"+type,true)
+                        ??Painting(BuildingPaintingKey(type),large:true,tilePixels:236);
+                    if(landscape!=null)
+                    {
+                        var backdrop=RegistryScene(landscape);
+                        backdrop.pickingMode=PickingMode.Ignore;
+                        backdrop.style.position=Position.Absolute;
+                        backdrop.style.right=backdrop.style.top=backdrop.style.bottom=1;
+                        backdrop.style.width=Length.Percent(grouped?52:42);
+                        backdrop.style.opacity=.87f;
+                        name.Add(backdrop);
+                        // Percentage padding resolves against the entire row, not the button.
+                        float reserved=grouped?.49f:.38f;
+                        name.RegisterCallback<GeometryChangedEvent>(e=>{
+                            if(e.newRect.width!=e.oldRect.width)name.style.paddingRight=e.newRect.width*reserved;
+                        });
+                    }
                     if(expandIcon!=null)
                     {
                         var arrow=new Image{image=expandIcon,pickingMode=PickingMode.Ignore};
@@ -740,12 +739,15 @@ namespace Ledger.Player
                         if(grouped)name.style.paddingLeft=21;
                         (disclosure??name).Add(arrow);
                     }
-                    name.style.fontSize=grouped?16:14;
+                    name.style.fontSize=grouped?19:14;
                     name.style.unityTextAlign=TextAnchor.MiddleLeft;
                     if(grouped && expanded)
                     {
                         name.AddToClassList("registry-expanded-type");
+                        // NativeHints reads the square portrait only for the expanded tooltip.
+                        var portrait=Art(entry,BuildingPaintingKey(type),36,36);
                         portrait.name="registry-type-portrait";
+                        portrait.style.display=DisplayStyle.None;
                         string[] GroupIds(string field)=>set.SelectMany(site=>site[field].Values<string>())
                             .Where(id=>!string.IsNullOrEmpty(id)).Distinct().ToArray();
                         string GroupGoods(string[] ids)=>ids.Length==0?"None":string.Join(", ",ids.Select(id=>CommodityName(id)).Distinct());
@@ -767,7 +769,7 @@ namespace Ledger.Player
                     ContextLink(name,grouped?"type":"site",grouped?type:(string)first["id"]);
                     void Cell(string value,int at,string tip="")
                     {
-                        var text=Text(entry,value,12,at==6);
+                        var text=Text(entry,value,grouped?15:12,at==6);
                         text.style.width=widths[at];
                         text.style.marginLeft=text.style.marginRight=1;
                         text.tooltip=string.IsNullOrEmpty(tip)?value:tip;
@@ -777,7 +779,7 @@ namespace Ledger.Player
                             IndustryInset(text,new Color32(26,24,21,255));
                             if(ratio>=0)InsetFace(text,at==4?staffFace:cashFace);
                             text.style.paddingBottom=4;
-                            text.style.height=25;
+                            text.style.height=grouped?33:25;
                             var meter=new VisualElement{pickingMode=PickingMode.Ignore};
                             meter.style.position=Position.Absolute;
                             meter.style.left=meter.style.bottom=0;

@@ -47,7 +47,7 @@ USES = {
     "nativeAction": (48, 96),  # Complete button surfaces, loaded on demand by building panels.
     "registryPanel": (192, 352),  # Preserve the authored native bevel at full panel size.
     "registryHint": (96, 192),    # Matched cloth and nine-sliced frame.
-    "registryScene": (192, 384),  # Wide row illustrations preserve their aspect ratio.
+    "registryPanorama": (384,),  # One texture serves both Registry densities.
     "nativeProfession": (48, 96),  # On-demand profession detail panels.
     "nativeStratum": (32, 64),  # Class emblems loaded only in Population.
     "nativeBuilding": (176, 236),  # Physical widths for building lists and state panels, lossless WebP.
@@ -156,7 +156,10 @@ def centred_square(img, width, action=False):
     raise ValueError("Cannot centre square artwork at width " + str(width))
 
 
-def encode(img, width, has_alpha, lossless=False, market=False, action=False, building_use=None):
+PANORAMA_QUALITY = 84
+
+
+def encode(img, width, has_alpha, lossless=False, market=False, action=False, building_use=None, panorama=False):
     w0, h0 = img.size
     height = max(1, round(h0 * width / w0))
     if market or action:
@@ -167,7 +170,9 @@ def encode(img, width, has_alpha, lossless=False, market=False, action=False, bu
             (width, height), Image.LANCZOS, reducing_gap=None if lossless else 3.0)
     buf = io.BytesIO()
     opts = dict(quality=ENCODER["quality"], method=ENCODER["method"])
-    if lossless:
+    if panorama:
+        opts["quality"] = PANORAMA_QUALITY
+    elif lossless:
         opts = dict(lossless=True, method=6)
     if has_alpha:
         opts["alpha_quality"] = ENCODER["alpha_quality"]
@@ -193,7 +198,6 @@ REGISTRY = {
         ("method-variants", "iron-frame fruit subsistence", "nativeAction"),
         ("surfaces", "employment reserves state state-hover", "registryPanel"),
         ("surfaces", "tooltip-cloth tooltip-rim", "registryHint"),
-        ("vignettes", "shipyard wheat fishing food subsistence", "registryScene"),
     )
     for name in names.split()
 }
@@ -311,7 +315,9 @@ def main(argv=None):
     ap.add_argument("--masters", default=DEFAULT_MASTERS)
     ap.add_argument("--out", default=DEFAULT_OUT)
     ap.add_argument("--force", action="store_true", help="re-encode everything")
-    ap.add_argument("--queue-layers", action="store_true", help="refresh only Construction interface layers in an existing catalogue")
+    scope = ap.add_mutually_exclusive_group()
+    scope.add_argument("--queue-layers", action="store_true", help="refresh only Construction interface layers in an existing catalogue")
+    scope.add_argument("--registry-panoramas", action="store_true", help="refresh only building row panoramas in an existing catalogue")
     ap.add_argument("--check", action="store_true", help="verify outputs against the manifest")
     args = ap.parse_args(argv)
 
@@ -385,7 +391,15 @@ def main(argv=None):
     for name, (master, use) in QUEUE_UI.items():
         if name not in catalogued and (name in previous or os.path.isfile(os.path.join(masters, master))):
             source.append({"category": "construction", "name": name, "master": master})
-    for name, (master, use) in REGISTRY.items():
+    with open(os.path.join(GAME, "data", "tables", "buildings.json"), encoding="utf-8") as f:
+        types = [row["id"] for row in json.load(f)["rows"]] + ["plots"]
+    panoramas = {
+        f"action-reg-vignettes-pan-{kind}":
+            (f"_original/building-registry/vignettes/pan-{kind}.png", "registryPanorama")
+        for kind in types
+    }
+    registry_art = REGISTRY | panoramas
+    for name, (master, use) in registry_art.items():
         if name not in catalogued and (name in previous or os.path.isfile(os.path.join(masters, master))):
             category = "buildingactions" if use == "nativeAction" else "registry"
             source.append({"category": category, "name": name, "master": master})
@@ -395,6 +409,12 @@ def main(argv=None):
         if not previous or len(source) != len(queue_layers):
             sys.exit("Queue refresh requires an existing catalogue and all Construction layers")
         images.extend(entry for key, entry in previous.items() if key not in queue_layers)
+    elif args.registry_panoramas:
+        source = [rec for rec in source if rec["name"] in panoramas]
+        if not previous or len(source) != len(panoramas):
+            sys.exit("Registry refresh requires an existing catalogue and all building panoramas")
+        retired = {f"action-reg-vignettes-{name}" for name in ("wheat", "food", "shipyard", "fishing", "subsistence")}
+        images.extend(entry for key, entry in previous.items() if key not in panoramas and key not in retired)
     made = skipped = 0
     seen = set()
 
@@ -423,14 +443,15 @@ def main(argv=None):
                 skipped += 1
                 continue
         src_path = os.path.join(masters, rec["master"])
-        registry = REGISTRY.get(name)
+        registry = registry_art.get(name)
+        panorama = name in panoramas
         queue = QUEUE_UI.get(name)
         if not os.path.isfile(src_path):
             if (registry or queue) and prev and outputs_present(prev, out_dir):
                 images.append(previous[name])
                 skipped += 1
                 continue
-            if queue and prev:
+            if (queue or panorama) and prev:
                 sys.exit(f"{name}: missing {rec['master']} and published artwork")
             problems.append(f"{name}: master missing at {rec['master']}")
             continue
@@ -451,6 +472,8 @@ def main(argv=None):
         if registry:
             uses = [registry[1]]
             key = settings_key(cat, uses) + "-registry-trim8-centered"
+            if panorama:
+                key = settings_key(cat, uses) + f"-panorama-q{PANORAMA_QUALITY}"
         if queue:
             uses = [queue[1]]
             key = settings_key(cat, uses) + "-trim100"
@@ -489,6 +512,9 @@ def main(argv=None):
         elif framed:
             source_box = building_source_box(img, name)
             img = img.crop(source_box)
+        elif panorama:
+            if mw < 384 or mw != mh * 4:
+                sys.exit(f"{name}: expected a 4:1 panorama at least 384 pixels wide")
         elif registry:
             img = registry_crop(img, name)
         elif queue:
@@ -502,7 +528,7 @@ def main(argv=None):
                 width = min(want, img.width if framed or name in queue_layers else mw)
                 action = use in ("nativeAction", "queueIcon")
                 lossless = action or cat in ("hud", "population", "registry") or use in ("nativeBuilding", "queueProgress", "queueEdge")
-                data, height = encode(img, width, has_alpha, lossless, market, action, use if framed else None)
+                data, height = encode(img, width, has_alpha, lossless, market, action, use if framed else None, panorama)
                 rel = f"{cat}/{name}-{width}.webp"
                 # The same width can serve two uses (never happens with today's table,
                 # but a capped size could collide): write once, list under both.
@@ -531,7 +557,7 @@ def main(argv=None):
     # Drop stale outputs of ids that no longer exist, only inside our own category folders.
     keep = {f["file"].replace("\\", "/") for e in images for f in e["files"]}
     removed = 0
-    for cat in (() if args.queue_layers else PROFILES):
+    for cat in (() if args.queue_layers or args.registry_panoramas else PROFILES):
         d = os.path.join(out_dir, cat)
         if not os.path.isdir(d):
             continue
