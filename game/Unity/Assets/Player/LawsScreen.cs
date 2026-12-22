@@ -106,6 +106,42 @@ namespace Ledger.Player
             return Dismiss;
         }
 
+        internal static Texture2D LawTexture(string name)=>Resources.Load<Texture2D>("LawIcons/"+name);
+
+        internal static Image LawArt(VisualElement parent,string name,int size,string fallback=null){
+            var texture=LawTexture(name);
+            if(texture==null&&fallback!=null)return Art(parent,fallback,size,size);
+            var image=new Image{image=texture,scaleMode=ScaleMode.ScaleToFit,pickingMode=PickingMode.Ignore};
+            image.style.width=image.style.height=size;
+            image.style.flexShrink=0;
+            parent.Add(image);
+            return image;
+        }
+
+        internal static void LawMark(Label label,string name,int size){
+            label.style.backgroundImage=LawTexture(name);
+            label.style.backgroundSize=new BackgroundSize(new Length(size),new Length(size));
+            label.style.backgroundPositionX=new BackgroundPosition(BackgroundPositionKeyword.Left);
+            label.style.backgroundPositionY=new BackgroundPosition(BackgroundPositionKeyword.Center);
+            label.style.backgroundRepeat=new BackgroundRepeat(Repeat.NoRepeat,Repeat.NoRepeat);
+            label.style.paddingLeft=size+3;
+        }
+
+        static Image PoliticalArt(VisualElement parent,string key,int size){
+            string name=key switch{
+                "ig-millmasters"=>"groups-industrialists",
+                "ig-squires"=>"groups-planters",
+                "ig-devout"=>"groups-devout",
+                "ig-leagues"=>"groups-trade-unions",
+                "ig-grange"=>"groups-rural-folk",
+                "ig-reform_clubs"=>"groups-intelligentsia",
+                "ig-petty_bourgeoisie"=>"groups-petite-bourgeoisie",
+                "ig-armed_forces"=>"groups-armed-forces",
+                _=>null
+            };
+            return name==null?Art(parent,key,size,size):LawArt(parent,name,size,key);
+        }
+
         sealed class PoliticsMemory
         {
             public readonly ListSort.State movementOrder=new ListSort.State();
@@ -197,7 +233,7 @@ namespace Ledger.Player
                 row.style.backgroundImage=Binding("row");
                 row.style.marginLeft=row.style.marginRight=6;row.style.marginBottom=3;
                 string icon=profile&&paintings?["pt-"+id]!=null?"pt-"+id:"ig-"+id;
-                var medal=Art(row,icon,profile?48:34,profile?48:34);
+                var medal=PoliticalArt(row,icon,profile?48:34);
                 medal.style.marginLeft=medal.style.marginRight=6;
                 Edge(medal,Brass,1,27);medal.style.overflow=Overflow.Hidden;
                 medal.scaleMode=ScaleMode.ScaleAndCrop;
@@ -272,7 +308,8 @@ namespace Ledger.Player
                 foreach(bool inside in new[]{true,false}){
                     var members=groups.Where(g=>(string)g["role"]!="Marginal"&&((string)g["role"]=="Ruling"||(string)g["role"]=="Government")==inside).ToList();
                     if(members.Count==0)continue;
-                    Art(strip,inside?"ui-ic-crown":"ui-ic-ig",33,33);
+                    if(inside)LawArt(strip,"groups-government",33,"ui-ic-crown");
+                    else Art(strip,"ui-ic-ig",33,33);
                     var band=ReportLine(strip,51);
                     band.style.flexBasis=0;band.style.flexGrow=members.Sum(g=>(float)g["clout"])*100;
                     band.style.minWidth=36*members.Count+6;
@@ -288,7 +325,7 @@ namespace Ledger.Player
                         badge.style.backgroundColor=Color.Lerp(Color.black,GroupColor(g),.65f);
                         badge.style.unityBackgroundImageTintColor=new Color(1,1,1,.32f);
                         Edge(badge,FineRule,1,1);
-                        Art(badge,"ig-"+g["id"],34,34);
+                        PoliticalArt(badge,"ig-"+g["id"],34);
                         BarAction(badge,g["name"]+" · "+ReportRate(g["clout"])+" clout",()=>Draw("board",(string)g["id"]));
                     }
                 }
@@ -761,7 +798,9 @@ namespace Ledger.Player
                     if(!compact){
                         line.Add(readout);
                         readout.style.width=99;
-                        ReportCopy(readout,label,13,true).style.unityTextAlign=TextAnchor.MiddleLeft;
+                        var stance=ReportCopy(readout,label,13,true);
+                        stance.style.unityTextAlign=TextAnchor.MiddleLeft;
+                        LawMark(stance,sign>0?"tax-endorsement":sign<0?"tax-opposition":"tax-indifferent",14);
                     }
                     var number=ReportCopy(readout,(compact?label+"  ":"")+(share*100).ToString("F1")+"%",compact?12:15,true);
                     number.style.width=compact?138:90;
@@ -787,7 +826,7 @@ namespace Ledger.Player
                     foreach(var vote in votes){
                         var g=groups.FirstOrDefault(x=>(string)x["id"]==(string)vote["id"]);
                         int size=compact?16:36;
-                        var icon=Art(line,"ig-"+vote["id"],size,size);
+                        var icon=PoliticalArt(line,"ig-"+vote["id"],size);
                         icon.pickingMode=PickingMode.Position;
                         icon.tooltip=$"{g?["name"]} · {label} · {ReportRate(vote["voice"])} clout · Position {(double)vote["stance"]:+0.#;-0.#;0}";
                     }
@@ -815,7 +854,7 @@ namespace Ledger.Player
                 ReportStrip(body,"Interest Groups   ·   ▲ For     ▼ Against     · Indifferent","ui-ic-scales");
                 var legend=ReportLine(body);legend.style.flexWrap=Wrap.Wrap;
                 foreach(var g in data["groups"]){
-                    Art(legend,"ig-"+g["id"],26,26).style.marginLeft=8;
+                    PoliticalArt(legend,"ig-"+g["id"],26).style.marginLeft=8;
                     Link(legend,(string)g["name"],()=>Draw("board",(string)g["id"]));
                 }
                 ReportCopy(body,"Table stances can change with leaders and demands. Select an interest group for its profile or a law to review the proposal.");
@@ -843,7 +882,7 @@ namespace Ledger.Player
                             int stance=Mathf.Clamp(Mathf.FloorToInt(((float?)step["stances"]?[g["id"].ToString()]??0)+.5f),-2,2);
                             var dot=new VisualElement();positions.Add(dot);dot.style.alignItems=Align.Center;
                             dot.style.width=Length.Percent(12.5f);
-                            Art(dot,"ig-"+g["id"],24,24);
+                            PoliticalArt(dot,"ig-"+g["id"],24);
                             var mark=ReportCopy(dot,stance==0?"·":new string(stance>0?'▲':'▼',Math.Abs(stance)),11,true);
                             mark.style.color=stance>0?BarGreen:stance<0?BarRed:MutedInk;
                             dot.tooltip=g["name"]+" · "+(stance switch{2=>"Strongly for",1=>"For",-1=>"Against",-2=>"Strongly against",_=>"Indifferent"});
@@ -1056,7 +1095,11 @@ namespace Ledger.Player
                         CurrentRequirements(inspector,step);
                     }else if(step["blocked"].HasValues){
                         foreach(string reason in step["blocked"].Values<string>())
-                            ReportCopy(inspector,reason,13).style.color=BarRed;
+                        {
+                            var blocker=ReportCopy(inspector,reason,13);
+                            blocker.style.color=BarRed;
+                            if(reason!=null&&reason.StartsWith("Retry in ",StringComparison.Ordinal))LawMark(blocker,"campaign-lock",14);
+                        }
                     }else Enact(inspector,group,step);
                     if(!active&&step["blocked"].Any(x=>((string)x).Contains("movement"))){
                         Link(inspector,"Reform Government",()=>Draw("government","reform"));
@@ -1089,20 +1132,7 @@ namespace Ledger.Player
                         marker.style.width=12;
                         marker.style.top=0;marker.style.bottom=0;
                         if(active)marker.style.left=-15;else marker.style.right=-15;
-                        marker.generateVisualContent+=ctx=>{
-                            float w=marker.contentRect.width,h=marker.contentRect.height;
-                            if(w<=0||h<=0)return;
-                            var paint=ctx.painter2D;
-                            var tip=new Vector2(active?0:w,h*.5f);
-                            var spine=new Vector2(active?w:0,h*.5f);
-                            void Facet(float y,Color color){
-                                paint.BeginPath();
-                                paint.MoveTo(tip);paint.LineTo(new Vector2(spine.x,y));paint.LineTo(spine);
-                                paint.ClosePath();paint.fillColor=color;paint.Fill();
-                            }
-                            Facet(0,new Color32(238,199,118,255));
-                            Facet(h,new Color32(149,96,39,255));
-                        };
+                        marker.style.backgroundImage=LawTexture(active?"campaign-active-pointer":"campaign-proposed-pointer");
                         card.Add(marker);
                     }
                     card.style.marginLeft=card.style.marginRight=0;
@@ -1275,7 +1305,7 @@ namespace Ledger.Player
                             var side=active["sides"].Where(x=>Math.Sign((double)x["stance"])==direction).Take(4);
                             if(!side.Any())continue;
                             Art(votes,direction>0?"ui-ic-check":"ui-ic-warning",14,14);
-                            foreach(var vote in side)Art(votes,"ig-"+vote["id"],16,16);
+                            foreach(var vote in side)PoliticalArt(votes,"ig-"+vote["id"],16);
                         }
                         ContextLink(row,"laws",(string)g["id"],null,"lawstep:"+nation+":"+g["id"]);
                         BarAction(row,"Review "+g["name"],()=>Draw("laws",(string)g["id"]));
@@ -1547,7 +1577,7 @@ namespace Ledger.Player
                             var entry=ReportLine(target,66);entry.style.backgroundImage=Binding("row");
                             entry.style.backgroundColor=Color.Lerp(new Color32(45,42,37,255),GroupColor(g),.24f);
                             entry.style.unityBackgroundImageTintColor=new Color(1,1,1,.48f);
-                            Art(entry,"ig-"+g["id"],42,42).style.marginLeft=7;
+                            PoliticalArt(entry,"ig-"+g["id"],42).style.marginLeft=7;
                             var labels=new VisualElement();entry.Add(labels);labels.style.flexGrow=1;
                             labels.style.paddingLeft=9;labels.style.minWidth=0;
                             ReportCopy(labels,(string)g["name"],15,true).style.unityTextAlign=TextAnchor.MiddleLeft;
@@ -1556,7 +1586,7 @@ namespace Ledger.Player
                             ReportCopy(clout,"Clout "+ReportRate(g["clout"]),14,true);
                             SocietyBand(clout,(double)g["clout"]*2,GroupColor(g));
                             string imageKey="pt-"+g["id"];
-                            var faceArt=Art(entry,paintings?[imageKey]!=null?imageKey:"ig-"+g["id"],54,54);
+                            var faceArt=PoliticalArt(entry,paintings?[imageKey]!=null?imageKey:"ig-"+g["id"],54);
                             faceArt.style.marginLeft=faceArt.style.marginRight=7;Edge(faceArt,Brass,1,27);faceArt.style.overflow=Overflow.Hidden;
                             faceArt.scaleMode=ScaleMode.ScaleAndCrop;
                             BarAction(entry,"Inspect "+g["name"],()=>Draw("board",(string)g["id"]));
@@ -1591,12 +1621,12 @@ namespace Ledger.Player
                     var group=groups.FirstOrDefault(x=>(string)x["id"]==selected)??groups.First();
                     var info=Box(line,(string)group["name"],"bn-parliament");
                     var portraitRow=ReportLine(info,89);portraitRow.style.justifyContent=Justify.SpaceAround;
-                    Art(portraitRow,"ig-"+group["id"],66,66);
+                    PoliticalArt(portraitRow,"ig-"+group["id"],66);
                     var standing=new VisualElement();portraitRow.Add(standing);
                     standing.style.flexGrow=1;standing.style.flexBasis=0;standing.style.minWidth=0;
                     ReportCopy(standing,$"{ReportRate(group["clout"])} clout",18,true);
                     if((int?)group["rank"]==2)ReportCopy(standing,"Powerful",15,true).style.color=BarGold;
-                    var figure=Art(portraitRow,paintings?["pt-"+group["id"]]!=null?"pt-"+group["id"]:"ig-"+group["id"],73,73);
+                    var figure=PoliticalArt(portraitRow,paintings?["pt-"+group["id"]]!=null?"pt-"+group["id"]:"ig-"+group["id"],73);
                     Edge(figure,Brass,1,37);figure.style.overflow=Overflow.Hidden;figure.scaleMode=ScaleMode.ScaleAndCrop;
                     ReportCopy(info,(string)group["story"]??"").style.marginBottom=6;
                     var stances=Box(line,"Stance on the laws");
@@ -1759,11 +1789,19 @@ namespace Ledger.Player
                 mount.style.flexShrink=0;
                 mount.style.alignItems=Align.Center;
                 mount.style.justifyContent=Justify.Center;
-                var bezel=CampaignScreen.Art(mount,"ui-politics-brass-bezel",91,91);
+                var bezel=CampaignScreen.LawArt(mount,"law-enactment-rim-01",91,"ui-politics-brass-bezel");
                 bezel.style.position=Position.Absolute;
                 bezel.style.left=bezel.style.top=0;
             }
-            var emblem=CampaignScreen.Art(mount,seal,diameter,diameter);
+            // Budget campaigns expose the tax key followed by " tax" in LawViews.
+            string taxIcon=running==null?(((string)campaign["name"]) switch{
+                "head tax"=>"tax-per-capita",
+                "land tax"=>"tax-land",
+                "duty tax"=>"tax-consumption",
+                _=>null
+            }):null;
+            var emblem=taxIcon==null?CampaignScreen.Art(mount,seal,diameter,diameter):
+                CampaignScreen.LawArt(mount,taxIcon,diameter,seal);
             if(emblem.image==null){
                 emblem.RemoveFromHierarchy();
                 emblem=CampaignScreen.Art(mount,"ui-ic-scales",diameter,diameter);
@@ -1851,6 +1889,10 @@ namespace Ledger.Player
                 line.style.paddingLeft=line.style.paddingRight=0;
                 Caption(line,$"{caption} {filled} of {total}").style.flexGrow=1;
                 for(int i=0;i<total;i++){
+                    if(caption=="Setbacks"){
+                        CampaignScreen.LawArt(line,i<filled?"campaign-setback-filled":"campaign-setback-empty",11).style.marginLeft=4;
+                        continue;
+                    }
                     var pip=new VisualElement();
                     line.Add(pip);
                     pip.style.width=pip.style.height=11;
@@ -1888,8 +1930,9 @@ namespace Ledger.Player
                 }
             }else Pips(progress,"Phase",(int)campaign["phase"],(int)campaign["phases"],Gold);
             if(stacked){
-                var nextCheck=Caption(heading,checkpoint,true,13);
+                var nextCheck=Caption(heading,checkpoint,true,12);
                 nextCheck.style.marginTop=nextCheck.style.marginBottom=0;
+                CampaignScreen.LawMark(nextCheck,"campaign-hourglass",13);
             }
             Pips(stacked?heading:progress,"Setbacks",(int)campaign["setbacks"],(int)campaign["limit"],new Color32(205,94,73,255));
             if(stacked){
@@ -1920,6 +1963,8 @@ namespace Ledger.Player
                     pair.style.paddingLeft=pair.style.paddingRight=0;
                     foreach(string text in new[]{first,second}){
                         var label=Caption(pair,text,gold);
+                        if(text==first&&gold)CampaignScreen.LawMark(label,"campaign-success",14);
+                        if(text==second&&!gold)CampaignScreen.LawMark(label,"campaign-stall",14);
                         label.style.flexGrow=1;
                         label.style.flexBasis=0;
                     }
@@ -2105,7 +2150,7 @@ namespace Ledger.Player
                         arrow.style.position=Position.Absolute;
                         arrow.style.left=7;
                         arrow.style.top=arrow.style.bottom=0;
-                        CampaignScreen.Art(toggle,"ui-politics-negotiation",28,28).name="law-negotiation-icon";
+                        CampaignScreen.LawArt(toggle,"tax-negotiate",28,"ui-politics-negotiation").name="law-negotiation-icon";
                         var negotiate=ToggleLabel("title","Negotiate",16);
                         negotiate.style.unityFontStyleAndWeight=FontStyle.Bold;
                         negotiate.style.marginLeft=4;
@@ -2155,6 +2200,7 @@ namespace Ledger.Player
                         $"This proposal will be locked for {campaign["cooldown"]} weeks." : "";
                     var warning=Text(stackedCampaign?warningHost:footer, "Abandoning forfeits money spent." + (lockNotice.Length>0?" "+lockNotice:""));
                     warning.style.fontSize=14;
+                    CampaignScreen.LawMark(warning,"campaign-warning",14);
                     if(stackedCampaign){
                         footer.style.paddingLeft=footer.style.paddingRight=0;
                         footer.style.flexDirection=FlexDirection.Column;
