@@ -135,7 +135,7 @@ namespace Ledger.Player
             if (string.IsNullOrEmpty(path)) return;
             string capture=Environment.GetEnvironmentVariable("LEDGER_UI_ROUTE")??"state";
             var batch=Environment.GetEnvironmentVariable("LEDGER_UI_BATCH");
-            static string EndPanel(string route) => route switch { "good-picker-check"=>"good", "map-modes" or "hud-map-review" or "hud-review" or "hud-map-details" or "hud-year-review" or "hud-alert-review" or "hud-clock-review" or "hud-controls-review" or "hud-outliner-review"=>"desk", "title-actions"=>"setup", _=>route };
+            static string EndPanel(string route) => route switch { "good-picker-check" or "good-tariff-check"=>"good", "map-modes" or "hud-map-review" or "hud-review" or "hud-map-details" or "hud-year-review" or "hud-alert-review" or "hud-clock-review" or "hud-controls-review" or "hud-outliner-review"=>"desk", "title-actions"=>"setup", _=>route };
             if(string.IsNullOrEmpty(batch)){
                 await CapturePage(capture,path,population);
                 verifyBackdrop(EndPanel(capture));
@@ -688,6 +688,121 @@ namespace Ledger.Player
             Debug.Log("Budget freshness checked interrupted navigation, Capital, Pause All and Resume All");
         }
 
+        async Task CheckGoodTariffs()
+        {
+            RequirePausedUsa();
+            var owner=session;
+            int version=owner.OrderVersion,count=owner.PendingOrders.Count;
+            void Require(bool ok,string detail)
+            {
+                if(!ok)throw new InvalidDataException("Goods tariff check: "+detail);
+            }
+            Require(count==0,"expected a separate disposable campaign");
+            Require(Screen.width==3840 && Screen.height==2160,"expected 3840 × 2160");
+            Label Status(string dir)=>activeVisit.content.Q<Label>("good-tariff-"+dir+"-status");
+            Button Level(string dir,int level)=>activeVisit.content.Q<Button>($"good-tariff-{dir}-{level}");
+            string Signed(int level)=>level.ToString("+0;-0;0");
+            void Current()
+            {
+                RequirePausedUsa();
+                Require(session==owner && !busy && nextAction==null && !NeedsReport() &&
+                    activeVisit?.route=="good" && activeVisit.selection=="grain" && activeVisit.orders==version &&
+                    owner.OrderVersion==version && owner.PendingOrders.Count==count,"unexpected read, visit or order");
+            }
+            async Task OpenGrain()
+            {
+                Navigate("good","grain");
+                double deadline=Time.realtimeSinceStartupAsDouble+30;
+                do
+                {
+                    await Awaitable.NextFrameAsync();
+                    Require(Time.realtimeSinceStartupAsDouble<deadline,"opening Grain");
+                }while(busy);
+                Current();
+                var status=Status("export");
+                Require(status?.panel!=null,"missing export status");
+                status.GetFirstAncestorOfType<ScrollView>()?.ScrollTo(status);
+                await Awaitable.NextFrameAsync();
+            }
+            await OpenGrain();
+            var visit=activeVisit;
+            int navigation=navigationVersion;
+            var levels=new[]{1,2,3,-1,-2,-3,0};
+            var directions=new[]{"import","export"};
+            var settled=directions.ToDictionary(dir=>dir,dir=>levels.Single(level=>Status(dir).text=="Settled "+Signed(level)));
+            var allowed=directions.ToDictionary(dir=>dir,dir=>levels.Where(level=>Level(dir,level)?.enabledInHierarchy==true).ToArray());
+            var controls=directions.SelectMany(dir=>levels.Select(level=>Level(dir,level))).ToArray();
+            var labels=directions.Select(Status).ToArray();
+            var bounds=controls.Select(button=>button.worldBound).ToArray();
+            void Highlight(string dir,int selected)
+            {
+                foreach(int level in levels)
+                {
+                    var style=Level(dir,level).style;
+                    var expected=level==selected?BarGold:Color.clear;
+                    Require(style.borderTopColor.value==expected && style.borderBottomColor.value==expected &&
+                        style.borderLeftColor.value==expected && style.borderRightColor.value==expected &&
+                        style.borderTopWidth.value==2,"incorrect tariff highlight "+dir+" "+level);
+                }
+            }
+            foreach(string dir in directions)Highlight(dir,settled[dir]);
+            void Stable()
+            {
+                Current();
+                Require(activeVisit==visit && navigationVersion==navigation &&
+                    controls.SequenceEqual(directions.SelectMany(dir=>levels.Select(level=>Level(dir,level)))) &&
+                    labels.SequenceEqual(directions.Select(Status)),"tariff controls replaced");
+            }
+            void Queued(string dir,int level)
+            {
+                Highlight(dir,level);
+                var status=Status(dir);
+                string expected="Settled "+Signed(settled[dir])+" · Queued "+Signed(level);
+                Require(status?.panel!=null && status.visible && status.text==expected &&
+                    status.worldBound.Overlaps(page.worldBound) && !Level(dir,level).enabledInHierarchy,
+                    expected+" for "+dir+", got "+status?.text);
+            }
+            async Task Activate(string dir,int level)
+            {
+                var button=Level(dir,level);
+                Require(button?.panel!=null && button.enabledInHierarchy && button.visible &&
+                    button.worldBound.Overlaps(page.worldBound),"hidden or disabled "+dir+" "+level);
+                ClickControl(button,button.panel.Pick(button.worldBound.center));
+                version++;
+                count++;
+                // No frame or report read may intervene before the pending choice is visible.
+                Stable();
+                Queued(dir,level);
+                var order=owner.PendingOrders[count-1];
+                var args=order["args"];
+                Require((string)order["kind"]=="setTariffLevel" && (string)order["nation"]=="usa" &&
+                    (string)args?["good"]=="grain" && (string)args?["dir"]==dir && (int?)args?["level"]==level,
+                    "incorrect command for "+dir+" "+level);
+                await Awaitable.NextFrameAsync();
+                Stable();
+                Queued(dir,level);
+                Require(bounds.SequenceEqual(controls.Select(control=>control.worldBound)),"tariff button bounds changed");
+            }
+            Require(allowed.Values.All(options=>options.Length>0),"expected unlocked import and export levels");
+            int import=allowed["import"][0],export=allowed["export"][0];
+            await Activate("import",import);
+            await Activate("export",export);
+            Queued("import",import);
+            await Activate("import",settled["import"]);
+            Require(Level("import",import).enabledInHierarchy,"reversal left previous import choice disabled");
+            import=allowed["import"].Last();
+            await Activate("import",import);
+            Queued("export",export);
+            await Awaitable.NextFrameAsync();
+            Stable();
+            Desk();
+            await OpenGrain();
+            Current();
+            Queued("import",import);
+            Queued("export",export);
+            Debug.Log($"Verified immediate Grain import {Signed(import)} and export {Signed(export)}, reversal and reopen, {count} orders");
+        }
+
         async Task CheckGoodPicker(string path)
         {
             RequirePausedUsa();
@@ -901,6 +1016,7 @@ namespace Ledger.Player
         {
             if(capture=="budget-freshness")await CheckBudgetFreshness();
             else if(capture=="visit-choices")await CheckVisitChoices();
+            else if(capture=="good-tariff-check")await CheckGoodTariffs();
             else if(capture=="good-picker-check") { await CheckGoodPicker(path); return; }
             else if(capture=="navigation-response")await CheckNavigationResponse();
             else if(capture=="order-settlement")await CheckOrderSettlement();

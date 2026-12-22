@@ -2782,20 +2782,57 @@ namespace Ledger.Player
                     int current=(int)policy["level"];
                     var tariff=Strip(body);
                     Cell(tariff,i==0?"Imports":"Exports");
+                    var tariffSession=session;
+                    string tariffNation=nation,tariffGood=Id(good),prefix="good-tariff-"+direction+"-";
+                    var status=Text(body,"",12,true);
+                    status.name=prefix+"status";
+                    status.style.whiteSpace=WhiteSpace.NoWrap;
+                    status.style.height=18;
+                    var choices=new List<(Button button,int level,bool blocked,string tip)>(7);
+                    int? requested=null;
+                    foreach(var order in tariffSession.PendingOrders)
+                        if((string)order["kind"]=="setTariffLevel" && (string)order["nation"]==tariffNation &&
+                           order["args"] is JObject args && (string)args["good"]==tariffGood && (string)args["dir"]==direction)
+                            requested=(int?)args["level"];
+                    void ShowTariff()
+                    {
+                        status.text=$"Settled {current:+0;-0;0}"+(requested is int target?$" · Queued {target:+0;-0;0}":"");
+                        foreach(var choice in choices){
+                            bool pressed=choice.level==(requested??current);
+                            Edge(choice.button,pressed?BarGold:Color.clear,2,3);
+                            choice.button.tooltip=choice.tip+(requested==choice.level?" · queued":"");
+                            choice.button.style.opacity=pressed || !choice.blocked?1f:.55f;
+                            choice.button.SetEnabled(!tariffSession.Ended && !choice.blocked && !pressed);
+                        }
+                    }
                     foreach(var step in policy["steps"]){
                         int level=(int)step["level"];
                         string label=(string)step["name"];
                         bool blocked=(bool)policy["locked"]||level!=0&&(double)step["cap"]<=0;
-                        var button=Small(tariff,level==0?"0":(level>0?"▲":"▼")+Math.Abs(level),
-                            ()=>Submit("setTariffLevel",new {good=Id(good),dir=direction,level},Good(good)+" · "+direction+" · "+label));
+                        var button=Small(tariff,level==0?"0":(level>0?"▲":"▼")+Math.Abs(level),()=>{
+                            if(blocked || level==(requested??current) || tariff.panel==null)return;
+                            if(session!=tariffSession || nation!=tariffNation || session.Ended || session.DisplayDay.Week!=(int)view["week"]){
+                                status.text="Refresh the panel before placing an order.";
+                                return;
+                            }
+                            try{
+                                IssueLocal(JObject.FromObject(new {kind="setTariffLevel",nation=tariffNation,
+                                    args=new {good=tariffGood,dir=direction,level}}),route);
+                            }
+                            catch(Exception error){status.text="Order failed. "+error.Message;return;}
+                            requested=level;
+                            ShowTariff();
+                        });
+                        button.name=prefix+level;
+                        Enamel(button);
                         button.style.width=39;
                         button.style.paddingLeft=button.style.paddingRight=0;
                         button.style.color=level<0?BarGreen:level>0?BarGold:Color.white;
                         button.tooltip=label+$" · {(double)step["rate"]:P1} · law cap {(double)step["cap"]:P0}"+
                             (level==current?" · active":(bool)policy["locked"]?" · locked until week "+policy["until"]:blocked?" · unavailable under current law":"");
-                        if(level==current)Edge(button,BarGold,2,3);
-                        button.SetEnabled(!session.Ended&&level!=current&&!blocked);
+                        choices.Add((button,level,blocked,button.tooltip));
                     }
+                    ShowTariff();
                     if((int?)policy["undoUntil"] is int until)Text(body,$"Undo until week {until}, then locked until week {policy["until"]}.",12);
                     if((bool)policy["locked"])Text(body,$"{direction} level locked until week {policy["until"]}",13);
                 }
