@@ -267,6 +267,32 @@ partial class NavigationDesk
         Require(mounts.Count==before+1 && mounts[before].route=="markets","switch mounted wrong report");
     }
 
+    void SwitchGoods()
+    {
+        Console.Error.WriteLine("queue repeated scoped Goods navigation");
+        Desk();
+        var grain=session.Inspect("ui/good|grain",false,()=>false);
+        string state=(string)grain["capital"];
+        var goods=(JArray)grain["commodities"];
+        string second=(string)goods.First(row=>(string)row["id"]!="grain")["id"];
+        Require(!string.IsNullOrEmpty(state) && !string.IsNullOrEmpty(second),"Goods fixture");
+        string source="ui/good|grain|"+state;
+        var expected=session.Inspect(source,false,()=>false);
+        int orders=session.OrderVersion;
+        int accepted=0;
+        void Superseded(JObject view)=>failure=new InvalidDataException("superseded Goods callback");
+        ReadReport(source,Superseded);
+        Require(readingReport,"first Goods read did not stay pending");
+        ReadReport("ui/good|"+second+"|"+state,Superseded);
+        ReadReport(source,view=>{
+            accepted++;
+            Require(JToken.DeepEquals(view,expected),"wrong scoped Goods report");
+        });
+        Idle();
+        Require(accepted==1 && opening==null && session.OrderVersion==orders,
+            "repeated Goods intent changed orders, left feedback or mounted incorrectly");
+    }
+
     void Replace(CampaignSession other,bool early)
     {
         Console.Error.WriteLine("queue replace "+(early?"early":"ordinary"));
@@ -417,6 +443,7 @@ partial class NavigationDesk
             StartTab("workforce");
             StartTab("research");
             Switch();
+            SwitchGoods();
             Replace(other,false);
             Replace(other,true);
             ChangeOrders(build.command);

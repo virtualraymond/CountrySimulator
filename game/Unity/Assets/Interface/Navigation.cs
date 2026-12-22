@@ -104,7 +104,7 @@ namespace Ledger.Player
             if (string.IsNullOrEmpty(path)) return;
             string capture=Environment.GetEnvironmentVariable("LEDGER_UI_ROUTE")??"state";
             var batch=Environment.GetEnvironmentVariable("LEDGER_UI_BATCH");
-            static string EndPanel(string route) => route switch { "map-modes" or "hud-map-review" or "hud-review" or "hud-map-details" or "hud-year-review" or "hud-alert-review" or "hud-clock-review" or "hud-controls-review" or "hud-outliner-review"=>"desk", "title-actions"=>"setup", _=>route };
+            static string EndPanel(string route) => route switch { "good-picker-check"=>"good", "map-modes" or "hud-map-review" or "hud-review" or "hud-map-details" or "hud-year-review" or "hud-alert-review" or "hud-clock-review" or "hud-controls-review" or "hud-outliner-review"=>"desk", "title-actions"=>"setup", _=>route };
             if(string.IsNullOrEmpty(batch)){
                 await CapturePage(capture,path,population);
                 verifyBackdrop(EndPanel(capture));
@@ -657,9 +657,192 @@ namespace Ledger.Player
             Debug.Log("Budget freshness checked interrupted navigation, Capital, Pause All and Resume All");
         }
 
+        async Task CheckGoodPicker(string path)
+        {
+            RequirePausedUsa();
+            var owner=session;
+            int orders=owner.OrderVersion;
+            var report=await Task.Run(()=>owner.Inspect("ui/good|grain"));
+            var goods=(JArray)report["commodities"];
+            string state=(string)report["capital"];
+            int grain=goods.IndexOf(goods.First(g=>(string)g["id"]=="grain"));
+            int other=grain==0?1:0;
+            if(goods.Count<2 || string.IsNullOrEmpty(state))
+                throw new InvalidDataException("Goods picker needs a capital and two commodities");
+            string Selection(int index)=>(string)goods[index]["id"]+"|"+state;
+            async Task<DropdownField> Mounted(int index)
+            {
+                double deadline=Time.realtimeSinceStartupAsDouble+30;
+                do
+                {
+                    await Awaitable.NextFrameAsync();
+                    if(Time.realtimeSinceStartupAsDouble>=deadline)
+                        throw new TimeoutException("Opening "+Selection(index));
+                }while(busy);
+                RequirePausedUsa();
+                if(session!=owner || session.OrderVersion!=orders || nextAction!=null ||
+                    activeVisit?.route!="good" || activeVisit.selection!=Selection(index))
+                    throw new InvalidDataException($"Expected {Selection(index)}, got {activeVisit?.selection}");
+                var picker=activeVisit.content.Q<DropdownField>();
+                if(picker?.panel==null || !picker.enabledInHierarchy || picker.choices.Count!=goods.Count || picker.index!=index)
+                    throw new InvalidDataException("Incorrect Goods picker for "+Selection(index));
+                return picker;
+            }
+            Navigate("good",Selection(grain));
+            var original=await Mounted(grain);
+            original.index=other;
+            await Mounted(other);
+            await CaptureInterface(Path.Combine(Path.GetDirectoryName(path),"good-picker-switched.png"));
+            Back();
+            await Mounted(grain);
+            Debug.Log($"Verified Goods picker {Selection(grain)} to {Selection(other)} and Back");
+            await CaptureInterface(path);
+
+            void Submit(Button button)
+            {
+                if(button?.panel==null || !button.enabledInHierarchy)
+                    throw new InvalidDataException("Missing Local Prices control "+button?.text);
+                using var submit=NavigationSubmitEvent.GetPooled();
+                submit.target=button;
+                button.SendEvent(submit);
+            }
+            Submit(activeVisit.content.Query<Button>().ToList().First(b=>b.text=="Local Prices"));
+            await Mounted(grain);
+            var states=report["states"].Values<string>().ToArray();
+            string StateName(string id)=>(string)setup.Tables.Find("states",id)?["name"]??id;
+            var ascending=states.OrderBy(StateName).ToArray();
+            var descending=ascending.Reverse().ToArray();
+            VisualElement Rows()=>activeVisit.content.Q("good-local-rows");
+            Button ReverseButton()=>activeVisit.content.Q<Button>("good-local-reverse");
+            DropdownField Sort()=>ReverseButton().parent.Q<DropdownField>();
+            var rows=Rows().Children().ToArray();
+            if(rows.Length!=states.Length || rows.Length<2)
+                throw new InvalidDataException("Expected multiple Local Prices rows");
+            var originalRows=states.Zip(rows,(id,row)=>(id,row)).ToDictionary(pair=>pair.id,pair=>pair.row);
+            void CheckRows(string[] expected,bool trade,bool reused=true)
+            {
+                var list=Rows();
+                if(list.childCount!=expected.Length)throw new InvalidDataException("Local Prices row count");
+                for(int i=0;i<expected.Length;i++)
+                {
+                    var row=list[i];
+                    var id=expected[i];
+                    bool expanded=row.childCount>1 && row[1].style.display.value!=DisplayStyle.None;
+                    if((reused && row!=originalRows[id]) || row.Q<Button>()?.text!=StateName(id) || expanded!=trade)
+                        throw new InvalidDataException($"Local Prices row {i} expected {id}, trade={trade}, reused={reused}");
+                }
+            }
+            CheckRows(states,false);
+            Sort().index=1;
+            CheckRows(ascending,false);
+            Submit(ReverseButton());
+            CheckRows(descending,false);
+            var disclosure=activeVisit.content.Q<Button>("good-local-trade");
+            Submit(disclosure);
+            CheckRows(descending,true);
+            Submit(disclosure);
+            CheckRows(descending,false);
+            Submit(disclosure);
+            CheckRows(descending,true);
+            await CaptureInterface(Path.Combine(Path.GetDirectoryName(path),"good-picker-local.png"));
+            var prior=activeVisit;
+            Submit(Rows()[0].Q<Button>());
+            double deadline=Time.realtimeSinceStartupAsDouble+30;
+            do
+            {
+                await Awaitable.NextFrameAsync();
+                if(Time.realtimeSinceStartupAsDouble>=deadline)throw new TimeoutException("Opening Local Prices state");
+            }while(busy);
+            if(activeVisit?.route!="state" || activeVisit.selection!=descending[0] ||
+                visits.Count==0 || visits[visits.Count-1]!=prior)
+                throw new InvalidDataException("Wrong Local Prices state link or history");
+            // Exercise the evicted-content branch of Previous without advancing time or issuing orders.
+            prior.content=null;
+            Back();
+            await Mounted(grain);
+            if(Sort().index!=1 || ReverseButton().text!="Descending" || Rows()==rows[0].parent)
+                throw new InvalidDataException("Local Prices rebuild lost sort or retained the old panel");
+            CheckRows(descending,true,false);
+            await CaptureInterface(Path.Combine(Path.GetDirectoryName(path),"good-picker-rebuilt.png"));
+            Debug.Log("Verified Local Prices row reuse, state link and evicted Back sort and disclosure");
+        }
+
+        async Task CheckVisitChoices()
+        {
+            RequirePausedUsa();
+            var owner=session;
+            int orders=owner.OrderVersion;
+            void Require(bool ok,string reason)
+            {
+                if(!ok)throw new InvalidDataException("Paused Back "+activeVisit?.route+": "+reason);
+            }
+            async Task<ReportPanel> Mounted(string route)
+            {
+                double deadline=Time.realtimeSinceStartupAsDouble+30;
+                do {
+                    await Awaitable.NextFrameAsync();
+                    Require(Time.realtimeSinceStartupAsDouble<deadline,"timeout opening "+route);
+                }while(busy);
+                await Awaitable.NextFrameAsync();
+                RequirePausedUsa();
+                Require(session==owner && owner.OrderVersion==orders && nextAction==null,"campaign changed");
+                Require(activeVisit?.route==route && activeVisit.week==owner.DisplayDay.Week &&
+                    activeVisit.content?.panel!=null && !NeedsReport(),"expected current "+route);
+                return activeVisit.content as ReportPanel;
+            }
+            void Submit(VisualElement control)
+            {
+                Require(control?.panel!=null && control.enabledInHierarchy,"missing control");
+                using var ev=NavigationSubmitEvent.GetPooled();
+                ev.target=control;
+                control.SendEvent(ev);
+            }
+            foreach(var (route,state) in new[]{("buildings",(string)null),("population","states"),
+                ("budget","states"),("trade","foreign"),("trade","quotes:grain")})
+            {
+                Open(route,state);
+                var original=await Mounted(route);
+                Require(original?.memory!=null,"missing choices");
+                Label Taxes(ReportPanel p)=>p.Query<Label>().ToList().First(l=>l.text=="Taxes ↕" || l.text=="Taxes ↓");
+                if(route=="buildings")Submit(original.Query<Button>().ToList().First(b=>
+                    b.name?.StartsWith("method-")==true && b.worldBound.Overlaps(original.contentViewport.worldBound)));
+                else if(route=="population")original.Q<TextField>("population-state-search").value="York";
+                else if(route=="budget")Submit(Taxes(original));
+                else Submit(original.Query<Button>().ToList().First(b=>b.text==(state=="foreign"?"Domestic Trade":"Charts")));
+                void Check(ReportPanel panel,bool retained)
+                {
+                    Require((panel.memory==original.memory)==retained,"wrong visit memory");
+                    bool chosen=route switch{
+                        "buildings"=>ReportMemory<MethodPickerState>(panel).type!=null,
+                        "population"=>panel.Q<TextField>("population-state-search").value=="York",
+                        "budget"=>Taxes(panel).text=="Taxes ↓",
+                        _=>((string)panel.userData)?.StartsWith(state=="foreign"?"domestic:":"charts:")==true
+                    };
+                    Require(chosen==retained,"incorrect choice for "+state);
+                }
+                Check(original,true);
+                var previous=activeVisit;
+                Open("markets");
+                await Mounted("markets");
+                Require(visits.Last()==previous,"wrong history entry");
+                previous.week=-1; // Invalidate only this disposable layout visit.
+                Back();
+                var rebuilt=await Mounted(route);
+                Require(rebuilt!=original && original.panel==null,"stale panel reused");
+                Check(rebuilt,true);
+                Open(route,state);
+                var fresh=await Mounted(route);
+                Require(fresh!=rebuilt && rebuilt.panel==null,"panel reused on new visit");
+                Check(fresh,false);
+                Debug.Log("Verified paused stale Back and new visit "+route+" "+state);
+            }
+        }
+
         async Task CapturePage(string capture,string path,JObject population)
         {
             if(capture=="budget-freshness")await CheckBudgetFreshness();
+            else if(capture=="visit-choices")await CheckVisitChoices();
+            else if(capture=="good-picker-check") { await CheckGoodPicker(path); return; }
             else if(capture=="navigation-response")await CheckNavigationResponse();
             else if(capture=="order-settlement")await CheckOrderSettlement();
             else if(capture=="economic-orders") { RequirePausedUsa(); await CheckEconomicOrders(); }

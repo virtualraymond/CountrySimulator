@@ -10,6 +10,10 @@ The [Construction Interaction selector](../../runs/UI-latency/README.md#construc
 
 At 179b37a4, [paused USA clicks and one week of construction](../../runs/UI-latency/README.md#queue-and-menu-fixes--22-december-2026) verified the queue, explicit Fetch estimates, stale Back, named and automatic orders, state placement and the affected menu destinations. Functional evidence only. Visual parity remains open.
 
+## Scoped Goods picker
+
+On `12f981b0` plus the private picker candidate, [paused USA and queue checks](../../runs/UI-latency/README.md#scoped-goods-picker) passed for state retention and repeated requests. The picker changed Grain to Potatoes within `usa` and Back restored scoped Grain. The combined paused preview also verified Local Prices row reuse, state navigation and restored sort and trade disclosure after panel eviction. Buildings, Population, Budget and Trade passed stale Back and new visit checks. Pointer interaction, live settlement, visual parity and presentation timing remain open.
+
 ## Selected Goods clicks
 
 At `e18b86a55fe68035d78f056fb45b2602f4d9c165`, two hit-tested visits each to pinned Iron ore and Grain opened the correct dropdown selection. Each Back restored the exact desk image. The paused USA clock, orders and temporary pins stayed unchanged. Styling is unchanged. This [functional check](../../runs/UI-latency/README.md#selected-goods-clicks--22-december-2026) supports no visual parity or speedup claim.

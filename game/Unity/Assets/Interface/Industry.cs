@@ -56,6 +56,9 @@ namespace Ledger.Player
             public string good,filter="";
             public int priceSort,localSort;
             public bool localDescending;
+            // Stale Back rebuilds Goods without the previous panel. Keep choices only.
+            public HashSet<string> goodSections;
+            public IndustrySortMemory goodSorts;
         }
 
         void RegistryTable(VisualElement parent, List<JObject> sites, HashSet<JObject> selected, Action changed, VisualElement batch, JObject view, Action<JObject> saleOrder, Func<JObject,string,bool?> pendingIntent)
@@ -1119,8 +1122,8 @@ namespace Ledger.Player
                 button.style.whiteSpace=WhiteSpace.Normal;
                 return button;
             }
-            var collapsed=ReportMemory<HashSet<string>>(panel);
-            var industrySorts=ReportMemory<IndustrySortMemory>(panel);
+            var collapsed=route=="good" ? (retained.goodSections??=new HashSet<string>()) : ReportMemory<HashSet<string>>(panel);
+            var industrySorts=route=="good" ? (retained.goodSorts??=new IndustrySortMemory()) : ReportMemory<IndustrySortMemory>(panel);
             VisualElement Fold(VisualElement parent,string title,string key=null,bool buildingSection=false){
                 key??=title;
                 var contents=new VisualElement();
@@ -2294,7 +2297,7 @@ namespace Ledger.Player
                 else Plan(type);
             });
             Plate("g-"+Id(good),"in the "+country+" Market",goods.Select(Good).ToList(),goods.IndexOf(good),
-                i=>Navigate("good",Id(goods[i])),()=>Pin("good",Id(good),Good(good)));
+                i=>Navigate("good",Id(goods[i])+(localState==null?"":"|"+localState)),()=>Pin("good",Id(good),Good(good)));
             Tabs(new[]{"World overview","Market","Local Prices","Applications"},layoutRoute switch {
                 "good-world"=>0,"good-local"=>2,"good-applications"=>3,_=>1},(body,tab)=>{
                 var world=good["world"];
@@ -2332,6 +2335,7 @@ namespace Ledger.Player
                         return label;
                     }
                     const int placeWidth=104,flowWidth=46,balanceWidth=58,priceWidth=93,levelsWidth=68;
+                    var localRows=new Dictionary<string,(VisualElement block,Action updateTrade)>();
                     void LocalHeading(int index,int width)
                     {
                         var heading=Column(headings,keys[index],width);
@@ -2354,15 +2358,22 @@ namespace Ledger.Player
                     LocalHeading(7,priceWidth);
                     LocalHeading(8,levelsWidth);
                     void DrawLocal(){
-                        list.Clear();
                         retained.localSort=sort.index;
                         retained.localDescending=desc;
                         order.text=desc?"Descending":"Ascending";
                         order.SetEnabled(sort.index!=0);
-                        disclosure.text=(showTrade?"▼ ":"› ")+"Imports / Exports";
-                        var ranked=sort.index==0?states.OrderBy(_=>0):states.OrderBy(State);
-                        if(sort.index>1)ranked=states.OrderBy(s=>(double)good["local"][s][fields[sort.index]]).ThenBy(State);
-                        foreach(var sid in desc?ranked.Reverse():ranked){
+                        IEnumerable<string> ranked=states;
+                        if(sort.index==1)ranked=states.OrderBy(State);
+                        else if(sort.index>1)ranked=states.OrderBy(s=>(double)good["local"][s][fields[sort.index]]).ThenBy(State);
+                        if(desc)ranked=ranked.Reverse();
+                        if(localRows.Count!=0){
+                            // Assign positions after reversal so equal values reverse in the same order too.
+                            var positions=new Dictionary<VisualElement,int>(localRows.Count);
+                            foreach(var sid in ranked)positions.Add(localRows[sid].block,positions.Count);
+                            list.Sort((left,right)=>positions[left].CompareTo(positions[right]));
+                            return;
+                        }
+                        foreach(var sid in ranked){
                             var local=good["local"][sid];
                             var block=BarBox(list,415,0,false);
                             var line=BarBox(block,415,37);
@@ -2406,24 +2417,36 @@ namespace Ledger.Player
                             var levelsCell=Column(line,local["levels"]+(queued>0?"+"+Qty(queued):""),levelsWidth-(hostable?25:0),11);
                             levelsCell.tooltip=$"{local["levels"]} levels · {queued:R} queued";
                             if(hostable)BuildSeal(line,(string)good["maker"],sid,"Build in "+stateName,25);
-                            if(showTrade){
-                                var tradeLine=BarBox(block,415,22);
+                            VisualElement tradeLine=null;
+                            void UpdateTrade(){
+                                if(tradeLine!=null){
+                                    tradeLine.style.display=showTrade?DisplayStyle.Flex:DisplayStyle.None;
+                                    return;
+                                }
+                                if(!showTrade)return;
+                                tradeLine=BarBox(block,415,22);
                                 MarketSurface(tradeLine);
                                 Column(tradeLine,"Imports",placeWidth);
                                 Quantity(tradeLine,3,94);
                                 Column(tradeLine,"Exports",placeWidth);
                                 Quantity(tradeLine,5,94);
                             }
+                            localRows.Add(sid,(block,UpdateTrade));
                         }
+                    }
+                    void UpdateDisclosure(){
+                        disclosure.text=(showTrade?"▼ ":"› ")+"Imports / Exports";
+                        foreach(var row in localRows.Values)row.updateTrade();
                     }
                     disclosure.clicked+=()=>{
                         showTrade=!showTrade;
                         if(showTrade)collapsed.Add(flowKey);else collapsed.Remove(flowKey);
-                        DrawLocal();
+                        UpdateDisclosure();
                     };
                     sort.RegisterValueChangedCallback(_=>{desc=sort.index>1;DrawLocal();});
                     order.clicked+=()=>{desc=!desc;DrawLocal();};
                     DrawLocal();
+                    UpdateDisclosure();
                     return;
                 }
                 if(tab==3)

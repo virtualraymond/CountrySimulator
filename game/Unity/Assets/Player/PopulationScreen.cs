@@ -278,6 +278,7 @@ namespace Ledger.Player
         {
             public readonly System.Collections.Generic.Dictionary<string,ListSort.State> purchases=new System.Collections.Generic.Dictionary<string,ListSort.State>();
             public string sort;
+            public int tab=-1;
             public string stateSearch="";
             public bool chartDetails;
             public bool desc;
@@ -811,20 +812,17 @@ namespace Ledger.Player
             Refresh();
         }
 
-        void Population(JObject view,int tab=0,PopulationVisit visit=null)
+        void Population(JObject view,int tab=0,ReportChoices choices=null)
         {
-            var panel=Panel();
+            var panel=Panel(choices);
             var report=view["report"];
             var totals=report["totals"];
             var ids=view["states"].Values<string>().ToArray();
             var labelsByState=ReportStateNames(ids);
             string expanded=(string)view["selectedState"];
-            visit??=new PopulationVisit();
+            var visit=ReportMemory<PopulationVisit>(panel);
             var folded=visit.folded;
-            if(refreshVisit?.content?.userData is ValueTuple<int,PopulationVisit> prior)
-            {
-                tab=prior.Item1;visit=prior.Item2;folded=visit.folded;
-            }
+            if(visit.tab>=0)tab=visit.tab;
             else if(expanded=="charts")tab=1;
             else if(expanded=="states"||expanded!=null&&ids.Contains(expanded))
             {
@@ -1492,7 +1490,7 @@ namespace Ledger.Player
             void Draw()
             {
                 if(tab<0 || tab>2)tab=0;
-                panel.userData=(tab,visit);
+                visit.tab=tab;
                 banner.style.display=tab==0?DisplayStyle.Flex:DisplayStyle.None;
                 footer.style.display=tab==0||tab==1?DisplayStyle.Flex:DisplayStyle.None;
                 tabs.Clear();body.Clear();

@@ -4,6 +4,31 @@ The original 21 December private Windows Unity IL2CPP traces isolate delays in r
 
 [Main menu and construction button audit](#main-menu-and-construction-button-audit) covers the current routing and earlier Unity timings.
 
+## Scoped Goods picker
+
+One correctness run on `12f981b0` plus the private picker candidate passed the native queue harness. Repeated scoped A → B → A requests accepted only the final callback with the same payload as a direct read, unchanged order version and cleared opening feedback. The harness does not render Unity controls.
+
+One paused Earth 1836 USA preview at seed 1, week 0, day 0 recorded `Verified Goods picker grain|usa to potatoes|usa and Back`. The check sets the mounted dropdown index, verifies the resulting selection and picker index, invokes Back and checks the original selection and index. The session and order version stayed unchanged. Additional tab captures document opening views only. This run predates later sort and fold checks. It establishes no pointer hit testing, live settlement behavior, stale Back retention, visual parity or speed change.
+
+The extended candidate passed the paused 3840 × 2160 IL2CPP Release preview (Bee configuration and metadata checked). A long Buildings artwork path originally failed with `DirectoryNotFoundException`. The combined rerun used a short `$d\p` junction to the same preview `Builds\Windows` directory. Set `$player` to `$d\p\Ledger.exe`, batch to `good-picker-check,visit-choices` and log to `combined.log` for that run. Local Prices retained row identities through sorting, reversal and trade disclosure, opened the correct first state and restored descending sort and disclosure after forced panel eviction. See `good-picker-local.png` and `good-picker-rebuilt.png`. Both `back.log` and `combined.log` confirm paused stale Back and new visits for Buildings, Population states, Budget states, Trade foreign and Grain quotes. These controlled checks do not exercise live settlement, physical clicks or visual parity.
+
+Local evidence under `%TEMP%/01a29e9a-b038-7d71-b6c6-a6323c5910da` includes `queue.log`, `player.log`, `good-picker-switched.png` (Potatoes), `good-picker-check.png` (restored Grain), `good-local.png`, `good-world.png` and `good-applications.png`. For authorized reproduction from the game root, use the content directory in `$d`, the preview project in `$project`, the Unity editor in `$unity` and the built Ledger.exe in `$player`.
+
+```powershell
+node Unity/Tools/content.mjs "$d\content"
+node Unity/NativeSessionChecks/queue.mjs "$d\content"
+node Unity/Tools/campaign-preview.mjs
+& $unity -batchmode -quit -nographics -projectPath $project -executeMethod Ledger.Editor.DesktopBuild.Windows -logFile "$project\pickerbuild.log"
+$env:LEDGER_UI_DIRECT='1'
+$env:LEDGER_UI_EARTH_REPORTS='1'
+$env:LEDGER_UI_STATIC='1'
+$env:LEDGER_UI_NATION='usa'
+$env:LEDGER_UI_ROUTE='good-picker-check'
+$env:LEDGER_UI_BATCH='good-picker-check,good-local,good-world,good-applications'
+$env:LEDGER_UI_CAPTURE="$d\good-picker-check.png"
+& $player -ledgerLayoutCheck -ledgerEarthCheck -force-d3d11 -screen-fullscreen 0 -screen-width 3840 -screen-height 2160 -logFile "$d\player.log"
+```
+
 ## Selected Goods clicks · 22 December 2026
 
 At `e18b86a55fe68035d78f056fb45b2602f4d9c165`, the Goods panel requests details for the selected good and retains all picker names and IDs. This skips 63 unselected reports on Earth. Goods can now read published data between settlement stages, avoiding a wait for settlement to finish except on final days or when waiting for orders. Styling is unchanged. A private adaptation of the HUD outliner check used temporary `testPins` in a fresh paused USA campaign on Earth 1836, seed 1, at 3840 × 2160. Bee input confirmed IL2CPP Release for this separate run.

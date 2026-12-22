@@ -50,10 +50,10 @@ namespace Ledger.Player
             return button;
         }
 
-        ScrollView Panel()
+        ScrollView Panel(ReportChoices choices=null)
         {
             page.Clear();
-            var panel = new ReportPanel { memory=(refreshVisit?.content as ReportPanel)?.memory };
+            var panel = new ReportPanel { memory=(refreshVisit?.content as ReportPanel)?.memory??choices };
             panel.style.width = Length.Percent(94);
             panel.style.maxWidth = 1100;
             panel.style.flexGrow = 1;
@@ -1264,7 +1264,7 @@ namespace Ledger.Player
             return overview ? "trade-summary" : name=="budget" && state==null && lastBudgetTab!=3 ? "budget-overview" : PanelSource(name,state);
         }
 
-        void Open(string name,string state=null,VisualElement priorQueue=null)
+        void Open(string name,string state=null,VisualElement priorQueue=null,ReportChoices choices=null)
         {
             var source=ReportSource(name,state);
             bool overview=source=="trade-summary";
@@ -1281,7 +1281,7 @@ namespace Ledger.Player
                 if(name=="workforce" && state?.StartsWith("profession:")==true)view["selectedProfession"]=state.Substring(11);
                 else if (state != null) view["selectedState"] = state;
                 LessonEvent("open",new {screen=name=="budget"?"money":name});
-                Render(name, view, state,priorQueue);
+                Render(name, view, state,priorQueue,choices);
             },readOnlyReport:readOnlyReport,
                 omitHouseholds:name=="population" && state==null && refreshVisit==null);
         }
@@ -1293,7 +1293,11 @@ namespace Ledger.Player
             "marketorders"=>"markets","paths"=>"verdict",_=>name
         };
 
-        void Render(string name, JObject view, string state=null,VisualElement priorQueue=null)
+        // Keep the reopen closure independent of Render's report and controls.
+        Action ReopenReport(string name,string state,ReportChoices choices)
+            =>()=>Open(name,name=="trade"?TradeOverviewScreen.ReopenSelection(choices,state):state,choices:choices);
+
+        void Render(string name, JObject view, string state=null,VisualElement priorQueue=null,ReportChoices choices=null)
         {
             void Issue(JObject cmd)
             {
@@ -1316,11 +1320,15 @@ namespace Ledger.Player
                 LessonEvent("command",cmd);
                 pending = "Orders queued for the next weekly settlement.";
             }
+            // A stale Back gets a new report. Only its own value choices cross the read.
+            bool returning=choices!=null && refreshVisit==null;
+            if(name is "buildings" or "population" or "budget" or "trade")
+                choices??=(refreshVisit?.content as ReportPanel)?.memory??new ReportChoices();
             if(refreshVisit?.content?.userData is string selection)
                 view["selectedState"]=selection;
             if (name == "markets") MarketPanel(view,Issue);
             else if (name == "marketorders") MarketScreen.Show(Panel(), setup.Tables, view, Issue, Back);
-            else if (name == "buildings") BuildingDirectory(view);
+            else if (name == "buildings") BuildingDirectory(view,choices);
             else if (name == "laws") Politics(view,Issue);
             else if (name == "research") ResearchScreen.Show(Panel(), setup.Tables, view, Issue, JObject.Parse(File.ReadAllText(Path.Combine(directory, setup.Map + ".trees.json"))),
                 (route,id) => {
@@ -1334,18 +1342,18 @@ namespace Ledger.Player
                 if(priorQueue is ReportPanel prior)((ReportPanel)panel).memory=prior.memory;
                 ConstructionScreen.Show(panel, setup.Tables, view, Issue, Back);
             }
-            else if (name == "population") Population(view);
+            else if (name == "population") Population(view,choices:choices);
             else if (name == "census") CensusDirectory(view);
             else if (name == "events") ShowEvents(view, Issue);
             else if (name=="trade" && (bool?)view["tradeOverview"]==true)
             {
-                var overview=Panel();
-                TradeOverviewScreen.Show(overview, setup.Tables, view, Issue, Back, (r,id)=>Open(r,id), (r,id)=>Navigate(r,id), Plan, BuildSeal);
-                // After an order, Back rebuilds this visit. Read the tab and good selected before leaving.
-                Frame(name,()=>Open("trade",overview.userData as string ?? state),state);
+                var overview=Panel(choices);
+                TradeOverviewScreen.Show(overview, setup.Tables, view, Issue, Back, (r,id)=>Open(r,id), (r,id)=>Navigate(r,id), Plan, BuildSeal,returning);
+                // The overview reads the selected good and tab from its retained choices.
+                Frame(name,ReopenReport(name,state,choices),state);
                 return;
             }
-            else if (name == "trade") TradeScreen.Show(Panel(), setup.Tables, view, Issue, Back, (r,id)=>Open(r,id), (r,id)=>Navigate(r,id), Plan, BuildSeal);
+            else if (name == "trade") TradeScreen.Show(Panel(choices), setup.Tables, view, Issue, Back, (r,id)=>Open(r,id), (r,id)=>Navigate(r,id), Plan, BuildSeal);
             else if (name == "history") History(view);
             else if (name == "alerts") Alerts();
             else if (name == "debt") Debt(view);
@@ -1357,9 +1365,9 @@ namespace Ledger.Player
                 view["forks"] = labels["forks"];
                 VerdictScreen.Show(Panel(), setup.Tables, view, Issue, Back, Go, Navigate);
             }
-            else Budget(view,Issue);
+            else Budget(view,Issue,choices:choices);
             // Budget switches tabs in place. Reopen the latest selection, not the original deep link.
-            Frame(name,()=>Open(name,name=="budget"?null:state),name=="trade"?state:null);
+            Frame(name,ReopenReport(name,name=="budget"?null:state,choices),name=="trade"?state:null);
         }
     }
 }

@@ -53,13 +53,13 @@ namespace Ledger.Player
         int lastBudgetTab;
         readonly System.Collections.Generic.HashSet<string> closedBudgetSections=new();
         readonly System.Collections.Generic.HashSet<string> openBudgetLines=new();
-        void Budget(JObject view,Action<JObject> issue,int tab=-1)
+        void Budget(JObject view,Action<JObject> issue,int tab=-1,ReportChoices choices=null)
         {
             tab=((string)view["budgetTab"]??(string)view["selectedState"]) switch{
                 "overview" or "budget"=>0,"states"=>1,"assets" or "debt"=>2,
                 "capital" or "central" or "banks" or "credit" or "currency" or "invest"=>3,_=>tab<0?lastBudgetTab:tab
             };
-            var panel=Panel();
+            var panel=Panel(choices);
             if(!(view["fiscal"] is JObject f)||!(view["books"] is JObject books)){
                 Text(panel,"The budget is unavailable for this nation.");return;
             }

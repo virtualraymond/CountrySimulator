@@ -34,18 +34,19 @@ namespace Ledger.Player
         Visit activeVisit, refreshVisit;
         int shownOrders;
 
-        // Only a refresh of the same visit inherits these choices. Store values
+        // Refresh and explicit same-visit reopens can inherit these choices. Store values
         // and stable IDs here, never old report data, controls or callbacks.
+        sealed class ReportChoices : Dictionary<Type,object> { }
         sealed class ReportPanel : ScrollView
         {
-            internal Dictionary<Type,object> memory;
+            internal ReportChoices memory;
         }
 
         internal static T ReportMemory<T>(VisualElement root) where T:class,new()
         {
             var panel=root as ReportPanel ?? root.GetFirstAncestorOfType<ReportPanel>();
             if(panel==null)return new T();
-            panel.memory??=new Dictionary<Type,object>();
+            panel.memory??=new ReportChoices();
             if(!panel.memory.TryGetValue(typeof(T),out var value))
                 panel.memory.Add(typeof(T),value=new T());
             return (T)value;
