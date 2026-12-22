@@ -4,6 +4,12 @@ Raymond authorizes autonomous UI implementation and validation throughout the cu
 
 For authorized checks, stay within the approved scope. Start with the remaining fixes, then choose an uncovered action. Move an item to verified only when the observed result supports it. Keep partial results and the untested part together. Reuse unrelated evidence only when the action, its readers and the shared refresh path are unchanged. Retest affected actions after a change or a new failure report. For affected screens compare current 3840 × 2160 Unity captures with matching reference states and verify player actions and visible results separately. Fix and recheck each UI discrepancy. Track missing mechanics separately.
 
+## Selected Goods clicks
+
+At `e18b86a55fe68035d78f056fb45b2602f4d9c165`, two hit-tested visits each to pinned Iron ore and Grain opened the correct dropdown selection. Each Back restored the exact desk image. The paused USA clock, orders and temporary pins stayed unchanged. Styling is unchanged. This [functional check](../../runs/UI-latency/README.md#selected-goods-clicks--22-december-2026) supports no visual parity or speedup claim.
+
+Machine-local evidence includes the [player log](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/22/01a29c70-a5cd-7472-be87-e13cc6111eea/goods/click/player.log), [Iron ore capture](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/22/01a29c70-a5cd-7472-be87-e13cc6111eea/goods/click/hud-outliner-goods-iron-1.png) and [Grain capture](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/22/01a29c70-a5cd-7472-be87-e13cc6111eea/goods/click/hud-outliner-goods-grain-1.png).
+
 ## Button feedback · validations 83 and 93 · open
 
 The coordinator supplied and the button owner reviewed 56 Unity frames at 3840 × 2160 from `a6ff1499`. The captures and event checks document Unity behavior only. Matched Victoria 3 held-button references are missing, so visual signoff remains open. Settings covers dismissal and focus changes. The button changes reached `master` in `77f35857`.
