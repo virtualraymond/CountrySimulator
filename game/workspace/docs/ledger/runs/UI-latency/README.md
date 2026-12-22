@@ -2,6 +2,8 @@
 
 The original 21 December private Windows Unity IL2CPP traces isolate delays in report navigation. Each configuration ran once on USA, Earth 1836, at 3840 × 2160. The staged player contains GameAssembly.dll and IL2CPP metadata, lacks MonoBleedingEdge and has standalone backend 1. The build configuration for the diagnostic runs was not confirmed. Logging adds overhead. The two builds have different base revisions and the visits share a process within each run. These observations cannot establish release speed, a typical latency distribution or repeatable improvements across all screens.
 
+[Main menu and construction button audit](#main-menu-and-construction-button-audit) covers the current routing and earlier Unity timings.
+
 ## Selected Goods clicks · 22 December 2026
 
 At `e18b86a55fe68035d78f056fb45b2602f4d9c165`, the Goods panel requests details for the selected good and retains all picker names and IDs. This skips 63 unselected reports on Earth. Goods can now read published data between settlement stages, avoiding a wait for settlement to finish except on final days or when waiting for orders. Styling is unchanged. A private adaptation of the HUD outliner check used temporary `testPins` in a fresh paused USA campaign on Earth 1836, seed 1, at 3840 × 2160. Bee input confirmed IL2CPP Release for this separate run.
@@ -26,6 +28,80 @@ Start with the [Codex runtime benchmark guide](../../../../.agents/skills/runtim
 - Verification — Compare first and repeat visits using the ordered pairs below. Check the report hashes, retained fields, interrupted navigation and live controls separately. The offline reader verifies the retained extracts. Recomputing player log or screenshot hashes requires the original files.
 - Limits — Production acceptance covers the tested latency work only. Neither final-frame equality nor the control checks establish complete visual parity with reference screens, performance on every device or responsiveness in every campaign.
 - Maintenance — The [performance reference](../../reference/performance.md#ui-responsiveness) indexes this report and separates diagnostic attribution from matched player timings. Keep that distinction when adding a revision or changing measurement boundaries.
+
+## Main menu and construction button audit
+
+**Start with National Queue.** A player checking progress also pays for a nationwide building picker and investment rankings. The same work can recur while the player leaves the queue open. The closest match to the Goods bug is **Build in a specific state**. For ordinary buildings the game chooses a single row only after preparing a plan for the whole country.
+
+This audit follows Unity source at `4c5589b29bdeb377767c904451cd411ba73c2293`. It covers title and campaign menus, the rail, rank shortcut, dock, construction shortcuts and the controls they open. Buttons sharing a handler are grouped. Measurements come from existing Unity captures. No new campaign, build, per-button timing or gameplay change was made for this audit. Priority reflects likely wasted work, frequency and player impact. No item was added to a backlog.
+
+### Where the wait comes from
+
+1. **Queue and planner share one expensive request.** The [five-week Earth USA comparison](../Construction-playback/README.md) at `28e4d371` recorded 53 states × 58 building types = **3,074 placement checks per refresh** even with only eight active projects. Five weeks took 9.094 seconds with the queue open and 4.989 seconds closed. The open run spent 3.905 seconds waiting for reports. Those are whole-run figures. They cannot tell us how long one click takes today. The loop and unconditional Returns calculation remain in `Simulation/Native/ConstructionViews.cs:162–176`.
+2. **Opening a single project can request two broad reports.** `Player/BuildingScreen.cs:17–44` reads Buildings to decide whether a finished level exists. It then opens the operating site or reads full Construction and filters to the project. The first read clones domestic buildings and prepares offers and method data (`BuildingViewsDetails.cs:126–146`). This explains why two projects can take different paths. A focused lookup must still detect a level completed since the last visit.
+3. **A named location is discarded until late in the calculation.** `Interface/ConstructionPicker.cs:267–303` calls the same ordinary building plan for a named state and automatic placement. `BuildingViewsPlan.cs:62–82` loops over owned states. The caller filters by state afterward. Comparing all states makes sense for “best state”. The named-state path needs local eligibility, costs, capacity, shared resource reservations and pending levels. Construction sectors already have a narrower path in `ConstructionViews.cs:116–135`.
+4. **A fast screen can wait behind other work.** `Interface/CampaignFrame.cs:56–76,371–387` and `Player/CampaignDesk.cs:972–981,1139–1228` separate navigation, report reads and mounting. Eligible reports can read the published week between stages on the first day of an automatic batch. Orders, final days, later days and long stages can still delay them. Construction and plans use a temporary investment inspection. Moving them wholesale into that early-read list risks exposing temporary data and extending the step.
+5. **Diplomacy deserves a separate investigation.** `DiplomacyViews.cs:100–120` builds answers, proposal eligibility and trade information across countries. The [earlier reader check](../../reference/performance.md#ui-responsiveness) reported roughly 2.6 seconds after a settled week. This is a report cost, not a current click measurement. Check which data the initial list actually displays before deferring country details.
+
+### Main navigation inventory
+
+Times below are milliseconds to the settled frame, rounded to the nearest millisecond, first visit then repeat. The [saved log](after.md) is a single instrumented paused USA Earth 1836 run at 3840 × 2160 on `e7a589fb` with private Saves and State edits. Setup was skipped. The early-read column describes current source, independent of the old timings. “Deferred” means the ordinary busy path can hold the click. A dash means no matching timing in this series.
+
+| Rail button or shortcut | First / repeat ms | During playback | What the trace and code show |
+|---|---:|---|---|
+| Politics | 258 / 110 | Eligible | Laws overview. First read 133 ms and screen creation 118 ms. Check both before pruning tabs. |
+| State | 122 / 72 | Deferred | Prepares local building quotes, state books and commodity rows across the owned states. Check which tabs need those rows on entry. |
+| Buildings | 282 / 25 | Eligible for directory | Broad directory read plus first-use art. First worker 159 ms and screen creation 118 ms. Same-day directory reuse helps repeat visits. |
+| Market | 58 / 31 | Eligible | Dedicated market panel already omits the full weekly report. Market orders use a different route. |
+| Freight | 9 / 8 | Eligible | Small observed opening. Its Build links inherit the construction path they call. |
+| Overseas | 35 / 10 | Eligible | No comparable delay in this pair. |
+| Budget | 54 / 11 | Overview only | Restoring the investment tab can request the full report. Do not extrapolate overview timings to it. |
+| Workforce | 59 / 40 | Eligible | Directory has a same-day and order-version cache. Profession links have different inputs. |
+| Population | 69 / 34 | Eligible | Default entry skips household detail. A selected state or refresh can do more. |
+| Radicals and Loyalists | 13 / 13 | Eligible | No comparable delay observed. |
+| Technology | 84 / 29 | Eligible | First worker 14 ms versus 63 ms creating the screen. Investigate artwork and controls first. |
+| Verdict | 18 / 10 | Eligible | Same report as the rank shortcut. |
+| Log | 11 / 8 | Eligible | No comparable delay observed. |
+| Gazette | 15 / 8 | Eligible | No comparable delay observed. |
+| Saves | 16 / 7 | Deferred | Opens the list. Loading an actual save is separate. |
+| New game | — | Deferred | Leaves the campaign for setup. No destructive action exercised. |
+| Settings | 5 / 3 | Deferred | Campaign menu. A busy worker can still delay entry. |
+| Rank medallion | 21 / 9 | Eligible | Second Verdict entry in the recorded sequence. |
+
+**Dock.** Map opens map tools. National paths uses the Verdict report. Construction opens the full planner. Politics opens Laws overview. Diplomacy uses the broad country report. Trade opens the summary, with separate policy and detailed reports. No separate dock timings are inferred from rail clicks. See `CampaignFrame.cs:1037–1042` and `CampaignDesk.cs:1254–1290`.
+
+**Title.** Continue loads a save. New game draws setup. Saves opens the list. Settings and the display toggle change local UI. Back to the game returns to the desk when a session exists. No construction report is requested by these buttons. Save loading and setup still have their own costs. See `Interface/FrontPage.cs:122–147`.
+
+**Campaign menu and HUD.** Back, display mode, Settings, Pause, speeds 1/2/5/20/Max and World map are navigation or clock controls. Day +1 and Week +1 deliberately advance time. Markets, Buildings, Budget, Research, Laws, Construction, Diplomacy, Workforce, Trade, Population, Verdict, Saves and New game reuse the destinations above. National accounts and Debt and credit can use early reports. Events waits for its report. Alerts opens the alert view. Directory links cover States, Registry, Goods, Freight, Overseas, Interest groups, Radicals, Outliner, Log and Gazette. Registry and Outliner lack early reads. Interest groups redirects to Laws. Goods uses the selected-item fix. Top-bar debt, population, literacy, living standards, institutions, jobs and unrest links reuse the corresponding reports. See `CampaignDesk.cs:850–897`, `Interface/Navigation.cs:19–52` and `Interface/StatusBar.cs:1124–1197`.
+
+### Construction controls
+
+| Button family | Work triggered and consequence |
+|---|---|
+| Top-bar crane, government and private outliner rows, menu Construction, Open queue and queue links | All open the full construction report. A week change or stale order version can repeat it without a second click. |
+| Dock Construction, Order construction, Buildings + Build, map construction and Choose a state | All enter `Plan` through a full report. Even the general picker pays for Returns. A preselected building then requests its type forecast. |
+| Building tiles, cards and changing the selected type | Each choice calls `LoadForecast`. The request number prevents stale results from painting. The earlier worker can still finish its calculation. Rapid switching is a credible additional wait. |
+| Build in a named state, Build another level, state-specific plus buttons | Ordinary types compute a nationwide plan before filtering. Construction-sector plus uses the state-specific shortcut. Fixed types can redirect to the planner. |
+| Build in best state, sector priority build | Comparing states is necessary. The sector button uses the smaller eligibility reader. Preserve ranking and tie order for other types. |
+| Queue one state, queue all eligible, quantity and priority modifiers | The picker issues local orders then reloads the selected forecast, even after zero accepted orders at the end of the loop. Ctrl/Shift/Alt change amount or priority. Direct-build shortcut semantics differ. |
+| Project name, Returns building link, sector method and progress links | A project checks Buildings first, then site or Construction. Sector method links go to site detail through Buildings. These are data reads even when entered from an existing report. |
+| National Queue / Returns | Switching on an existing panel shows or hides controls. Returns UI is created on demand, but its data was already calculated. Opening Returns can also build queue controls. |
+| Spending, category and type chips, filtered views, sort arrows, pages, detail folds, levels, Max and state filters | Primarily local redraws over existing data. Large lists can still cost display time. No independent full quote request identified for these view changes alone. |
+| Up, Down, first, last, cancel order, cancel project, cancel all levels, clear queue or filtered orders | Local edits update order versions and redraw. Clear loops through matching orders. Large queues merit a redraw check before blaming the report reader. |
+| Pause/resume government works, auto-pause, auto-build, subsidy and debug private-construction toggle | Policy orders can invalidate the open report. Auto-pause has a local acknowledgement path. Outliner pause also changes pending policy. These controls should not be assumed to have identical refresh behavior. |
+| State names, material goods, Technology, Laws, construction budget and queue links | Navigate to the destination report. The material link now uses selected Goods. Returning to a stale construction visit can trigger a full read again. |
+
+Source locations under `Unity/Assets` include `Interface/CampaignOutline.cs:470–557`, `Interface/BuildingDirectory.cs:528–532,1139–1252`, `Interface/ConstructionPicker.cs:163–167,543–582,1016–1116,1467–1477,1627`, `Player/ConstructionScreen.cs:444–522,978–1056,1095–1110,1219–1234,1394–1412,1471–1504,1896–1931` and `Player/CampaignDesk.cs:839–849,1296–1297`.
+
+### Recommended order and acceptance checks
+
+1. **Split the queue, picker and Returns reads.** Keep the capacity and pending-order information used by `RememberBuildRoom`. Verify the queue no longer generates every placement or the ranking while idle. Compare active and waiting rows, funding, shortages, limits and Back after a week change.
+2. **Narrow named-state builds and project lookup.** Compare accepted and rejected orders, shared land, queued levels, completion between clicks and priority modifiers. Keep the full ranking for automatic placement.
+3. **Avoid obsolete forecasts.** Coalesce superseded selections and skip unchanged rereads only when freshness is proven. Switching A → B → A must never show B or drop an order.
+4. **Measure Diplomacy, Buildings, Politics and State next.** Separate time queued, worker time, screen creation and the first complete frame. Compare fresh and repeat visits while paused and running on the same save. Use timing evidence before changing screens that already open quickly.
+
+The strongest evidence concerns the shared construction reader. The available traces do not establish a current seconds-long delay for every listed control or a predicted speedup from these recommendations.
+
 
 ## Delivery checks
 
