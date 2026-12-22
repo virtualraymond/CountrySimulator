@@ -1,6 +1,25 @@
 # Trace a simulation slowdown
 
-For continuous gameplay see [whole player capture](../runs/Method-profiling/README.md#whole-player-capture) and the guarded `Unity/MethodProfiler/PLAYER.md` guide. The tour starts method timing before the first queue report and closes the week after UI refresh. Manual mode follows other screens through normal exit. A UI dispatch timestamp and end of frame give a response proxy. They cannot establish physical input latency or monitor presentation. Keep simulation-only and player measurements separate.
+## Whole player workflow
+
+Start with the [annotated USA tour](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Documents/ChatGPT/Perf/captures/player-experience-96ced879/USA-1836-full-profile.html#findings) or [capture notes](../runs/Method-profiling/README.md#whole-player-capture). In the guarded game folder, follow `Unity/MethodProfiler/PLAYER.md` for prerequisites, preview creation, build flags and the short player copy. Use PowerShell 7. The commands below name the entry points for each phase.
+
+| Phase | Command or action |
+| --- | --- |
+| Read a saved session | Copy the full capture directory to a new location. Set `$capture` to the copy. Run `python -B Unity/MethodProfiler/player_report.py "$capture"`. This rewrites derived files without launching Unity. |
+| Prepare a new capture | Obtain gameplay clearance and follow [coordination](../../../.agents/skills/ledger-coordination/GUIDE.md#simulation-notices). Set `$project` to a fresh campaign preview. Run `python -B Unity/MethodProfiler/player_stage.py "$project"` before the Release build. |
+| Build | Set `$env:LEDGER_PREVIEW_SLOT = 'Stages'`. Follow the player guide to build and copy the whole player to a fresh short path `$short`. Verify IL2CPP Release and the artwork paths. |
+| Launch | Set `$capture` to a new absolute output path. Check STATUS and wait for a clear profiling hold. Run `& Unity/MethodProfiler/player_launch.ps1 $project tour $capture -PlayerRoot $short`. |
+| Finish | Let the tour finish or close manual play normally. Release the hold after exit. Preserve the raw files, load log, revisions and assembly hash. Reject partial or load-rejected runs. Read a copy as above. |
+
+Choose `tour` for the 84-day unpaused USA run with twelve orders and four tab changes. Use `manual` to visit other screens. The control modes are `empty` for no orders, `orders` for a burst on the map and `panel` for spaced requests with Construction open. Separate order entry from weekly playback when comparing them.
+
+### Find the responsible method
+
+1. Open `player.html` and locate the delayed action. Use `actions.csv` to match the first destination mount and `frames.csv` for the same frame number. Compare read time with work before and after the read. A gap between updates is different from click latency.
+2. For an automated capture, open `report.html`, choose Hotspots, select a week or the whole run and search for `ConstructionViews.Choice`. Check the signature to disambiguate overloads. Select its row for the weekly breakdown. Use `manifest.json` for the probe ID, file and line. Use `hotspots.csv` for calls, inclusive time and self time in nanoseconds. Week 0 is the aggregate. Never add it to individual weeks.
+3. For UI work use the frame scopes. For example, frame 8303 records 400.898 ms in `EarthImages.Decode` during the Buildings mount. Distinguish measured spans from methods inferred by reading source. Manual reports list available closed method intervals in `player.html` and exclude the unfinished interval.
+4. Keep the timing scope with each number. Player method blocks can include order entry and refreshes outside the advance loop. Nested calls and concurrent workers overlap. Input dispatch through frame end cannot establish device or monitor latency. Compare speed using matched clean runs.
 
 Start with [ledger-profile](ledger-profile.md), the [saved Unity Deep report](../runs/Method-profiling/deep16.html) and the [worked analysis](../runs/Earth-104-20pct/README.md). Use the guarded game directory for commands. The shared tool and its full build, launch and parity instructions are in `Unity/MethodProfiler/README.md`.
 
