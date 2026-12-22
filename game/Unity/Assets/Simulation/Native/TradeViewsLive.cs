@@ -9,23 +9,15 @@ namespace Ledger.Simulation
     {
         sealed partial class Report
         {
-            static readonly string[] Modes={"road","river","canal","rail","coast","sea"};
-            JObject Live(JObject r,TradeRow route,int src,int dst,int g,int owner,bool mine)
+            string EndId(int s) => s<0 ? (string)t["overseas_regions"][~s]["id"] : (string)t["states"][s]["id"];
+            JObject Live(string key,in Shipment r,double fee,bool sea,bool mine)
             {
-                double landed=route?.Landed??(double?)r["landed"]??(dst<0?0:price[dst*width+g]);
-                var path=route!=null?route.Path:NativeRoutes.Path(w,r);
-                var modes=(path.Modes??Array.Empty<int>()).Select(m=>(uint)m<Modes.Length?Modes[m]:"?");
-                string description=string.Join(" / ",modes);
-                double avg=(route!=null?route.Avg??0:Num(r,"avg")), tariff=route?.Tariff??Num(r,"tariff"), border=route?.Border??Num(r,"border");
-                var item=new JObject { ["key"]=route!=null?(JToken)route.Key:r["key"],["g"]=g,["from"]=End(src),["to"]=End(dst),["src"]=NativeRoutes.End(t,src),
-                    ["dst"]=NativeRoutes.End(t,dst),["fromSea"]=src<0,["toSea"]=dst<0,["mine"]=mine,
-                    ["nation"]=t["nations"][owner]["id"],["shipped"]=avg,["asked"]=route!=null?(JToken)route.Flow:r["flow"],
-                    ["landed"]=landed,["value"]=avg*landed,["freight"]=route?.FreightUnit??Num(r,"freightUnit"),
-                    ["tariff"]=tariff>0 && border>0 ? tariff*border : 0,
-                    ["modes"]=description.Length==0 && path.Sea!=null?"sea":description };
-                if(route!=null) item["margin"]=route.Margin;
-                else if(r["margin"]!=null) item["margin"]=r["margin"];
-                return item;
+                double landed=r.Landed;
+                return new JObject { ["key"]=key,["g"]=r.Good,["from"]=End(r.Src),["to"]=End(r.Dst),["src"]=EndId(r.Src),
+                    ["dst"]=EndId(r.Dst),["fromSea"]=r.Src<0,["toSea"]=r.Dst<0,["mine"]=mine,
+                    ["nation"]=t["nations"][r.Nation]["id"],["shipped"]=r.Bought,["asked"]=r.Order,
+                    ["landed"]=landed,["value"]=r.Bought*landed,["freight"]=fee,
+                    ["tariff"]=r.Tariff>0 && r.Border>0 ? r.Tariff*r.Border : 0,["modes"]=sea?"sea":"land" };
             }
 
             void Catalogue(Dictionary<string,JObject>[] perGood,JArray live)
