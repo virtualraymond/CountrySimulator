@@ -312,6 +312,17 @@ Revision `70d71b50` · Paused USA with `LEDGER_UI_LENS_HOVERS=1`. At each resolu
 
 See `%TEMP%/01a295d8-527e-72c2-bcce-ed2e36451147/validation142/` under `hud-map-review/` and `hud-map-small/` for `check.log` and `hud-map-review-*-lens-national-paths.png`. Other lens destinations and visual parity remain open.
 
+## Validation 152 · Unavailable capacities and lens destinations
+
+Private revision `ef4a7fc1` · Paused USA. Evidence under `%TEMP%/01a295d8-527e-72c2-bcce-ed2e36451147/validation152/` with `check.log` in each route folder.
+
+| Screen and control | Verified behavior and limits | Evidence |
+|---|---|---|
+| Influence and Convoys | Supersedes the missing controls in validation 124. With `LEDGER_UI_HUD_HOVERS=1`, 76 synthetic hover points passed at each size. The disabled dove and ship showed explanatory hints without figures. Picked synthetic clicks left navigation, focus, orders and time unchanged. | `hud-controls-review/` at 3840 × 2160 and `hud-controls-small/` at 1024 × 768, both with `hud-hover-influence.png` and `hud-hover-convoys.png` |
+| Bottom lenses | Extends validation 142. With `LEDGER_UI_LENS_LINKS=1`, picked clicks opened Map, National paths, Construction, Politics, Diplomacy and Trade at 3840 × 2160. Picked Back returned from each without changing day or orders. Wide Laws and planner layouts may omit the dock. | `hud-map-review/hud-map-review-3840x2160-link-*.png` |
+
+The packaged icons matched `art/uiicons/ui-rail-diplomacy-96.webp` and `art/uiic/ui-ic-ship-64.webp` byte for byte. No artwork changed. National diplomatic Influence and a national convoy pool remain separate missing mechanics. No visual parity signoff.
+
 ## Validations 116–133 and 136–137 · Coordinator checks
 
 Evidence folders below are relative to `%TEMP%/01a295d8-527e-72c2-bcce-ed2e36451147/`. Each pass has a `check.log` in the named folder or its individual route folders. PNG headers confirmed 3840 × 2160 except for the small map runs at 1024 × 768. Desktop reference capture remains paused. Matching references and visual parity remain unresolved. These observations do not confer signoff.
