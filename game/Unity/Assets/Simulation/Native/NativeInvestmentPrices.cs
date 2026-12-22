@@ -397,43 +397,6 @@ namespace Ledger.Simulation
                     coming[i]=pipeline[i]>0 ? current[i]>0 ? pipeline[i]/current[i] : 1 : 0;
         }
 
-        // Only policy is fixed during PlanOwners. Loan balances, available
-        // credit and rates are still read as each new quote requires them.
-        internal sealed class LenderRules
-        {
-            readonly NativeWorld world;
-            readonly bool[] open,unrestricted,international;
-            readonly sbyte[] eligibility;
-            internal LenderRules(NativeWorld w)
-            {
-                world=w;
-                var x=w.State;
-                int count=Scalar.Integer(x["dims"]["nNations"]);
-                eligibility=new sbyte[count*count];
-                open=new bool[count];
-                unrestricted=new bool[count];
-                international=new bool[count];
-                for(int m=0;m<count;m++)
-                {
-                    open[m]=At(w,x["nations"]["banking"],m,2)!=0;
-                    unrestricted[m]=At(w,x["credit"]?["controls"],m)==0;
-                    international[m]=open[m] && unrestricted[m] && Knows(w,m,"T-43");
-                }
-            }
-            internal bool Open(int m)=>open[m];
-            internal bool Foreign(int m,int n)
-            {
-                if(!international[m] || !unrestricted[n])return false;
-                int i=m*open.Length+n;
-                if(eligibility[i]==0)eligibility[i]=DiplomacyAllows(world,m,n)?(sbyte)1:(sbyte)-1;
-                return eligibility[i]>0;
-            }
-        }
-        static LenderRules LendingFor(NativeWorld w)
-        {
-            var plan=w.State.Annotation<BuildingIndex>();
-            return plan?.AllOwners==true ? (plan.Lending??=new LenderRules(w)) : null;
-        }
         static bool ForeignPolicy(NativeWorld w,int m,int n)
         {
             var x=w.State; var control=x["credit"]?["controls"];
@@ -466,9 +429,8 @@ namespace Ledger.Simulation
         static double Cheapest(NativeWorld w,int n)
         {
             double r=Rate(w,n,false);
-            var rules=LendingFor(w);
             for(int m=0,count=Scalar.Integer(w.State["dims"]["nNations"]);m<count;m++)
-                if(m!=n && (rules?.Foreign(m,n)??ForeignPolicy(w,m,n))) r=Math.Min(r,Rate(w,m,true));
+                if(m!=n && ForeignPolicy(w,m,n)) r=Math.Min(r,Rate(w,m,true));
             return r;
         }
         public static JObject HeldReturn(NativeWorld w,JArray reasons,JObject scratch,int b,double price,double frac=1)

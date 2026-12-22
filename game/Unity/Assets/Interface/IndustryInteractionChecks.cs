@@ -168,7 +168,8 @@ namespace Ledger.Player
             Require(!busy && !NeedsReport() && Find("Fetch estimates")!=null && Find("All projects")==null &&
                 !Copy("Loading investment estimates…"),"Returns ran before explicit request");
             await Submit(Find("Fetch estimates"),"Fetch estimates");
-            for(int i=0;i<3000 && (busy || NeedsReport());i++)await Task.Yield();
+            Require(!busy,"Fetching estimates blocked navigation");
+            for(int i=0;i<3000 && Copy("Loading investment estimates…");i++)await Task.Yield();
             await Layout();
             Require(!busy && !NeedsReport() && !Copy("Loading investment estimates…") && Find("All projects")!=null && Find("Fetch estimates")==null,"Returns did not load");
             var chosen=activeVisit.content.Query<Button>().ToList().FirstOrDefault(b=>Shown(b) &&

@@ -92,7 +92,7 @@ namespace Ledger.Simulation
             var only=selected.HasValue?new JObject {["type"]=type,["state"]=selected.Value}:null;
             var t=NativeData.Tables(w.Data);
             var all=w.State["invest"]?["profitRing"] is JObject ?
-                NativeInvestment.Candidates(w,new JArray(),new JObject { ["pending"]=pending },n,n,only:only,reportType:type)
+                NativeInvestment.Candidates(w,new JArray(),new JObject { ["pending"]=pending },n,n,only:only,reportType:type,stopped:stopped)
                     .OfType<JObject>().Where(c=>(string)c["type"]==type).ToArray():Array.Empty<JObject>();
             string slot=Slot(type);
             string crop=type switch { "cottonp"=>"cotton","sugarp"=>"sugar","tobaccop"=>"tobacco","teap"=>"tea",

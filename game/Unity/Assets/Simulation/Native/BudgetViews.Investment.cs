@@ -63,7 +63,7 @@ namespace Ledger.Simulation
             return new JArray(rows.OrderByDescending(r=>(double)r["frac"]).ThenBy(r=>(int)r["id"]));
         }
         static string Hold(string key)=>key switch {
-            "owners_cash"=>"insufficient pool cash and bank credit","minimum_size"=>"below the minimum project size",
+            "owners_cash"=>"insufficient investment pool cash","minimum_size"=>"below the minimum project size",
             "below_hurdle"=>"return is below what investors need","no_imports"=>"new line: buyers here order no more than the state already makes",
             "state_return"=>"it does not pay in this state","mothballed"=>"idle levels reopen first",
             "limit"=>"no room left (land, deposits or harbour)","no_staff"=>"too few local workers for a new level",

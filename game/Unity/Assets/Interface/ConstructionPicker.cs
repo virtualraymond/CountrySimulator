@@ -1042,6 +1042,17 @@ namespace Ledger.Player
                 panel.scrollOffset=Vector2.zero;
                 LoadForecast();
             }
+            bool resumeForecast=false;
+            panel.RegisterCallback<DetachFromPanelEvent>(_=>{
+                if(heading.name!="forecast-loading")return;
+                System.Threading.Interlocked.Increment(ref forecastRequest);
+                resumeForecast=true;
+            });
+            panel.RegisterCallback<AttachToPanelEvent>(_=>{
+                if(!resumeForecast)return;
+                resumeForecast=false;
+                if(!overview)LoadForecast();
+            });
             async void LoadForecast()
             {
                 if(session!=pickerSession || session.DisplayDay.Week!=pickerWeek)

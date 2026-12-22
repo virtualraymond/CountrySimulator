@@ -28,6 +28,8 @@ for(const [map,queued] of [['aurelith'],['aurelith',true]]) {
     extra.inbox=sim.inbox=[{kind:"state_build",nation:tables.nations.rows[n].id,args:{state:tables.states.rows[state].id,type,size:1}}];
   }
   const actual=JSON.parse(execFileSync('dotnet',[join(import.meta.dirname,'bin/Release/net8.0/BuildingViewChecks.dll'),root,map],{input:JSON.stringify(extra),maxBuffer:128*1024*1024}));
+  // Recreate the pool-only reference without changing the native input.
+  w.banks.room.fill(0);
   const expected={funding:buildPlan({sim,me:n},null),methodInputs:methodInputs(sim,n),methodLocks:{},
     buildings:w.buildings.filter(b=>w.states.nation[b.state]===n).map(b=>({...b,sale:saleOffer(w,tables,b,n),subsidised:subsidisedOf(w,n,b),nat:offer(w,tables,b,n)})),
     retooling:[...liveRetools(w)].map(b=>w.buildings[b].id)};
@@ -56,6 +58,13 @@ for(const [map,queued] of [['aurelith'],['aurelith',true]]) {
         const levels=(b.plot || b.type==="plots" ? b.built : b.levels)??0;
         plan.builtByType[b.type]=(plan.builtByType[b.type]??0)+levels;
         if(b.type===type) built.set(state,(built.get(state)??0)+levels);
+      }
+      for(const row of plan.investors.states)if(row.funding){
+        row.funding.loan=0;
+        const observed=actual[type].investors.states.find(x=>x.state===row.state);
+        assert.equal(observed.funding.loan,0);
+        assert.equal(observed.funding.rate,null);
+        if(!observed.hold)assert.ok(observed.funding.equity<=observed.funding.available);
       }
       for(const row of plan.states) row.built=built.get(row.state)??0;
     }

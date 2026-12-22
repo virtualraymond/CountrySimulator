@@ -23,6 +23,14 @@ var before=w.Capture().Serialize();
 views.Read(w,0,null,view);
 if (view.Count!=0) throw new Exception("Unrelated reader changed");
 views.Read(w,0,"construction",view);
+if(!JToken.DeepEquals(views.Estimates(w,0,null),view["construction"]["returns"]))
+    throw new Exception("Manual estimates changed investment results");
+try
+{
+    views.Estimates(w,0,()=>true);
+    throw new Exception("Cancelled estimates completed");
+}
+catch(OperationCanceledException){}
 foreach(string route in new[]{"construction-queue","construction-returns","construction-planner"})
 {
     var compact=new JObject();

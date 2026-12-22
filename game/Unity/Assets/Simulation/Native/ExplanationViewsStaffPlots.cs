@@ -78,7 +78,7 @@ namespace Ledger.Simulation
         }
 
         static string StaffHold(string code) => code switch {
-            "owners_cash"=>"insufficient pool cash and bank credit", "minimum_size"=>"below the minimum project size",
+            "owners_cash"=>"insufficient investment pool cash", "minimum_size"=>"below the minimum project size",
             "below_hurdle"=>"return not above the hurdle","no_imports"=>"new line: buyers here order no more than the state already makes",
             "state_return"=>"it does not pay in this state","mothballed"=>"idle levels reopen first",
             "limit"=>"no room left (land, deposits or harbour)","no_staff"=>"too few local workers for a new level",
@@ -108,7 +108,7 @@ namespace Ledger.Simulation
             lines.Add(StaffFact("raw","Return = profit ÷ cost","trend",u["raw"],"pct"));
             lines.Add(StaffFact("short","Construction time adjustment","warning",(double)u["ret"]-(double)u["raw"],"pct"));
             lines.Add(StaffFact("ret","Return","trend",u["ret"],"pct"));
-            lines.Add(StaffFact("hurdle","Required return from borrowing share × loan rate","hurdle",u["hurdle"],"pct"));
+            lines.Add(StaffFact("hurdle","Required return for pool-funded construction","hurdle",u["hurdle"],"pct"));
             lines.Add(StaffFact("coming","Share of supply already being built (taken off the profit)","crane",u["coming"],"pct"));
             lines.Add(Info("place","Best place: "+Row("states",(int)c["state"])["id"]+(StaffYes(c["place"]?["newLine"])?" (a new line there)":""),"state",null,StaffWord()));
             lines.Add(Info("verdict",hold!=null?"Held: "+StaffHold(hold):"Investors would build it",hold!=null?"warning":"check",null,StaffWord()));

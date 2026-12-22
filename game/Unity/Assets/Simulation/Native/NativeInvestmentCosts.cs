@@ -21,7 +21,6 @@ namespace Ledger.Simulation
             internal Dictionary<int,HostCells> HostRows;
             internal ProjectBill[] Bills;
             internal double[] ProfitScratch;
-            internal LenderRules Lending;
             internal Dictionary<Recipe,Dependencies> RecipeKeys;
             public bool Planning,AllOwners;
             internal SiteRows Sites;
