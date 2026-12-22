@@ -10,7 +10,7 @@ PROBES = [
     (W, "LabourDecisions", "Signals(w,rows,plan);", "rows.Count", "LabourDecisions", "rows", "Active staffing inputs sent to signals"),
     (W, "Freight", "foreach(var lot in lots)", "lots.Count", "TransitLots", "lots", "Lots inspected for delivery"),
     (W, "Freight", "for(int k=0;k<cargo.Count;k++)", "cargo.Count", "TransitCargo", "entries", "Cargo entries inspected for delivery"),
-    (W, "Routes", "for(int read=0;read<prior.Count;read++)", "prior.Count", "PriorRoutes", "routes", "Existing routes entering compaction"),
+    (W, "Freight/PoolPlanner", "buffers=w.PoolBuffers??=new Buffers();", "last.Count", "PriorShipments", "shipments", "Shipment rows kept from the previous week at planning start"),
     (M, "Services", "if (active.Length==0) return;", "active.Length", "ActiveServices", "services", "Running services selected for costing"),
     (W, "HouseholdsBudgets", "for (int i=0;i<buildings.Count;i++)", "count", "BudgetGroups", "groups", "State and profession slots in household budgeting"),
     (W, "Clearing", "for (int o = 0; o < order.Length; o++)", "(long)order.Length * states", "GoodsBooks", "books", "State and good pairs scheduled for clearing"),
@@ -39,11 +39,10 @@ PROBES = [
     (W, "Clearing", "balances?.Flush();", "profileBuys", "GoodsBids", "orders", "Buy orders entering uniform goods clearing"),
     (W, "Clearing", "balances?.Flush();", "profileSells", "GoodsOffers", "orders", "Sell orders entering uniform goods clearing"),
     (W, "Clearing", "balances?.Flush();", "profileSettlements", "GoodsSettlements", "books", "Books submitted to SettleBook under the active clearing predicate"),
-    (W, "Dispatch", "if (held != null) FoldHeld(w, legs, held, states, services);", "profileShipments", "DispatchedLots", "lots", "New shipments added to transit"),
+    (W, "Freight/FlatDispatch", "Carry(w,list,states);", "profileShipments", "DispatchedLots", "lots", "New shipments added to transit"),
     (W, "Freight", "if(remaining.Count!=lots.Count)", "lots.Count - remaining.Count", "DeliveredLots", "lots", "Lots removed from the transit array"),
     (W, "Freight", "cargo.RemoveRange(keep,cargo.Count-keep);", "cargo.Count - keep", "DeliveredCargo", "entries", "Delivered cargo removed from the live list"),
-    (W, "Routes", "foreach (var (row,wasKept) in changed)", "changed.Count", "RouteReviews", "routes", "Routes checked for retention changes"),
-    (W, "Routes", "foreach (var (row,wasKept) in changed)", "routes.Count", "RouteOutput", "routes", "Route rows after compaction and candidate selection"),
+    (W, "Freight/PoolPlanner", "list.Chain(G);", "list.Count", "PlannedShipments", "shipments", "Shipment rows after planning, funding and space booking"),
     (W, "PoliticsGovernment", 'foreach(var r in result["rows"])', '((JArray)result["rows"]).Count', "GovernmentResults", "rows", "Government refresh results ready to apply"),
     (W, "Events", "if(due!=null)foreach(var t in due)", "due?.Count ?? 0", "DueTimers", "timers", "Timers selected for event dispatch"),
     (W, "Events", 'if(keep!=null)e["cards"]=keep;', "profileApplied", "AppliedCards", "cards", "Event cards resolved by choice or default"),
@@ -90,8 +89,8 @@ LOCAL = [
     ("Clearing", "for (int o = 0; o < order.Length; o++)", "long profileBuys=0, profileSells=0, profileSettlements=0;"),
     ("Clearing", "book.ClearUniform(grid.Base[i], curve, policies[slot], grid.Price[i], cap);", "profileBuys+=book.BuyCount; profileSells+=book.SellCount;"),
     ("Clearing", "if(book.BuyCount!=0)SettleBook(w, reasons, scratch, book, book.Price, c);", "if(book.BuyCount!=0)profileSettlements++;"),
-    ("Dispatch", "foreach (var r in TradeRows.Get(w))", "long profileShipments=0;"),
-    ("Dispatch", "r.Shipped = q;", "profileShipments++;"),
+    ("Freight/FlatDispatch", 'int week=Scalar.Integer(world["week"]);', "long profileShipments=0;"),
+    ("Freight/FlatDispatch", "var lot=new ShipmentLedger.Shipment { Route=null,Nation=n,Good=g,Source=src,Destination=dst,", "profileShipments++;"),
     ("Events", "JArray keep=null;", "long profileApplied=0;"),
     ("Events", 'Apply(w,reasons,scratch,card,Scalar.Text(chosen?choice:choices?.First),chosen?"choose":"default");', "profileApplied++;"),
 ]
@@ -107,8 +106,6 @@ LOCAL_ALTERNATES = {
     ("Clearing", "if(book.BuyCount!=0)SettleBook(w, reasons, scratch, book, book.Price, c);"):
         ("if(book.SellerFill>0 && book.BuyerFill>0)SettleBook(w, reasons, scratch, book, book.Price, c);",
          "if(book.SellerFill>0 && book.BuyerFill>0)profileSettlements++;"),
-    ("Dispatch", "foreach (var r in TradeRows.Get(w))"):
-        ("for(int k=0;k<routes.Count;k++)", "long profileShipments=0;"),
 }
 
 

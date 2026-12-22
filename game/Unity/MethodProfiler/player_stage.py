@@ -122,7 +122,7 @@ def driver(source):
         ("                    var reportTask=Task.Run", '                    if(probeOn)Mark("read");\n'),
     ]:
         source = replace(source, anchor, prefix + anchor)
-    for anchor, event in [('view=await reportTask;', 'returned'), ('show(view);', 'mounted')]:
+    for anchor, event in [('view=await reportTask;', 'returned'), ('Mount(show,view,null);', 'mounted')]:
         source = replace(source, anchor, anchor + f'\n                    if(probeOn)Mark("{event}");')
     return replace(source, "            Step(false, days);", STEP)
 
@@ -161,8 +161,8 @@ def prepare(project):
         ("SpeedTrace.Start(); int before",
          'SpeedTrace.Start(); SpeedTrace.Mark("day"+Clock.Next.Index); int before')])
     patch(assets / "Interface/ConstructionPicker.cs", [
-        ("if(QueueAction(()=>DirectBuild(type,state,size,front)))return;",
-         'if(QueueAction(()=>DirectBuild(type,state,size,front)))return;\n            if(probeOn)Mark("begin-"+type);'),
+        ("if(QueueAction(()=>DirectBuild(type,state,size,front,true,receipt,done)))return;",
+         'if(QueueAction(()=>DirectBuild(type,state,size,front,true,receipt,done)))return;\n            if(probeOn)Mark("begin-"+type);'),
         ('pending=$"Added {title}', 'if(probeOn)Mark("issued-"+type+"-"+best.id);\n                pending=$"Added {title}')])
     anchor = "desktop?.PendingConstruction(sites,queue,nation);"
     patch(assets / "Player/ConstructionScreen.cs", [

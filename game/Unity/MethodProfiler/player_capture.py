@@ -40,7 +40,7 @@ def apply(project):
         ("Assets/Interface/Presentation.cs", "static Texture2D Painting"),
         ("Assets/RealEarth/EarthImages.cs", "internal static byte[] Decode"),
         (desk, "void Open"),
-        None,  # slot 4 times both mount callbacks below
+        None,  # slot 4 times all mount callbacks below
         ("Assets/Player/CampaignAtlas.cs", "void DrawAtlas"),
         (desk, "void Refresh"),
     ]
@@ -68,7 +68,9 @@ def apply(project):
     mark(desk, "view=await reportTask;", 'Route("report-return-",source)', True)
     mark(desk, "session.earlyRequest=request;", 'Route("early-start-",source)')
     mark(desk, "pending.owner.earlyRequest=null;", 'Route("early-clear-",pending.request.source)')
-    for call, source in [("show(view);", "source"), ("pending.show(report);", "pending.request.source")]:
+    for call, source in [("Mount(show,view,null);", "source"),
+                         ("Mount(show,stored,Current()?(long?)null:kept.day);", "source"),
+                         ("Mount(pending.show,report,null);", "pending.request.source")]:
         lines = []
         if source != "source":
             lines.append(f'global::ExperienceCapture.Route("early-return-",{source});')
