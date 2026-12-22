@@ -205,6 +205,23 @@ namespace Ledger.Simulation
         void Registry(JObject view)
         {
             var facts = DirectoryFacts(true);
+            var baseRecipes = new JObject();
+            var compiled = Recipes.Shared(tables);
+            JArray WeeklyFlows(JArray source, Recipe.Flow[] flows)
+            {
+                if (source.Count != flows.Length) return null;
+                var result = new JArray();
+                for (int index = 0; index < flows.Length; index++)
+                {
+                    var flow = flows[index];
+                    string id = (string)source[index]["good"];
+                    if (string.IsNullOrEmpty(id)) return null;
+                    int slot = flow.IsService ? compiled.ServiceIndex(id) : tables["goods"].IndexOf(id);
+                    if (slot != flow.Index) return null;
+                    result.Add(new JObject { ["good"]=id, ["qty"]=flow.PerCapacity });
+                }
+                return result;
+            }
             var sites = new JArray();
             var buildings = (JArray)state["buildings"];
             for (int i = 0; i < buildings.Count; i++)
@@ -224,9 +241,22 @@ namespace Ledger.Simulation
                     : Has(b["ownerNation"]) && (int)b["ownerNation"] != nation ? "Foreign" : "Private";
                 Copy(item,b,"cash");
                 Copy(item,WeeklyAccount.View(b["acct"]),"profit","inputs","wages");
-                var recipe = methods.Compose(method) ?? tables.Find("methods",method)
+                // Read the cached definition only. The report owns its numeric projection.
+                var recipe = methods.ReadComposition(method);
+                if (recipe != null && (string)recipe["building"] == type && baseRecipes[method] == null &&
+                    recipe["inputs"] is JArray inputs && recipe["outputs"] is JArray outputs)
+                {
+                    // Compiled flows include the weekly conversion and staffing scale. Never pair mismatched rows.
+                    var weekly = compiled.Find(method);
+                    if (weekly != null && weekly.Type == type &&
+                        WeeklyFlows(inputs,weekly.Inputs) is JArray weeklyInputs &&
+                        WeeklyFlows(outputs,weekly.Outputs) is JArray weeklyOutputs)
+                        baseRecipes[method] = new JObject { ["inputs"]=weeklyInputs, ["outputs"]=weeklyOutputs };
+                }
+                // Preserve the directory's name-only fallback without attributing its quantities to this site.
+                recipe ??= tables.Find("methods",method)
                     ?? Choices(type,"technique").OrderBy(x => (int?)x["order"] ?? 0).FirstOrDefault();
-                JArray Goods(string field) => new JArray(Rows(recipe?[field]).Select(x => x["good"]));
+                JArray Goods(string field) => new JArray(Rows(recipe?[field]).Select(x => (string)x["good"]));
                 item["consumes"] = Goods("inputs");
                 item["makes"] = Goods("outputs");
                 item["subsidised"] = Subsidised(b);
@@ -249,6 +279,7 @@ namespace Ledger.Simulation
                 item["options"] = options;
                 sites.Add(item);
             }
+            view["baseRecipes"] = baseRecipes;
             view["sites"] = sites;
             Copy(view,facts,"queuedLevels","unfunded");
         }
