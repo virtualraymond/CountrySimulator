@@ -189,12 +189,23 @@ namespace Ledger.Player
             return button;
         }
 
+        static string PickerMineral(string id)=>id switch {
+                "rubberp"=>"rubber","coalmine"=>"coal","ironmine"=>"iron","goldmine"=>"gold",
+                "silvermine"=>"silver","sulfurpit"=>"sulphur","derrick"=>"oil","coppermine"=>"copper",_=>null};
+
+        static string DepositLevels(string type,JToken investor,double built,double queued,bool compact=false)
+        {
+            if(!(investor?["deposit"] is JObject deposit) || !(PickerMineral(type) is string good) ||
+                (string)deposit["good"]!=good || !((double?)investor["cap"] is double cap) || cap<=0)return null;
+            string levels=$"{built:0.##}"+(queued>0?$" +{queued:0.##}":"");
+            string denominator="/"+cap.ToString("G");
+            return levels+(compact && levels.Length+denominator.Length>8?"\n":"")+denominator;
+        }
+
         string MissingBuildingResource(string id,JObject[] states)
         {
             if(states.Length==0)return null;
-            string mineral=id switch {
-                "rubberp"=>"rubber","coalmine"=>"coal","ironmine"=>"iron","goldmine"=>"gold",
-                "silvermine"=>"silver","sulfurpit"=>"sulphur","derrick"=>"oil","coppermine"=>"copper",_=>null};
+            string mineral=PickerMineral(id);
             if(mineral!=null)
             {
                 if(states.Any(s=>s["deposits"]?.Any(d=>(string)d["good"]==mineral && (double?)d["known"]>0)==true))return null;
@@ -336,9 +347,12 @@ namespace Ledger.Player
                 text.pickingMode=PickingMode.Ignore;
             }
             var expansion=investor?["expand"] as JObject;
+            string depositSize=DepositLevels(type,investor,built,queued);
+            void ShowDeposit()=>Fact(null,"Size "+depositSize+(room.HasValue?$" · {room:0} free":""),muted);
             if(reason!=null)
             {
                 Fact("ui-ic-warning","Cannot build "+name+" in "+place,red,16);
+                if(depositSize!=null)ShowDeposit();
                 Fact(null,reason switch {
                     "locked"=>"Research the required technology first.",
                     "no_room" or "limit" when (double?)investor?["cap"]==0=>place+" cannot support "+name+".",
@@ -355,7 +369,8 @@ namespace Ledger.Player
             else
             {
                 Fact(BuildingPaintingKey(type),(built+queued>0?"Expand ":"Build ")+name+" in "+place,cream,16);
-                Fact(null,$"Size {built:0}"+(queued>0?$" + {queued:0} in progress or queued":"")+(room.HasValue?$" · {room:0} free":""),muted);
+                if(depositSize!=null)ShowDeposit();
+                else Fact(null,$"Size {built:0}"+(queued>0?$" + {queued:0} in progress or queued":"")+(room.HasValue?$" · {room:0} free":""),muted);
                 Fact("ui-ic-crane",$"Order total · {size:0} "+(size==1?"level":"levels")+$" · £{size*(double?)quote["cost"]:N2}",cream,15,true);
                 if(earnings.HasValue)
                 {
@@ -1187,7 +1202,9 @@ namespace Ledger.Player
                     button.tooltip=tooltip;
                 }
                 Column("State","State",0,"Sort by state");
-                Column("Levels","Levels",45,"Levels built, waiting and underway");
+                int levelWidth=PickerMineral(selected)!=null?60:45;
+                Column("Levels","Levels",levelWidth,levelWidth==60
+                    ?"Built + queued or underway / known deposit levels":"Levels built, waiting and underway");
                 Column("Workers","Labour",68,"Workers available for the largest occupation per level, including eligible peasants. Hover for total state unemployment.");
                 Column("Output","Productivity",72,"Predicted annual output less inputs per 1,000 workers");
                 Column("Balance","Earnings +1",72,"Forecast weekly change in earnings from one more level");
@@ -1285,7 +1302,7 @@ namespace Ledger.Player
 
                     if(r.id==origin)Edge(line,BarGold,1,2);
                     string count=Qty(r.built)+(r.queued>0?" +"+Qty(r.queued):"");
-                    Cell(line,count,45);
+                    Cell(line,DepositLevels(selected,r.inv,r.built,r.queued,true)??count,levelWidth);
 
                     if(r.allowed)
                     {
