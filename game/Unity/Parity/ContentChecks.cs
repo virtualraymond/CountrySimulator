@@ -8,7 +8,9 @@ internal static class ContentChecks
 {
     public static void Run(string dir)
     {
-        foreach (var map in JArray.Parse(File.ReadAllText(Path.Combine(dir, "catalog.json"))))
+        var catalog = JArray.Parse(File.ReadAllText(Path.Combine(dir, "catalog.json")));
+        bool singleMap = catalog.Count == 1;
+        foreach (var map in catalog)
         {
             string id = (string)map["id"];
             var campaign = new CampaignSetup(dir, (JObject)map);
@@ -19,6 +21,16 @@ internal static class ContentChecks
             using (var session = new Ledger.Player.CampaignSession(dir,dir,
                 new SaveSlots(Path.Combine(dir,"slots")),campaign,opening,true))
                 File.WriteAllText(Path.Combine(dir, id + ".newgame"), session.Snapshot().Serialize());
+            if (singleMap)
+            {
+                var checkpoint = new SaveEnvelope(File.ReadAllText(Path.Combine(dir, id + ".newgame")));
+                var entry = checkpoint.ResolveMap(dir, catalog, null);
+                if ((string)entry?["id"] != id || checkpoint.TablesHash != tables.Hash || checkpoint.Nation != player)
+                    throw new InvalidDataException("Incorrect opening save identity for " + id);
+                using var restored = new Ledger.Player.CampaignSession(dir, dir,
+                    new SaveSlots(Path.Combine(dir, "slots")), new CampaignSetup(dir, entry), checkpoint, fresh: false);
+                File.WriteAllText(Path.Combine(dir, id + ".reloaded"), restored.Snapshot().Serialize());
+            }
             var checks = new JArray();
             foreach (var nation in campaign.Nations)
             {
@@ -38,6 +50,7 @@ internal static class ContentChecks
             }
             Console.WriteLine($"{id} {tables.Hash} {tables["nations"].Count} {tables["states"].Count}");
         }
+        if (singleMap) return;
         int arrays = 0;
         for (int i = 1; i <= 9; i++)
         {

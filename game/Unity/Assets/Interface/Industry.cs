@@ -1319,7 +1319,7 @@ namespace Ledger.Player
                 sub.style.marginTop=1;
                 sub.style.marginBottom=2;
                 sub.style.unityTextAlign=TextAnchor.MiddleCenter;
-                if(route=="state"&&setup.Map=="earth1836"){
+                if(route=="state"&&setup.UsesEarthAtlas){
                     var locate=Small(head,"Locate",()=>FocusState(states[index]));
                     locate.name="state-locate";
                     locate.tooltip="Centre the map on this state";

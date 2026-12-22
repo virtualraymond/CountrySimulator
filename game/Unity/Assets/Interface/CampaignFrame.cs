@@ -652,7 +652,7 @@ namespace Ledger.Player
             root.style.flexGrow=1;
             root.style.minHeight=0;
             page.Add(root);
-            if (setup.Map == "earth1836")
+            if (setup.UsesEarthAtlas)
             {
                 try { MountAtlas(root, route == "desk"); }
                 catch (Exception error) { Failed(Panel(), error); return; }
