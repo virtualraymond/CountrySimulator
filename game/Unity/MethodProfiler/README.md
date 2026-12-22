@@ -2,6 +2,10 @@
 
 Use Standard to find expensive simulation methods. Use Deep for call paths, allocation samples and small helpers. Use Clean to measure profiler overhead. These are private staged Windows IL2CPP players. Keep the release project unchanged.
 
+## Profile a whole player session
+
+Use [the player guide](PLAYER.md) for continuous frames, managed memory, UI dispatch, construction orders, report waits, mounting, artwork and rendering counters. The automated campaign also measures simulation methods during order handling and report preparation. For a simulation-only comparison keep using the stage below. The two clocks cover different work.
+
 ## Prepare a stage
 
 From the guarded game folder, use PowerShell with Git, Python 3, Node, the .NET 8 SDK and the Unity editor version in `Unity/ProjectSettings/ProjectVersion.txt` with Windows IL2CPP support. Check STATUS, follow the project coordination rules and get clearance separately for builds and game time. During a timing hold, defer compilation, linking and player runs. Archive any local changes alongside the capture.

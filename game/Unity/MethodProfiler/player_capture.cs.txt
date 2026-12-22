@@ -1,0 +1,122 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine.UIElements;
+using System.IO;
+using System.Threading;
+using UnityEngine;
+using Watch = System.Diagnostics.Stopwatch;
+
+[DefaultExecutionOrder(-32000)]
+public sealed class ExperienceCapture : MonoBehaviour
+{
+    // Frame samples reported by Unity arrive asynchronously. Nested wall
+    // timers are inclusive and assigned to the next end-of-frame boundary.
+    static readonly Watch Clock=Watch.StartNew();
+    static readonly double Millis=1000.0/Watch.Frequency;
+    static readonly long[] ticks=new long[7];
+    static readonly List<(int frame,double qp,string label,double clock)> actions=new(1024);
+    static int paints, decodes, owner;
+    static string folder;
+    readonly FrameTiming[] sample=new FrameTiming[1];
+    readonly List<Row> rows=new(32768);
+    double last;
+    bool saved;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+    static void Boot(){
+        folder=Environment.GetEnvironmentVariable("CHECK_PLAY");
+        if(string.IsNullOrEmpty(folder))return;
+        owner=Thread.CurrentThread.ManagedThreadId;
+        Directory.CreateDirectory(folder);
+        Event("boot");
+        var go=new GameObject("ExperienceCapture");
+        DontDestroyOnLoad(go);
+        go.AddComponent<ExperienceCapture>();
+    }
+    // Main thread only. These are dispatch timestamps, not device timestamps.
+    // Keep labels independent of text, coordinates, key codes and control values.
+    public static void Observe(VisualElement root){
+        if(owner==0)return;
+        Event("document");
+        root.RegisterCallback<PointerDownEvent>(ObserveInput,TrickleDown.TrickleDown);
+        root.RegisterCallback<PointerUpEvent>(ObserveInput,TrickleDown.TrickleDown);
+        root.RegisterCallback<ClickEvent>(ObserveInput,TrickleDown.TrickleDown);
+        root.RegisterCallback<WheelEvent>(ObserveInput,TrickleDown.TrickleDown);
+        root.RegisterCallback<KeyDownEvent>(ObserveInput,TrickleDown.TrickleDown);
+        root.RegisterCallback<KeyUpEvent>(ObserveInput,TrickleDown.TrickleDown);
+        root.RegisterCallback<NavigationSubmitEvent>(ObserveInput,TrickleDown.TrickleDown);
+        root.RegisterCallback<NavigationCancelEvent>(ObserveInput,TrickleDown.TrickleDown);
+    }
+    static void ObserveInput(EventBase ev)=>Event("input-"+ev.GetType().Name);
+    public static void Route(string prefix,string source){
+        // Route suffixes can contain player data. Retain only the category.
+        int n=0;
+        while(n<source.Length && (char.IsLetterOrDigit(source[n]) || source[n]=='-'))n++;
+        Event(prefix+(n==0?"other":source.Substring(0,n)));
+    }
+    public static void Event(string label,double qp=-1){
+        if(owner==0)return;
+        actions.Add((Time.frameCount,qp,label,Clock.Elapsed.TotalMilliseconds));
+    }
+    public readonly struct SpanTimer : IDisposable {
+        readonly int id;
+        readonly long start;
+        public SpanTimer(int i){id=i;start=Watch.GetTimestamp();}
+        public void Dispose(){
+            if(start==0)return;
+            ticks[id]+=Watch.GetTimestamp()-start;
+            if(id==1)paints++;
+            if(id==2)decodes++;
+        }
+    }
+    public static SpanTimer Measure(int i)=>Thread.CurrentThread.ManagedThreadId==owner?new SpanTimer(i):default;
+    struct Row {
+        public int frame,c0,c1,c2,paint,decode;
+        public long bytes;
+        public double time,gap,end,cpu,gpu,main,render,wait,directory,painting,decoding,open,mount,atlas,refresh;
+    }
+    void Update(){
+        double now=Clock.Elapsed.TotalMilliseconds;
+        var r=new Row{frame=Time.frameCount,time=now,gap=last==0?0:now-last};
+        last=now;
+        FrameTimingManager.CaptureFrameTimings();
+        if(FrameTimingManager.GetLatestTimings(1,sample)>0){
+            var f=sample[0];
+            r.cpu=f.cpuFrameTime;r.gpu=f.gpuFrameTime;r.main=f.cpuMainThreadFrameTime;
+            r.render=f.cpuRenderThreadFrameTime;r.wait=f.cpuMainThreadPresentWaitTime;
+        }
+        rows.Add(r);
+    }
+    IEnumerator Start(){
+        var end=new WaitForEndOfFrame();
+        for(;;){
+            yield return end;
+            if(rows.Count==0)continue;
+            int index=rows.Count-1;
+            var r=rows[index];
+            r.end=Clock.Elapsed.TotalMilliseconds;
+            r.bytes=GC.GetTotalMemory(false);
+            r.c0=GC.CollectionCount(0);r.c1=GC.CollectionCount(1);r.c2=GC.CollectionCount(2);
+            r.directory=ticks[0]*Millis;r.painting=ticks[1]*Millis;r.decoding=ticks[2]*Millis;
+            r.open=ticks[3]*Millis;r.mount=ticks[4]*Millis;r.atlas=ticks[5]*Millis;r.refresh=ticks[6]*Millis;
+            r.paint=paints;r.decode=decodes;
+            rows[index]=r;
+            Array.Clear(ticks,0,ticks.Length);
+            paints=decodes=0;
+        }
+    }
+    void OnApplicationQuit(){
+        if(saved)return;
+        saved=true;
+        Event("quit");
+        using(var f=new StreamWriter(new FileStream(Path.Combine(folder,"actions.csv"),FileMode.CreateNew))){
+            f.WriteLine("frame,qp_ms,label,clock_ms");
+            foreach(var a in actions)f.WriteLine(FormattableString.Invariant($"{a.frame},{a.qp:F3},{a.label},{a.clock:F3}"));
+        }
+        using(var f=new StreamWriter(new FileStream(Path.Combine(folder,"frames.csv"),FileMode.CreateNew))){
+            f.WriteLine("frame,update_ms,gap_ms,end_ms,managed_bytes,gc0,gc1,gc2,cpu_ms,gpu_ms,main_ms,render_ms,wait_ms,directory_ms,painting_ms,decode_ms,open_ms,mount_ms,atlas_ms,refresh_ms,paint_calls,decode_calls");
+            foreach(var r in rows)f.WriteLine(FormattableString.Invariant($"{r.frame},{r.time:F3},{r.gap:F3},{r.end:F3},{r.bytes},{r.c0},{r.c1},{r.c2},{r.cpu:F3},{r.gpu:F3},{r.main:F3},{r.render:F3},{r.wait:F3},{r.directory:F3},{r.painting:F3},{r.decoding:F3},{r.open:F3},{r.mount:F3},{r.atlas:F3},{r.refresh:F3},{r.paint},{r.decode}"));
+        }
+    }
+}
