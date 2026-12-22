@@ -919,21 +919,33 @@ namespace Ledger.Player
                     card.style.backgroundColor=(Color)new Color32(30,32,30,240);
                     var labels=BarBox(card,422,23);
                     var stateOrder=StateOrder(x.Id);
-                    stateOrder.Bind(Cell(labels,"  State",134,12,dim,TextAnchor.MiddleLeft),"State",false,Draw);
-                    stateOrder.Bind(Cell(labels,"Unmet",58,12,dim),"Unmet",true,Draw);
-                    stateOrder.Bind(Cell(labels,"Filled",58,12,dim),"Filled",true,Draw);
-                    stateOrder.Bind(Cell(labels,"     Why",162,12,dim,TextAnchor.MiddleLeft),"Why",false,Draw);
+                    const int stateWidth=124,unmetWidth=58,filledWidth=58,whyWidth=422-stateWidth-unmetWidth-filledWidth;
+                    Label WrapColumn(VisualElement parent,string text,int width,int inset,Color ink)
+                    {
+                        var label=Cell(parent,text,width,12,ink,TextAnchor.MiddleLeft);
+                        label.style.paddingLeft=inset;
+                        label.style.paddingRight=4;
+                        label.style.whiteSpace=WhiteSpace.Normal;
+                        label.style.textOverflow=TextOverflow.Clip;
+                        return label;
+                    }
+                    stateOrder.Bind(WrapColumn(labels,"State",stateWidth,5,dim),"State",false,Draw);
+                    stateOrder.Bind(Cell(labels,"Unmet",unmetWidth,12,dim,TextAnchor.MiddleRight),"Unmet",true,Draw);
+                    stateOrder.Bind(Cell(labels,"Filled",filledWidth,12,dim,TextAnchor.MiddleRight),"Filled",true,Draw);
+                    stateOrder.Bind(WrapColumn(labels,"Why",whyWidth,9,dim),"Why",false,Draw);
                     foreach(var q in stateOrder.Apply(losses[x.Index],
                         (item,key)=>key=="State"?State((int)item["state"]):Why(item),
                         (item,key)=>key=="Unmet"?(double)item["lost"]:(double)data["fill"][(int)item["state"]*goods.Count+x.Index]))
                     {
                         int s=(int)q["state"],i=s*goods.Count+x.Index;
-                        var row=BarBox(card,422,27);
-                        Cell(row,"  "+State(s),134,12,BarGold,TextAnchor.MiddleLeft);
-                        Cell(row,MarketQty((double)q["lost"]),58,12,Paper);
-                        Cell(row,((double)data["fill"][i]).ToString("P1"),58,12,BarIvory);
+                        var row=BarBox(card,422,0);
+                        row.style.minHeight=27;
+                        row.style.paddingTop=row.style.paddingBottom=3;
+                        WrapColumn(row,State(s),stateWidth,5,BarGold);
+                        Cell(row,MarketQty((double)q["lost"]),unmetWidth,12,Paper,TextAnchor.MiddleRight);
+                        Cell(row,((double)data["fill"][i]).ToString("P1"),filledWidth,12,BarIvory,TextAnchor.MiddleRight);
                         string reason=Why(q)+((int)data["band"][i]>0?" · rationed":"");
-                        Cell(row,"  "+reason,167,12,Paper,TextAnchor.MiddleLeft);
+                        WrapColumn(row,reason,whyWidth,9,Paper);
                         BarAction(row,State(s)+" · "+reason+" · "+Tip(q),()=>Navigate("state",states[s]));
                     }
                     var actions=BarBox(card,414,34);
