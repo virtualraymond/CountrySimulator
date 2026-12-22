@@ -29,14 +29,17 @@ The validation 83 campaign checks assert a paused clock, unchanged date and unch
 
 ## Sortable columns · 21 Dec · open
 
-Unity 6000.7.1f1 Editor checks for `6babcdd8` used synthetic reports with Earth 1836 preview data. No play or simulation ran. The final [combined2.log](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a29c71-d293-77f0-84c6-9f31c7bc406f/combined2.log) recorded these results.
+Unity 6000.7.1f1 Editor checks for `b1ea975c` (sorting combined with master `9e098042`) used synthetic reports with Earth 1836 preview data. No play or simulation ran. The final [extended2.log](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a29c71-d293-77f0-84c6-9f31c7bc406f/extended2.log) recorded these results.
 
 - Project cards sorted by Progress, Status, Queue #, Paid, Weekly, Left, Funding and Levels. Checks covered missing costs, stable ties, redraw and the same controls on each card. No project was cancelled.
 - Foreign partner Exports and domestic shortage Demand sorted across both pages, survived redraw and returned to page one on reversal. Reset restored the original order.
 - Issued and held bonds sorted independently by Issuer and Face without changing source data. Keyboard submit reversed held Face. Workforce Consumption cycled through both directions and reset for Good, Local price with a missing quote, Paid and Share.
 - All 11 Market headers retained their order on refresh, reversed and reset. Rank and Census weekly purchases each sorted in both directions and restored the original order.
 
-Still open are in-game actions and returns, 3840 × 2160 captures and matching Victoria 3 comparisons. Unexercised columns include method comparisons, the picker, Budget, law positions, largest markets, diplomacy ties, state building trade and grouped trade.
+- Grouped foreign and domestic trade retained expanded groups through numeric and name sorts and reset to activity order. Sorting checks also passed for selected good and state prices, largest markets, diplomacy ties, law positions and state building trade. Method comparisons retained the pinned row and sorted groups separately.
+- Extracted code with stub inputs covered Budget building site Priority, Size and Waiting for, including the first positive requirement. The extracted construction picker sorted earnings under Balance and kept Build All order unchanged.
+
+Full Budget and construction picker screens remain open, along with in-game actions and returns, live 3840 × 2160 captures and matching Victoria 3 comparisons across all affected screens.
 
 ## Technology trading removal · 21 December 2026
 
