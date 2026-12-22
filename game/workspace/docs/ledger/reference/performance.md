@@ -12,6 +12,8 @@ The [private Earth 104-week trial](../runs/Earth-104-20pct/README.md) measured 3
 
 ## UI responsiveness
 
+[Startup and first-visit loading](../runs/Startup-loading/README.md) explains the long frames at map ready, session ready and first page visits. Map data and small icons now load on workers during the loading screen. Rendered maps are pixel-identical. Player frame times are not yet compared.
+
 [Construction playback](../runs/Construction-playback/README.md) explains why eight projects triggered 3,074 placement checks per weekly refresh in the USA opening. It traces report waits, capacity checks and navigation, with separate evidence for calendar progress and input responsiveness.
 
 The [queued USA frame check](../runs/Construction-playback/README.md#queued-usa-frame-check) compares Update gaps with six government orders and includes a separate manual session.
