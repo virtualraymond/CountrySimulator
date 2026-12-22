@@ -85,7 +85,7 @@ namespace Ledger.Simulation
                 var q=new JObject { ["nS"]=S,["nN"]=N,["nP"]=P };
                 var a=new System.Collections.Generic.Dictionary<string,double[]>();
                 foreach(string key in "heads inc lit expected lsr rw savings".Split(' ')) a[key]=new double[S*P];
-                foreach(string key in "wFarm city jobless famine yeoman arable deathRate bread unrestFix".Split(' ')) a[key]=new double[S];
+                foreach(string key in "wFarm city jobless yeoman arable deathRate bread unrestFix".Split(' ')) a[key]=new double[S];
                 foreach(string key in "stampDuty spendRatio worksOn weekOutput".Split(' ')) a[key]=new double[N];
                 a["taxRate"]=new double[N*5];
                 var tier=new byte[N];
@@ -126,7 +126,6 @@ namespace Ledger.Simulation
                 var realIn=Bind(h["realSpend"]);
                 var forceIn=Bind(h["labour"]);
                 var joblessIn=Bind(h["jobless"]);
-                var fam=Bind(pop?["famState"]);
                 var annual=Bind(state["nations"]["outputYear"]);
                 var headsFix=Bind(overrides?["heads"]);
                 var incomeFix=Bind(overrides?["income"]);
@@ -189,7 +188,6 @@ namespace Ledger.Simulation
                     if(hands>=0) a["wFarm"][s]=incOut[s*P+hands];
                     double force=forceIn.At(s);
                     a["jobless"][s]=Fix("jobless",s,force>0?joblessIn.At(s)/force:0);
-                    a["famine"][s]=on&&fam.At(s)>0?1:0;
                     a["bread"][s]=Fix("bread",s,-1);
                     a["unrestFix"][s]=Fix("unrest",s);
                     if(n>=0 && !(annual.At(n)>0)) for(int g=0;g<K;g++) weekOutputOut[n]+=made.At(s*K+g)*prices.At(s*K+g);

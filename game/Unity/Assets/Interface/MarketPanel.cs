@@ -553,7 +553,7 @@ namespace Ledger.Player
                 MarketDisclosure(BarText(strip,closed?"   ›   ":"   ˅   ",14,BarGold),!closed,25);
                 Art(strip,"ui-ic-basket",20,20);
                 BarText(strip,"  How well each state eats",15,Paper);
-                BarAction(strip,"State food security",()=>{if(!folded.Add("foodStates"))folded.Remove("foodStates");repaint();});
+                BarAction(strip,"Staple needs by state",()=>{if(!folded.Add("foodStates"))folded.Remove("foodStates");repaint();});
                 if(closed)return;
                 var headers=BarBox(table,422,24);
                 void Column(string title,string key,int width)
@@ -566,14 +566,9 @@ namespace Ledger.Player
                         foodSort=key;repaint();
                     });
                 }
-                Column("  State","name",175);Column("Fed","fed",70);
-                Column("Hungry","hungry",78);Column("Famine","starving",85);
-                double Share(int s)
-                {
-                    var x=extra["food"][s];
-                    return (double)x["heads"]>0?(double)x["starving"]/(double)x["heads"]:0;
-                }
-                double Metric(int s)=>foodSort=="starving"?Share(s):foodSort=="fed"?
+                Column("  State","name",220);Column("Fed","fed",90);
+                Column("Unmet","hungry",98);
+                double Metric(int s)=>foodSort=="fed"?
                     (double)extra["food"][s]["fed"]:1-(double)extra["food"][s]["fed"];
                 var scope=Scope();
                 IEnumerable<int> ordered=foodSort==null?scope:foodSort=="name"?(foodDescending?scope.OrderByDescending(State):scope.OrderBy(State)):
@@ -581,14 +576,13 @@ namespace Ledger.Player
                 foreach(var s in ordered)
                 {
                     var item=extra["food"][s];
-                    double fed=Math.Min(1,(double)item["fed"]),starving=Share(s);
+                    double fed=Math.Min(1,(double)item["fed"]);
                     var line=BarBox(table,422,26);
                     MarketSurface(line);
                     line.style.marginBottom=1;
-                    Cell(line,"  "+State(s),175,13,Paper,TextAnchor.MiddleLeft);
-                    Cell(line,fed.ToString("P1"),70,12,BarIvory);
-                    Cell(line,(1-fed).ToString("P1"),78,12,BarIvory);
-                    Cell(line,starving>0?starving.ToString("P1"):"none",85,12,(bool)item["famine"]?BarRed:starving>0?BarGold:dim);
+                    Cell(line,"  "+State(s),220,13,Paper,TextAnchor.MiddleLeft);
+                    Cell(line,fed.ToString("P1"),90,12,BarIvory);
+                    Cell(line,(1-fed).ToString("P1"),98,12,BarIvory);
                     BarAction(line,"Open "+State(s)+" · Fed includes the food people grow on their own plots",()=>Navigate("state",states[s]));
                 }
             }
@@ -643,7 +637,6 @@ namespace Ledger.Player
                     if(heads>0)
                     {
                         double hunger=foodRows.Sum(x=>(double)x["heads"]*Math.Max(0,1-(double)x["fed"]))/heads;
-                        int famines=foodRows.Count(x=>(bool)x["famine"]);
                         var harvest=BarBox(table,422,74);
                         harvest.style.marginTop=4;harvest.style.marginBottom=3;
                         harvest.style.overflow=Overflow.Hidden;
@@ -656,16 +649,10 @@ namespace Ledger.Player
                         var message=BarBox(harvest,420,72,false);
                         message.style.justifyContent=Justify.Center;
                         message.style.alignItems=Align.Center;
-                        BarText(message,famines==0?"No ongoing famines":famines==1?"1 state in famine":famines+" states in famine",
-                            18,famines>0?BarRed:BarIvory);
                         BarText(message,$"{hunger:P1} of the staple need unmet",14,BarIvory);
-                        harvest.tooltip="Peasants eat from their own plots first. Hunger measures the share of the staple need left unmet, weighted by population.";
+                        harvest.tooltip="Peasants eat from their own plots first. Unmet measures the share of the staple need left unmet, weighted by population.";
                         Edge(harvest,outline,1,3);
                     }
-                    ButtonAt(table,"Food security and famine relief",419,()=>{
-                        if(place<0)Open("population","food");
-                        else FoodScope("own",states[place]);
-                    });
                 }
                 if(goodsTab && (mode>=3 || category!=null || place>=0 || keyword.Length>0))
                 {

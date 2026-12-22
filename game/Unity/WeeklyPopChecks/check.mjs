@@ -21,18 +21,16 @@ for (const { id } of JSON.parse(read('catalog.json'))) {
   function check(source) {
     function context() {
       const world={...source,pop:structuredClone(source.pop)}, log=[];
-      // Verify that every callback sees the correct running totals, even when
-      // later states in the same packet are also changing famine status.
-      function note(event) {
-        const s=tables.states.index.get(event.state??event.actor.id);
-        const p=world.pop;
-        log.push([event,p.famState[s],p.fedSum[s*m.nP],p.fedSum[(s+1)*m.nP],
-          p.subWeeks?.[m.co],p.trafficAcc[s],p.weeksAcc]);
-      }
+      function note(event) { log.push(event); }
       return {world,tables,reason:note,alert:note,log};
     }
     const a=context(), b=context();
+    const oldFlag=structuredClone(b.world.pop.famState);
     popWeekly(a);
+    // Only the legacy runner may emit these transitions. All other weekly
+    // accumulators, including actual food consumption, must match exactly.
+    a.world.pop.famState=oldFlag;
+    a.log=a.log.filter(e=>e.kind!=='famine' && !(e.kind==='pop' && ['famine','fed'].includes(e.act)));
     const gen=weeklyPop(b), first=gen.next();
     if (!source.pop?.on) {
       assert.ok(first.done);
@@ -63,7 +61,7 @@ for (const { id } of JSON.parse(read('catalog.json'))) {
   check(stress);
   check({...stress,pop:{...pop,subWeeks:null,distress:null,distressCash:null,famState:null,pin:null},
     households:{...h,fE:null},legs:null,health:null,socsec:null});
-  // Famine thresholds are inclusive for state shares and strict for groups.
+  // Former state and group boundaries must produce no transitions.
   const heads=floats(G,i=>[15,20,65][i%m.nP]??0), fE=floats(G,i=>[.199,.2,.4][i%m.nP]??1);
   heads.fill(0,m.nP,2*m.nP);
   check({...stress,pop:{...pop,famState:integer(S,i=>i===1?1:0)},

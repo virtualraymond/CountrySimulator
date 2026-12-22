@@ -7,7 +7,7 @@ export function* politicalWindows({world:w,tables},pin) {
   const p=w.politics, count=w.dims.nNations;
   const crisis=w.continent?.crisis?.lastWeek;
   const professions=profInfo(tables);
-  const bytes=Buffer.allocUnsafe(23*count+4*pin.nS);
+  const bytes=Buffer.allocUnsafe(23*count);
   let pos=0;
   for (let n=0;n<count;n++) {
     for (const group of groups) pos=bytes.writeInt32LE(p.window[n*NLG+group],pos);
@@ -19,7 +19,6 @@ export function* politicalWindows({world:w,tables},pin) {
     bytes[pos++]=w.central?.card?.[n]??0;
     bytes[pos++]=p.law[n*NLG+L.COMBINATION];
   }
-  for (let s=0;s<pin.nS;s++) if (pin.famine[s]) pos=bytes.writeInt32LE(w.states.nation[s],pos);
   const result=yield {phase:'politicalWindows',packet:{
     count,week:w.week,duration:LAW.WINDOW_WEEKS,crisis,previous:p.prevCrisisWeek,
     panic:!!w.banks?.panic,phase:!!w.banks?.phase,card:!!w.central?.card,

@@ -209,7 +209,6 @@ namespace Ledger.Player
                     "Wages"=>("ui-ic-worker","Compare wages between professions",()=>Open("workforce")),
                     "Population"=>("ui-ic-people","Inspect living standards and migration",()=>Open("population")),
                     "Prices"=>("ui-nav-market","Dear goods lower the standard of living",()=>Open("markets")),
-                    "Food security"=>("g-grain","Who is starving and the relief you can order",()=>FoodScope("own")),
                     "Build"=>("ui-ic-crane","New buildings hire the jobless",()=>Plan(null)),
                     _=>throw new ArgumentOutOfRangeException(nameof(label),label,"Unknown allegiance action")
                 };
@@ -508,8 +507,6 @@ namespace Ledger.Player
                     "People whose standard of living fell since last month turn radical (3% per point; peasants 1%).",new[]{"Population","Wages"});
                 case (true,"below_expected"): return ("ui-ic-basket","Below the standard they expect",
                     "Expectations depend on social class, literacy, subsistence work and taxes. Each point short adds 0.3% a month, up to 7.5% per point.",new[]{"Taxes","Prices"});
-                case (true,"hunger"): return ("g-grain","Hunger",
-                    "Below 40% food security after health and welfare benefits, hunger can radicalise up to 75% of a group.",new[]{"Food security"});
                 case (true,"fired"): return ("ui-ic-worker","Lost their jobs",
                     "10% of the people laid off turn radical once.",new[]{"Build","Works programme"});
                 case (true,"events"): return ("ui-ic-scroll","Events",

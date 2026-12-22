@@ -29,11 +29,16 @@ function unlocks(tables) {
     techs.index = new Map(techs.rows.map((row, i) => [row.id, i]));
     tables = { ...tables, techs };
   }
-  return Object.fromEntries(tables.techs.rows.map(row => [row.id, techUnlocks(tables, row.id).items]));
+  return Object.fromEntries(tables.techs.rows.map(row => [row.id, techUnlocks(tables, row.id).items.map(item=>
+    item.lines ? {...item,lines:item.lines.filter(line=>!line.startsWith('Food security ·'))} : item)]));
 }
 
 // Build-time constants only. The player never evaluates scripts.
 export function nativeParameters(tables) {
+  const laws=lawInfo(tables);
+  // Keep the shared historical tables immutable and preserve their hash.
+  const displayLaws=laws && {...laws,rows:laws.rows.map(row=>row.id==='health_system.charitable'
+    ? {...row,effects:row.effects.replace(', food security +2%','')} : row)};
   return {
     lawDisplay: {
       columns: LAW_COLUMNS, levels: [0,25,50,75,90].map(legitimacyLevel),
@@ -42,7 +47,7 @@ export function nativeParameters(tables) {
       welfare: [0,1,2,3].map(k=>reliefRate(k,1)), redemption: DEP.REDEEM, term: DEP.REDEEM_WEEKS,
       dues: ['serfdom','tenant_farmers','commercialized_agriculture','homesteading'].map(id=>DEP.DUES[id]??0),
       effects: (tables.laws?.rows??[]).map(row=>{
-        const effects=lawEffects(row);
+        const effects=lawEffects(row).filter(([label])=>label!=='Food security');
         return {effects,effectCount:effectCount(effects)};
       }),
     },
@@ -56,7 +61,7 @@ export function nativeParameters(tables) {
       fallback: Object.fromEntries(ARCH_IDS.map(id => [id, archRow(tables, id)])),
       temper: TEMPER, diff: DIFF, weights: BUILD_WEIGHT, lean: LAW_LEAN
     },
-    pathGoals: GOALS, politicsConstants, lawInfo: lawInfo(tables), classMap: classMap(tables),
+    pathGoals: GOALS, politicsConstants, lawInfo: displayLaws, classMap: classMap(tables),
     techUnlocks: unlocks(tables),
   };
 }

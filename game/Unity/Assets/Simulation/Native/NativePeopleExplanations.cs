@@ -213,41 +213,28 @@ namespace Ledger.Simulation
                     double x=Get(P,"n",k*3)+Get(P,"n",k*3+1)+Get(P,"n",k*3+2);
                     rate+=Get(P,"dRate",k)*x;total+=x;
                 }
-                parts.Add(Line("normal","Deaths (age, food, city life)","cross",died));
+                parts.Add(Line("normal","Deaths (age, living standards, city life)","cross",died));
                 extra.Add(Info("rate","Death rate a year per 1,000 (people-weighted)","cross",total>0?new JValue(rate/total):null,PeopleOptions("qty")));
                 extra.Add(Info("births","Born last month","people",Month(s,0),PeopleOptions("qty")));
                 foreach(var r in BlocInfo(n,"mortality"))extra.Add(r);
                 entry=PeopleEntry("Deaths in "+sn+" last month","cross","qty",died+epi,true,
                     Ledger(died+epi,parts,PeopleResidual("epidemic","Died of epidemics","warning")),
-                    "Hunger raises deaths up to 4 times; city slums add more; the Health System lowers them.",new JArray("fed:"+sid,"disease:"+sid),extra);
+                    "Low living standards and crowding raise mortality. The Health System lowers it.",new JArray("fed:"+sid),extra);
                 return;
             }
-            int step=(int)Get(w["nations"],"poorRelief",n);
-            double size=Get(w["socsec"],"size",n,2),level=size<=0?0:Math.Max(1,Math.Min(5,size));
             if(kind=="fed")
             {
                 int good=Scalar.Integer(t["stapleGood"]);
                 string gid=good>=0?PeopleId("goods",good):null;
-                double h=0,f=0,severe=0,starve=0,food=Get(w["health"],"food",n)+(step>0?level*(step==3?.03:.02):0);
+                double h=0,f=0;
                 foreach(int i in professions)
                 {
                     int k=s*np+i;
                     double x=Heads(k);
                     if(x<=0)continue;
-                    double fill=Get(H,"foodFill",k),security=Get(H,"fE",k,1)+food;
+                    double fill=Get(H,"foodFill",k);
                     h+=x;f+=x*fill;
-                    if(security<.4) starve+=x;
-                    if(security<.2) severe+=x;
                     parts.Add(Info("p_"+Pid(i),Pname(i)+": staple (own plot + bought) ÷ needed","grain",fill,PeopleOptions("pct")));
-                }
-                if(Scalar.OptionalFlag(P?["on"])==true)
-                {
-                    if(h>0)
-                    {
-                        parts.Add(Info("starving","People starving (food security under 40%; famine at 35%)","warning",starve/h,PeopleOptions("pct")));
-                        parts.Add(Info("severe","People severely starving (under 20%; famine at 15%)","warning",severe/h,PeopleOptions("pct")));
-                    }
-                    parts.Add(Info("famine","State in famine","warning",Get(P,"famState",s)>0?1:0,PeopleOptions("qty")));
                 }
                 entry=PeopleEntry("Fed in "+sn,"grain","pct",h>0?f/h:good>=0?Get(w["markets"],"hhFill",s*Scalar.Integer(w["dims"]["nGoods"])+good):1,
                     false,new JArray(parts.Take(12)),gid!=null?$"Pops' {gid}: share of their staple they ate this week, from their own plots or bought.":null,
@@ -408,6 +395,8 @@ namespace Ledger.Simulation
             if(kind=="wage")
             {
                 bool wp=Scalar.Flag(lp["WP"][p]),privateRate=Scalar.OptionalFlag(L["p10"])==true && wp && p!=sv && p!=co;
+                int step=(int)Get(w["nations"],"poorRelief",n);
+                double size=Get(w["socsec"],"size",n,2),level=size<=0?0:Math.Max(1,Math.Min(5,size));
                 double relief=step>0 && Get(L,"wp",p)>0?(.2+(step==3?.1:0))*level*Get(w["fiscal"],"wf",s):0;
                 double floor=NativeLabour.LawWageFloor(world,s,p);
                 int staple=Scalar.Integer(t["stapleGood"]),idx=s*Scalar.Integer(w["dims"]["nGoods"])+staple;

@@ -635,7 +635,7 @@ namespace Ledger.Player
                     if(id=="police")note+=" · Turmoil penalties −"+ReportRate(s["effects"]["turmoil"]);
                     if(id=="home_affairs")note+=" · Revolution progress −"+ReportRate(s["effects"]["revolution"]);
                     if(id=="health"&&s["effects"] is JObject effects){
-                        foreach(var (key,label) in new[]{("mort","Deaths"),("mortWealth","Deaths per living standard point"),("food","Food security"),("solAll","Standard of living"),("solUpper","Upper strata standard of living")})
+                        foreach(var (key,label) in new[]{("mort","Deaths"),("mortWealth","Deaths per living standard point"),("solAll","Standard of living"),("solUpper","Upper strata standard of living")})
                             if((double?)effects[key] is double v&&v!=0)note+=" · "+label+" "+(key.StartsWith("sol")?v.ToString("+0.00;-0.00"):v.ToString("+0.#%;-0.#%"));
                     }
                     row.tooltip=$"Level {s["min"]} to {max} · Investment commits Bureaucracy immediately. Size follows over time.";

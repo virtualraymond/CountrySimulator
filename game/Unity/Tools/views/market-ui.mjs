@@ -3,7 +3,6 @@ import { stepOpen } from '../core/research/gates.js';
 import { listServices } from '../core/state.js';
 import { fedState } from '../core/people.js';
 import { labourParams, stapleGood } from '../core/labour/params.js';
-import { stateStarvation } from '../core/pop/starve.js';
 
 // The desktop Market asks for this only while open. Keep indices aligned with
 // describe('markets') and count only actual shipments that crossed our border.
@@ -59,8 +58,10 @@ export function marketUI(sim,n) {
   if(w.markets.hhFill && w.households?.heads) {
     const staple=stapleGood(t,labourParams(t));
     for(const s of states){
-      const x=stateStarvation(w,s);
-      food.push({heads:x.heads,starving:x.starving,famine:!!w.pop?.famState?.[s],
+      const professions=w.households.heads.length/owners.length;
+      let heads=0;
+      for(let p=0;p<professions;p++) heads+=Math.max(0,w.households.heads[s*professions+p]);
+      food.push({heads,
         fed:fedState(w,s,staple>=0?w.markets.hhFill[s*width+staple]:1)});
     }
   }

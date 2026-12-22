@@ -5,10 +5,9 @@ var world=new NativeWorld(new SaveEnvelope(File.ReadAllText(args[2])),NativeData
 var output=new JObject(); var industry=new IndustryViews(); industry.Record(world,0,null,new JArray());
 foreach (string panel in args[3].Split(';'))
 {
-    if(panel.StartsWith("ui/")) {var row=new JObject(); industry.Read(world,0,panel,row); output[panel]=row; continue; }
-    var view=PopulationFood.Read(world,0,panel,null);
-
-    output[panel]=view;
+    var row=new JObject();
+    industry.Read(world,0,panel,row);
+    output[panel]=row;
 }
 File.WriteAllText(args[4],output.ToString(Newtonsoft.Json.Formatting.None));
 foreach (var stage in NativeWeek.Run(world,new JArray())) { }

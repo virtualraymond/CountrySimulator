@@ -56,7 +56,7 @@ namespace Ledger.Simulation
             string state=(string)Row("states",best)["id"],reference="explain:unrest:"+state;
             links.Add(WhyLink(WhyWeek,"unrest","turmoil in "+state,Get(p,"unrest",best),"qty",reference));
             var causes=new[]{(0,"coin","Living standard fell"),(1,"basket","Living standard below what people expect"),
-                (2,"grain","Hunger"),(3,"worker","People who lost their jobs"),(4,"scroll","Events"),
+                (3,"worker","People who lost their jobs"),(4,"scroll","Events"),
                 (7,"crown","Low legitimacy"),(8,"ig","Political movements"),(9,"worker","Living standard fell after moving")}
                 .Select(x=>(index:x.Item1,icon:x.Item2,label:x.Item3,size:Get(p,"gainR",best*11+x.Item1)))
                 .Where(x=>x.size>0).OrderByDescending(x=>x.size).ToArray();

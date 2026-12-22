@@ -340,7 +340,6 @@ namespace Ledger.Simulation
                 units++;
                 string id = Nation(m);
                 double rel = (double)p["relations"][m];
-                bool famine = (bool)p["famine"][n] || (bool)p["famine"][m];
                 var order = restrictions[id].FirstOrDefault();
                 var mine = existing[m].FirstOrDefault();
                 if (order == null && mine != null) mine.Remove();
@@ -348,12 +347,12 @@ namespace Ledger.Simulation
                 if (order != null)
                 {
                     if (mine == null) continue;
-                    if ((rel > -30 || famine) && Cancel(order, "drop",
-                        Why("nation", id, rel, ("relations", rel), ("famine", famine ? 1 : 0)))) mine.Remove();
-                    else if (rel <= -30 && !famine && (int?)order["until"] - (int)p["week"] <= 13)
+                    if (rel > -30 && Cancel(order, "drop",
+                        Why("nation", id, rel, ("relations", rel)))) mine.Remove();
+                    else if (rel <= -30 && (int?)order["until"] - (int)p["week"] <= 13)
                         Issue("override", args);
                 }
-                else if (rel < -40 && !famine && Issue("override", args, "embargo",
+                else if (rel < -40 && Issue("override", args, "embargo",
                     Why("nation", id, rel, ("relations", rel), ("bar", -40))))
                     embargoes.Add(new JObject { ["n"] = n, ["target"] = m });
             }

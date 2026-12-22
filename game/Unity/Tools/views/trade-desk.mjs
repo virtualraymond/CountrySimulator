@@ -4,7 +4,6 @@ import { buildWeight } from '../core/ai/personality.js';
 import { defaultLevel, levelAt, levelLock } from '../core/trade/tariffs.js';
 import { embargoBarred } from '../core/politics/principles.js';
 import { decentralized } from '../core/politics/diplomacy.js';
-import { famine } from '../core/people.js';
 
 const fields=['ceil','below','floor','loss','banWeeks','banCool'];
 const cache=new WeakMap();
@@ -76,8 +75,6 @@ function packetFor(ctx,n,d,desk) {
       year:annual(ctx),levels:Array.from({length:ng},(_,g)=>[levelAt(w,'import',n,g),levelAt(w,'export',n,g),
         levelLock(w,'import',n,g).locked,levelLock(w,'export',n,g).locked,ai.tw.loss[n*ng+g],ai.tw.floor[n*ng+g]])});
     if(D) {
-      packet.famine=new Array(nn).fill(false);
-      for(let s=0;s<ns;s++) if(famine(w,s)) packet.famine[w.states.nation[s]]=true;
       packet.relations=Array.from({length:nn},(_,m)=>D.rel[n*nn+m]);
       packet.blocked=Array.from({length:nn},(_,m)=>m===n||decentralized(t,m)||embargoBarred(w,n,m));
       packet.wars=D.wars.filter(x=>x.a===n||x.b===n);

@@ -8,11 +8,10 @@ import { publicServices } from './public-services.mjs';
 import { commission } from './commission.mjs';
 import { goodsMask } from '../core/progress/verdict.js';
 import { campaignVerdict } from './campaign-verdict.mjs';
-import { famineHeads } from '../core/people.js';
 
-const feeds=['unemp','unrest','literacy','pop','workers','wkInc','inc','spendWeek','famineShare','greatWorks'];
+const feeds=['unemp','unrest','literacy','pop','workers','wkInc','inc','spendWeek','greatWorks'];
 const financial=['va','inc','wkInc','workers','pop','stateP','gp','made','svcSold'];
-const annual=['unemp','unrest','famineMax'];
+const annual=['unemp','unrest'];
 const nid=(ctx,n)=>ctx.tables.nations.rows[n]?.id??n;
 function pack(...arrays) {
   return Buffer.concat(arrays.map(input=>{
@@ -56,7 +55,7 @@ function feedPacket(ctx) {
     defaults:defaults && defaults.length>p.defSeen?defaults:null,seen:p.defSeen,
     player:w.setup?.player??-1,difficulty:w.setup?.difficulty??0,
     data:pack(w.states.nation,p.lastOwner,h.heads,h.labour,h.jobless,
-      Float64Array.from({length:S},(_,s)=>famineHeads(w,s)),lit??Float64Array.from({length:S},(_,s)=>h.lit0?.[s]??.30),
+      lit??Float64Array.from({length:S},(_,s)=>h.lit0?.[s]??.30),
       U?unrest:[],out??[],works??[],p.spendRing,w.nations.treasury,
       ...feeds.map(k=>p.feed[k]),...feeds.map(k=>p.pin[k]),accounts(ctx))};
 }
@@ -101,7 +100,7 @@ function verdictPacket({world:w,tables,date}) {
   const {nNations:N,nStates:S,nGoods:G}=w.dims,V=w.verdict,A=V.acc,Y=w.progress.yearAcc,F=w.progress.feed;
   return {score:true,N,S,G,K:V.nSv,weeks:A.weeks,yearWeeks:Y.weeks,close:date.weekOfYear===51,
     data:pack(w.states.nation,w.nations.par??new Float64Array(N).fill(1),goodsMask(tables),
-      w.markets.price,w.flows.made,w.services.sold,F.inc,F.wkInc,F.workers,F.pop,F.unemp,F.unrest,F.famineShare,
+      w.markets.price,w.flows.made,w.services.sold,F.inc,F.wkInc,F.workers,F.pop,F.unemp,F.unrest,
       ...financial.map(k=>A[k]),...annual.map(k=>Y[k]),accounts({world:w,tables}))};
 }
 
