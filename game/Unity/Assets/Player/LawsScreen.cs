@@ -1832,7 +1832,7 @@ namespace Ledger.Player
                     }
                 }
             }
-            void Order(VisualElement target, string caption, string kind, object args)
+            Button Order(VisualElement target, string caption, string kind, object args)
             {
                 var box = new VisualElement();
                 target.Add(box);
@@ -1864,6 +1864,7 @@ namespace Ledger.Player
                     box.style.alignSelf=stackedCampaign?Align.Stretch:Align.Center;
                     action.style.paddingLeft=action.style.paddingRight=16;
                 }
+                return action;
             }
             if (model["demand"] is JObject demand)
             {
@@ -1978,7 +1979,10 @@ namespace Ledger.Player
                         warning.style.flexBasis=0;
                         warning.style.flexGrow=1;
                     }
-                    Order(footer, "Abandon enactment", "cancelCampaign", new { });
+                    var abandon=Order(footer, "Abandon enactment", "cancelCampaign", new { });
+                    abandon.tooltip=$"Cease Enacting {campaign["name"]}\nAll progress and money spent will be lost." +
+                        ((int)campaign["checks"] > 0 ?
+                            $"\nThis proposal will be locked for {campaign["cooldown"]} weeks." : "");
                 }
                 else Text(cancellationHost, "A foreign demand prevents cancellation.", 16, true);
             }
