@@ -1893,8 +1893,12 @@ namespace Ledger.Player
                         toggle.style.flexDirection=FlexDirection.Row;
                         toggle.style.justifyContent=Justify.Center;
                         toggle.style.alignItems=Align.Center;
+                        toggle.style.paddingTop=toggle.style.paddingBottom=0;
                         Label ToggleLabel(string id,string caption,int size){
                             var label=new Label(caption){name="law-negotiation-"+id,pickingMode=PickingMode.Ignore};
+                            label.style.marginLeft=label.style.marginRight=label.style.marginTop=label.style.marginBottom=0;
+                            label.style.paddingLeft=label.style.paddingRight=label.style.paddingTop=label.style.paddingBottom=0;
+                            label.style.whiteSpace=WhiteSpace.NoWrap;
                             label.style.fontSize=size;
                             label.style.color=Cream;
                             label.style.unityTextAlign=TextAnchor.MiddleCenter;
@@ -1912,6 +1916,7 @@ namespace Ledger.Player
                         counter.style.right=counter.style.top=0;
                         counter.style.width=counter.style.height=19;
                         var plate=CampaignScreen.Art(toggle,"action-plates-badge",19,19);
+                        plate.style.marginLeft=plate.style.marginRight=plate.style.marginTop=plate.style.marginBottom=0;
                         plate.style.position=Position.Absolute;
                         plate.style.right=plate.style.top=0;
                         counter.BringToFront();
