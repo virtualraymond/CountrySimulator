@@ -44,6 +44,14 @@ Windows IL2CPP Release players of 6f78bf64 (before) and a6979ab7 (after), Direct
 
 To repeat it, run the player with `-ledgerLayoutCheck -ledgerEarthCheck -screen-fullscreen 0 -force-d3d11 -screen-width 3840 -screen-height 2160` and set `LEDGER_UI_STATIC=1`, `LEDGER_UI_DIRECT=1`, `LEDGER_UI_EARTH_REPORTS=1`, `LEDGER_UI_NATION=usa`, `LEDGER_UI_CAPTURE` to a picture path and `LEDGER_UI_BATCH` to `desk,construction,buildings,trade,markets,good,state`. Add `LEDGER_EARTH_BUTTONS=1` and `LEDGER_SAVE_CAPTURE` for the save check.
 
+## Reuse
+
+Use this for freezes when a campaign opens or a page is first visited, and before changing map loading or picture preloading.
+
+- Run `python tools/compare.py BEFORE_FOLDER AFTER_FOLDER` on two folders of pictures. It needs Python with Pillow and reports each picture that differs. Expect "identical N of N" when nothing changed.
+- Compare new captures with the saved hashes only on the same map, revision, resolution and graphics API.
+- To find decodes still on the main thread, capture with the player profiler and read its `decode-` events.
+
 ## Limits
 
 - The speed gain in the player is unmeasured. Raymond dropped the timing runs on 21 Dec 2026 and asked for correctness checks only.
