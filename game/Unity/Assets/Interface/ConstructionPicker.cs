@@ -420,7 +420,6 @@ namespace Ledger.Player
                     "locked"=>"Research the required technology first.",
                     "no_room" or "limit" when (double?)investor?["cap"]==0=>place+" cannot support "+name+".",
                     "no_room" or "limit"=>"No free levels remain here. Existing and queued projects count toward the limit.",
-                    "no_leg"=>"There is no eligible rail link in this state.",
                     "law"=>"The economic system reserves this industry for private investment.",
                     "law_share"=>"Government construction has reached its permitted share.",
                     "full"=>"The construction queue is full.",
@@ -452,6 +451,8 @@ namespace Ledger.Player
                 }
                 if((double?)quote["cost"] is double cost)
                     Fact("ui-ic-crane",$"£{cost:N2} construction per level · {quote["weeks"]} weeks",cream,13,true);
+                if((double?)quote["infra"] is double adds)
+                    Fact("ui-ic-rail",$"+{adds:0.#} infrastructure per level",green,13,true);
                 if(WeeklyEstimate(quote) is string weekly)Fact(null,weekly,muted);
                 foreach(string side in new[]{"out","in"})
                 {
@@ -541,7 +542,7 @@ namespace Ledger.Player
             Button Tile(string name)=>dock.Query<Button>().ToList()
                 .FirstOrDefault(b=>b.Query<Label>().ToList().Any(x=>x.text==name));
             foreach(var (tab,building) in new[]{("Mines","Coal mine"),("Public","School"),("Town services","Tenements"),
-                ("Transport","Wagon yard"),("Works","Clothing works"),("Land","Grain farm")})
+                ("Transport","Railway"),("Works","Clothing works"),("Land","Grain farm")})
             {
                 await activate(dock.Query<Button>().ToList().FirstOrDefault(b=>b.text==tab));
                 if(Tile(building)==null)
@@ -1262,7 +1263,7 @@ namespace Ledger.Player
                         // Follow the map in the header without jumping the player's scroll position.
                         if(found && r.allowed)
                         {
-                            string total=$"{place} · {r.size:0} "+(r.size==1?unit:unit+"s")+$" · £{r.size*r.cost:N2} total";
+                            string total=$"{place} · {r.size:0} "+(r.size==1?"level":"levels")+$" · £{r.size*r.cost:N2} total";
                             if(r.size==1 && (double?)r.quote["weeks"] is double duration && duration>0)
                             {
                                 string rate=$" · ≈{Figure(r.cost.Value/duration)}/wk";
@@ -1455,7 +1456,7 @@ namespace Ledger.Player
                     else
                     {
                         Cell(line,r.reason switch {
-                            "locked"=>"Requires research","no_room"=>"No room","no_leg"=>"No eligible rail link",
+                            "locked"=>"Requires research","no_room"=>"No room",
                             "no_fiscal"=>"No government construction", _=>r.reason?.Replace('_',' ')??"Unavailable"
                         },220);
                         var unavailable=Cell(line,"×",32);
@@ -1479,10 +1480,10 @@ namespace Ledger.Player
                                 Text(details,$"One level needs {need*1000:N0} {r.inv["staffProf"]??"workers"}. Up to {r.workers*1000:N0} local workers can fill those jobs."+
                                     (peasants>0?$" Includes {peasants*1000:N0} peasants who can switch jobs. Wages and land laws affect how quickly they join.":""),13);
                             }
-                            if(r.cost.HasValue)Text(details,$"{r.size:0.##} "+(r.size==1?unit:unit+"s")+
-                                $" · £{r.size*r.cost:N2} at today’s prices · {r.quote["weeks"]} weeks per {unit}",13,true);
+                            if(r.cost.HasValue)Text(details,$"{r.size:0.##} "+(r.size==1?"level":"levels")+
+                                $" · £{r.size*r.cost:N2} at today’s prices · {r.quote["weeks"]} weeks per level",13,true);
                             if(WeeklyEstimate(r.quote) is string weekly)Text(details,weekly,13);
-                            if((string)r.quote["end"] is string end)Text(details,"Rail to "+State(end),13);
+                            if((double?)r.quote["infra"] is double adds)Text(details,$"+{adds:0.#} infrastructure per level",13,true);
                             if((string)r.inv?["hold"] is string hold)Text(details,"Private investors · "+hold.Replace('_',' '),13);
                             var materials=Row(details);
                             foreach(var m in r.quote["materials"])

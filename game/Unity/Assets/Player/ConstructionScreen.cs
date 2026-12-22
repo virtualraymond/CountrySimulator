@@ -1366,11 +1366,11 @@ namespace Ledger.Player
                     double? room = (double?)b["room"];
                     double size = quantities[quantity] == 0 ? Math.Max(1, room ?? 1) : quantities[quantity];
                     if (room >= 1) size = Math.Min(size, room.Value);
-                    string route = (string)b["end"] != null ? " to " + State(b["end"]) : "";
                     int queued = queue.Count(x => (string)x["type"] == type && (string)x["state"] == state);
                     int active = sites.Count(x => (string)x["type"] == type && (string)x["state"] == state);
-                    Text(quote, $"{Building(type)} in {State(state)}{route} · {active} sites · {queued} waiting orders", 18, true);
+                    Text(quote, $"{Building(type)} in {State(state)} · {active} sites · {queued} waiting orders", 18, true);
                     if (room.HasValue) Text(quote, $"Remaining capacity · {Math.Max(0, room.Value):N2} levels");
+                    if ((double?)b["infra"] is double adds) Text(quote, $"+{adds * size:0.#} infrastructure");
                     if ((double?)b["cost"] is double unitCost)
                     {
                         Text(quote, $"{size:0.##} levels · About £{unitCost * size:N2} in total · {b["weeks"]} weeks per level at full pace");
@@ -1385,7 +1385,6 @@ namespace Ledger.Player
                         {
                             "locked" => "Research the required technology first.",
                             "no_room" => "No room for another level here. Choose a different state.",
-                            "no_leg" => "No eligible rail connection starts here.",
                             "no_fiscal" => "Government construction is unavailable in this scenario.",
                             _ => reason.Replace('_', ' ')
                         }, 16, true);
