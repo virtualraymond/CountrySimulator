@@ -649,6 +649,7 @@ namespace Ledger.Player
             }
             void Finance()
             {
+                Button bondShortcut=null;
                 var creditPanel=new VisualElement();
                 creditPanel.style.minWidth=0;
                 creditPanel.style.maxWidth=Length.Percent(100);
@@ -724,7 +725,7 @@ namespace Ledger.Player
                         Art(remaining,"ui-ic-lock",14,14);
                         ReportCopy(remaining," Not yet",13).style.color=MutedInk;
                     }
-                    ReportLink(body,"Issue or repay bonds",()=>panel.ScrollTo(creditPanel.Q<VisualElement>("debt-issue")??creditPanel));
+                    bondShortcut=ReportLink(body,"Issue or repay bonds",null);
                 }else{
                     var types=books["types"].Children<JObject>().ToList();
                     string Name(string type)=>(string)setup.Tables.Find("buildings",type)?["name"]??type;
@@ -970,7 +971,7 @@ namespace Ledger.Player
                     });
                 }
                 page.Add(creditPanel);
-                Debt(view,creditPanel,tab,SelectBudgetTab);
+                Debt(view,creditPanel,tab,SelectBudgetTab,bondShortcut);
             }
             void SelectBudgetTab(int next)
             {
