@@ -325,8 +325,14 @@ namespace Ledger.Player
                 PlaceBox(piece,left,top,width,width*texture.height/texture.width);
                 heading.Add(piece);
             }
-            // A slight overlap keeps a continuous rule at fractional display scales.
-            for(int i=0;i<7;i++)Fitting(rail,46+i*49,0,50);
+            // Exclude the dark end caps, then overlap the inner enamel by one unit.
+            for(int i=0;i<7;i++)
+            {
+                var tile=new Image{image=rail,uv=new Rect(.055f,0,.89f,1),
+                    scaleMode=ScaleMode.StretchToFill,pickingMode=PickingMode.Ignore};
+                PlaceBox(tile,46+i*49,0,50,50f*rail.height/(.89f*rail.width));
+                heading.Add(tile);
+            }
             var lowerRule=new VisualElement{pickingMode=PickingMode.Ignore};
             PlaceBox(lowerRule,31,77,373,3);
             lowerRule.style.backgroundColor=(Color)new Color32(117,86,42,255);
@@ -730,7 +736,7 @@ namespace Ledger.Player
                 flourish.style.position=Position.Absolute;
                 flourish.style.left=Length.Percent(50);
                 flourish.style.marginLeft=-16;
-                flourish.style.bottom=-3;
+                flourish.style.bottom=1;
                 flourish.style.width=32;
                 flourish.style.height=6;
                 band.Add(flourish);
