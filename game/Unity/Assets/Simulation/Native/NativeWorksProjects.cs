@@ -267,7 +267,9 @@ namespace Ledger.Simulation
                 foreach(JObject item in Freight(w,states))
                 {
                     int s=Scalar.Integer(item["s"]); string type=Scalar.Text(item["type"]);
-                    if(Busy(s,type)) continue;
+                    // A railway or a port on the way already covers a state's shortage.
+                    // A block's first port waits only for a port.
+                    if(Scalar.Real(item["ratio"])>0 ? Busy(s,"railway") || Busy(s,"port") : Busy(s,type)) continue;
                     item["room"]=NativeConstruction.LimitRoom(w,s,type)-NativeInvestment.QueuedLevels(w,s,type);
                     rows.Add(item);
                 }

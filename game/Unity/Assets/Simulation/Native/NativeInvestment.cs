@@ -197,7 +197,6 @@ namespace Ledger.Simulation
                 queued=new Dictionary<(int,string),double>();
                 foreach(var q in orders)
                 {
-                    
                     var key=(Scalar.Integer(q["state"]),QueueSlot(Scalar.Text(q["type"])));
                     queued.TryGetValue(key,out double previous);
                     queued[key]=previous+Scalar.Real(q["size"]);
@@ -292,7 +291,6 @@ namespace Ledger.Simulation
                     c.Return=quote.Return; c.Hurdle=quote.Hurdle;
                     if(audit!=null && !audit.Deferred) Funding(c.Report,quote);
                     if(!limits.TryGetValue(host,out var lim)) limits[host]=lim=CapacityFor(w,host);
-                    
                     bool full=!(lim.Open<lim.Limit);
                     string why=quote.Why;
                     double planned=quote.Planned, k=quote.K;
