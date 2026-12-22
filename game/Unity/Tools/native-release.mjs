@@ -67,7 +67,7 @@ async function stage(project,contentOnly) {
     await checkFiles(assets,true);
   }
   const target=join(assets,'StreamingAssets/Ledger');
-  execFileSync(process.execPath,[join(root,'Tools/content.mjs'),target,'--native-only'],{stdio:'inherit',windowsHide:true});
+  execFileSync(process.execPath,[join(root,'Tools/content.mjs'),target,'--native-only','--historical-earth'],{stdio:'inherit',windowsHide:true});
   await checkFiles(target);
   await checkContent(target);
 }

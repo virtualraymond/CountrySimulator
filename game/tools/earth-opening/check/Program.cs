@@ -7,11 +7,13 @@ using Ledger.Simulation;
 using Newtonsoft.Json.Linq;
 
 // Run the real player session without a desktop or a personal save directory.
+string map=args.Length>=5 ? args[2] : "earth1836";
 string content=args[0], root=args[1];
 if(Directory.Exists(root))throw new IOException("Use a new diagnostic directory");
 Directory.CreateDirectory(root);
 var entry=JArray.Parse(File.ReadAllText(Path.Combine(content,"catalog.json")))
-    .OfType<JObject>().Single(e=>(string)e["id"]=="earth1836");
+    .OfType<JObject>().Single(e=>(string)e["id"]==map);
+if(args.Length>6 && args[6]!="--quick") MarketProbe.Load(args[6]);
 var setup=new CampaignSetup(content,entry);
 var slots=new SaveSlots(Path.Combine(root,"disposable"));
 T Field<T>(CampaignSession session,string key) => (T)typeof(CampaignSession)
@@ -29,12 +31,14 @@ if(args.Length==3)
     return;
 }
 using(var run=new CampaignSession(content,root,slots,setup,
-    SaveEnvelope.NewGame(content,setup,"usa","1","standard",false),true))
+    SaveEnvelope.NewGame(content,setup,args.Length>=5?args[3]:"usa",args.Length>=5?args[4]:"1",args.Length>=6?args[5]:"standard",false),true))
 {
     var world=Field<Transactions>(run,"transaction").Published;
 
     if(run.Clock.Next.Index!=0 || (int)world.State["week"]!=0 || Probe.Count!=1)
         throw new InvalidDataException("Missing hidden week or incorrect opening date");
+    File.WriteAllText(Path.Combine(root,"markets.json"),Newtonsoft.Json.JsonConvert.SerializeObject(MarketProbe.Rows));
+    if(args.Contains("--quick")) return;
     var output=Probe.Output;
     File.WriteAllText(Path.Combine(root,"households.json"),output.ToString(Newtonsoft.Json.Formatting.None));
     string snapshot=run.Snapshot().Serialize();

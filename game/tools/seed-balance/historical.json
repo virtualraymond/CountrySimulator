@@ -1,0 +1,9 @@
+{
+  "production": true,
+  "maxAdded": 10,
+  "maxResourceAdded": 2,
+  "maxResourceDrift": 0.1,
+  "minLevelUse": 0.5,
+  "maxWeeks": 2,
+  "targets": {"essential":0.01, "industrial":0.03, "luxury":0.10, "local":0.05}
+}

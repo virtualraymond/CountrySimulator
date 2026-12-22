@@ -36,8 +36,17 @@ await mkdir(target, { recursive: true });
 if(campaignPreview&&(await readdir(target)).length)throw Error('Preview directory must be empty');
 if (MAPS.length !== 2 || MAPS[0].id !== 'earth1836' || MAPS[1].id !== 'aurelith')
   throw Error('Expected Earth 1836 and Aurelith in campaign order');
+const selection=process.argv.find(v=>v.startsWith('--seed-map='))?.slice(11);
+const seedInput=process.argv.find(v=>v.startsWith('--seed-input='))?.slice(13);
+if ((selection || seedInput) && (!campaignPreview || !process.argv.includes('--simulation-only') ||
+    !MAPS.some(m=>m.id===selection))) throw Error('Seed tools require an isolated simulation preview and known map');
+const productionEarth=process.argv.includes('--historical-earth') || (!campaignPreview &&
+  (!process.argv[2] || /(?:^|[\\/])StreamingAssets(?:[\\/]|$)/i.test(target)));
+if(productionEarth && campaignPreview)throw Error('Preview and release flags cannot be combined');
+const verified=productionEarth?(await import('../../tools/seed-balance/release.mjs')).verifiedEarth():null;
 const catalog = [];
 for (const {id, name, tables, map} of MAPS) {
+  if (selection && id!==selection) continue;
   const sources = [tables, map].map(path => new URL('../../' + path, import.meta.url));
   const earthInput=process.argv.find(arg=>arg.startsWith('--earth-input='));
   if (earthInput && id==='earth1836') {
@@ -46,7 +55,11 @@ for (const {id, name, tables, map} of MAPS) {
     if (!directory) throw Error('Missing Earth candidate directory');
     sources[1]=pathToFileURL(directory);
   }
+  if (seedInput) sources[1]=pathToFileURL(seedInput);
+  if (verified && id==='earth1836') sources[1]=pathToFileURL(verified.source);
   const loaded = await loadTables(sources);
+  if (verified && id==='earth1836' && verified.hash!==loaded.hash)
+    throw Error('Verified Earth data changed. Regenerate and verify the historical seed.');
   await writeNativeData(target, id, loaded);
   if (!process.argv.includes('--simulation-only') || process.argv.includes('--interface-check')) {
     const techs=(loaded.tables.techs?.rows ?? []).filter(t=>t.tier!=='retired');
@@ -155,7 +168,7 @@ if (!process.argv.includes('--simulation-only')) {
   for (const name of ['land.webp','wash.webp','relief.png','water.json','heights','indy.glb','indy-block.png','indy-surfaces.png'])
     await cp(new URL('../../data/earth1836/' + name,import.meta.url),join(earth,name),{recursive:true});
 }
-const rows = JSON.parse(await readFile(join(target, 'aurelith.runtime.json'),'utf8')).events.rows;
+const rows = JSON.parse(await readFile(join(target, (selection??'aurelith')+'.runtime.json'),'utf8')).events.rows;
 await writeFile(join(target,'events.json'), JSON.stringify({
   CODE_CHOICES, CARD_TITLES, STATE_UNIT:[...STATE_UNIT],
   rows:Object.fromEntries(rows.map(row=>[row.id, optionsFor({event:row.id},row)]))
