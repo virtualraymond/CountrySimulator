@@ -38,12 +38,6 @@ namespace Ledger.Simulation
             JObject Reject(string code) => new JObject { ["alert"]=new JObject {
                 ["kind"]="command-rejected",["command"]=command,["code"]=code
             } };
-            if (command=="debug_free_freight")
-            {
-                if (!(bool)p["trade"]) return Reject("no_trade");
-                result["freeFreight"]=a["on"]?.Type==JTokenType.Boolean && (bool)a["on"];
-                return result;
-            }
             int n=nation==null?-1:tables["nations"].IndexOf(nation);
             if (n<0) return Reject("unknown_nation");
             result["n"]=n;
@@ -116,12 +110,6 @@ namespace Ledger.Simulation
                     if (kind=="guarantee" && good==null) return Reject("unknown_good");
                     order["good"]=good;
                     order["state"]=state;
-                    break;
-                case "close_leg":
-                    string leg=Text(a["leg"]);
-                    if (tables.Find("legs",leg)==null) return Reject("unknown_leg");
-                    if ((int?)p["from"]!=n && (int?)p["to"]!=n) return Reject("not_own_leg");
-                    order["leg"]=leg;
                     break;
                 default: return Reject("bad_kind");
             }

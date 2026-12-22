@@ -32,7 +32,6 @@ namespace Ledger.Simulation
             var owner=w.Column<int>(world["states"]["nation"]);
             var payments=new NativeTrade.MarketPayments(w);
             var infra=w.Infra??Infrastructure.Read(w);
-            var half=world["infra"]?["half"] is JObject h ? w.Column<double>(h) : null;
             double[] Col(string obj,string key) => w.Column<double>(world[obj][key]);
             var trade=world["trade"];
             var lots=(JArray)trade["lots"];

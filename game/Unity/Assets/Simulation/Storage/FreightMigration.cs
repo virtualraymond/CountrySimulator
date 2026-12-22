@@ -20,7 +20,7 @@ namespace Ledger.Simulation
             foreach(var command in inbox.ToList())
             {
                 var args=command["args"] as JObject;
-                if((string)command["kind"]=="close_leg" || (string)args?["type"]=="wagonyard"){command.Remove();continue;}
+                if((string)command["kind"] is "close_leg" or "debug_free_freight" || (string)args?["type"]=="wagonyard"){command.Remove();continue;}
                 args?.Remove("leg");
                 args?.Remove("end");
             }

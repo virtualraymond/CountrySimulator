@@ -27,7 +27,7 @@ namespace Ledger.Simulation
             Register(Ownership, "buy_held","nationalize");
             Register(Political, "event_choose","startCampaign","cancelCampaign","reform_government","set_law","patronage","concede","decree");
             Register(Tax, "set_tax_on","set_tax","set_duty","set_spending","set_stamp");
-            Register(Trade, "setTariff","tariffException","setTariffLevel","override","debug_free_freight");
+            Register(Trade, "setTariff","tariffException","setTariffLevel","override");
             Register(Research, "researchQueue","setResearchAuto","setAutoMethods");
             Register(Policy, "set_economic_system","set_plan_order","set_decree","set_store_order","set_output_mod","progress_setup","choose_path");
             Register(Bank, "setBankRate","setLendingLimit","setForeignLimit","capitalControls","crisisCard");

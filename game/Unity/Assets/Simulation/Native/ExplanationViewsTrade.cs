@@ -92,19 +92,12 @@ namespace Ledger.Simulation
             int n = r["nation"]?.Type == JTokenType.Integer ? (int)r["nation"] : (int?)t["nations"]["index"][(string)r["nation"] ?? ""] ?? -1;
             if (n >= 0) foreach (var item in BlocInfo(n, "tradeAdv")) lines.Add(item);
             string hint = null;
-            if (!string.IsNullOrEmpty((string)r["blocked"])) hint = "Blocked this week.";
-            else if (Num("margin") < 0)
+            if (Num("flow") < Num("order") - .01)
             {
-                double buyer = Num("landed") + Num("margin"), par = n >= 0 ? Get(w["nations"], "par", n) : 0;
-                double cap = 1.75 * ((double?)Row("goods", g)["basePrice"] ?? 0) / (par == 0 ? 1 : par);
-                string Money(double x) => Fixed(x, 2).Replace(",", "");
-                hint = $"The buyer pays {Money(buyer)}, {Money(Math.Abs(Num("margin")))} less than the landed cost, so the traders keep only the smallest flow (5 a week)." +
-                    (cap > 0 && buyer >= cap * .99 ? " That price is the ceiling (1.75× base) and cannot rise further: only cheaper freight (better roads, a railway) lets this route grow." : " Cheaper freight (better roads, a railway) would let it grow.");
-            }
-            else
-            {
-                double lo = RouteArray(r["fill"]).Values<double>().Where(x => !double.IsInfinity(x) && !double.IsNaN(x)).DefaultIfEmpty(1).Min();
-                if (lo < .99) hint = $"Freight is short: the freight asked for was only {JsRound(lo * 100)}% filled, so the rest of the goods wait for next week. More wagon yards or ports, or a railway, lift it.";
+                var infra = Infrastructure.Report(world);
+                int full = src >= 0 && infra.Full(src) ? src : dst >= 0 && infra.Full(dst) ? dst : -1;
+                hint = full >= 0 ? $"Infrastructure is full in {EndLabel(full)}, so not everything ordered goes. More railway or port levels there lift it."
+                    : "Not everything ordered was bought: the merchants' cash or the goods on sale ran short.";
             }
             return Readout(id, $"{DisplayRow("goods", g)}: {source} → {destination}", "trade", "qty", Num("flow"), false, lines, hint,
                 src < 0 ? null : $"price:{EndName(src)}:{gid}", dst < 0 ? null : $"price:{EndName(dst)}:{gid}");
