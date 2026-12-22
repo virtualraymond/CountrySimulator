@@ -107,7 +107,7 @@ namespace Ledger.Player
 
             Navigate("good","grain");
             await destination("good");
-            foreach(var tab in new[]{"Applications","World Market","Local Prices","Market"})await Change(tab);
+            foreach(var tab in new[]{"Applications","World overview","Local Prices","Market"})await Change(tab);
         }
     }
 }

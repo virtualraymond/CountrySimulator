@@ -1088,6 +1088,17 @@ namespace Ledger.Player
                     ButtonAt(actions,"Open",68,OpenGood);
                     ButtonAt(actions,"Trade orders",119,()=>Open("trade","orders:"+x.Id));
                     ButtonAt(actions,"Routes",84,()=>Open("trade","routes:"+x.Id));
+                    // Goods normally opens Market. Only this visit starts on World overview.
+                    var world=ButtonAt(card,"World prices  →",410,
+                        ()=>NavigateReport("good",x.Id,0,new IndustryVisit{tab=0}));
+                    world.name="market-world-prices-"+x.Id;
+                    world.tooltip="Compare "+x.Name+" prices across the world";
+                    world.style.color=BarIvory;
+                    world.style.fontSize=13;
+                    Edge(world,new Color32(141,120,87,255),1,3);
+                    var worldTint=new Color(.72f,.86f,.79f);
+                    world.style.unityBackgroundImageTintColor=worldTint;
+                    world.RegisterCallback<PointerLeaveEvent>(_=>world.style.unityBackgroundImageTintColor=worldTint);
                 }
                 else ButtonAt(actions,"Freight",110,()=>Navigate("freight"));
                 if(!x.Service && x.Gap<=-.05)BuildMaker(actions,x);
