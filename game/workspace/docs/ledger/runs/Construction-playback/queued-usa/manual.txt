@@ -1,0 +1,23 @@
+Probe open=True pending=6 orders=[{"state":"usa","type":"government_offices","size":1},{"state":"usa_1","type":"government_offices","size":1},{"state":"usa_2","type":"government_offices","size":1},{"state":"usa_3","type":"government_offices","size":1},{"state":"usa_4","type":"government_offices","size":1},{"state":"usa_5","type":"government_offices","size":1}]
+Probe mounted=construction reportWeek=0 week=0
+Probe manual ready
+Probe frame=6428 continuationMs=0.28 settled=False
+Probe frame=6715 continuationMs=80.44 settled=True
+Probe frame=7102 render=construction renderMs=14.79
+Probe frame=7432 continuationMs=3.46 settled=True
+Probe frame=7687 render=construction renderMs=15.43
+Probe frame=7936 continuationMs=4.17 settled=True
+Probe frame=8280 render=construction renderMs=14.79
+Probe frame=8803 continuationMs=60.10 settled=True
+Probe frame=9155 render=construction renderMs=15.89
+Probe frame=9501 continuationMs=46.50 settled=True
+Probe frame=9827 render=construction renderMs=15.04
+Probe frame=10144 continuationMs=59.55 settled=True
+Probe frame=10625 render=construction renderMs=16.99
+Probe frame=10941 continuationMs=5.16 settled=True
+Probe frame=11289 render=construction renderMs=16.23
+Probe frame=11591 continuationMs=0.36 settled=False
+Probe frame=11930 gapMs=477.66 week=7 busy=False pending=0
+Probe frame=12155 continuationMs=13.82 settled=True
+Probe frame=13299 gapMs=142.12 week=8 busy=True pending=0
+Probe frame=15930 continuationMs=8.12 settled=True
