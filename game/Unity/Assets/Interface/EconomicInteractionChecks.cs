@@ -202,7 +202,7 @@ namespace Ledger.Player
             }
             await Tabs("trade","Charts","Routes","Tariffs","Agreements","Trade");
             await Tabs("diplomacy","Moves","Trade League","Nations");
-            await Tabs("freight","Routes","Debug","Bottlenecks");
+            await Tabs("freight","Transport Network","Debug","Overview");
             await Tabs("overseas","Emigration","Regions");
             await Tabs("debt","Bond holders","Credit and banks","Currency","Assets and repayment");
             Desk();

@@ -1,3 +1,4 @@
+using FreightLink = Ledger.Simulation.TransportViews.FreightLink;
 using System;
 using System.Linq;
 using System.Collections.Generic;
@@ -146,7 +147,7 @@ namespace Ledger.Player
                 int k=j;
                 var tab=new Button(()=>Select(k)){text=labels[j]};
                 Enamel(tab);
-                tab.style.width=422/labels.Length-3;
+                tab.style.width=(labels.Length==3 && labels[1]=="Transport Network" ? (j==1?184:j==0?134:104) : 422/labels.Length)-3;
                 tab.style.height=30;tab.style.fontSize=14;
                 tab.style.marginLeft=0;tab.style.marginRight=3;
                 buttons[j]=tab;
@@ -204,7 +205,7 @@ namespace Ledger.Player
                 var column=columns[i];
                 var hit=BarBox(header,column.width,24);
                 labels[i]=ShippingText(hit,column.title,column.width,12,column.numeric,ShippingMuted);
-                if(table=="needs" && column.title=="Cause")
+                if(table=="needs" && column.title=="Type")
                 {
                     labels[i].style.unityTextAlign=TextAnchor.MiddleCenter;
                     labels[i].style.paddingRight=0;
@@ -282,14 +283,201 @@ namespace Ledger.Player
             BarText(clear,message,13,ShippingMuted);
         }
 
+        sealed class FreightSelection
+        {
+            public string query="",selected;
+            public int mode,page,sort=1;
+            public bool descending=true;
+        }
+
+        void FreightNetwork(VisualElement body,JObject view)
+        {
+            var links=view.Annotation<List<FreightLink>>();
+            if(links==null || links.Count==0)
+            {
+                Text(body,links==null?"Route report unavailable.":"No active freight routes for your nation.",14);
+                return;
+            }
+            const int pageSize=6;
+            var memory=ReportMemory<FreightSelection>(body);
+            string[] modes={"All","Road","River","Canal","Rail","Coast","Sea"};
+            string ModeText(int mask)=>mask==0?"Mode unavailable":
+                string.Join(" / ",modes.Skip(1).Where((_,i)=>(mask&(1<<i))!=0));
+            string Moved(double? q)=>!q.HasValue?"—":q>0 && q<.005?"<0.01":MarketQty(q.Value);
+            string Cost(double? q)=>!q.HasValue?"—":q>0 && q<.005?"<£0.01":MarketMoney(q.Value);
+            Button Key(VisualElement root,string key,string caption,int width,Action click)
+            {
+                var b=new Button(click){name="freight-"+key,text=caption};
+                Enamel(b);
+                b.style.width=width-2;b.style.height=26;
+                b.style.marginLeft=0;b.style.marginRight=2;
+                b.style.paddingLeft=b.style.paddingRight=1;
+                b.style.fontSize=12;
+                root.Add(b);
+                return b;
+            }
+            var tools=BarBox(body,422,34);
+            Art(tools,"ui-ic-search",18,18);
+            var search=new TextField{name="freight-search",value=memory.query};
+            search.textEdition.placeholder="Find a place or cargo";
+            search.style.width=318;search.style.fontSize=13;
+            search.style.height=30;
+            search.style.marginTop=search.style.marginBottom=0;
+            search.style.paddingTop=search.style.paddingBottom=0;
+            var field=search.Q<VisualElement>(className:TextField.inputUssClassName);
+            if(field!=null)
+            {
+                field.style.backgroundColor=(Color)new Color32(21,29,34,248);
+                field.style.color=Paper;
+                field.style.unityTextAlign=TextAnchor.MiddleCenter;
+                field.style.paddingTop=field.style.paddingBottom=0;
+                Edge(field,Slate,1,3);
+            }
+            tools.Add(search);
+            var filters=BarBox(body,422,31);
+            var count=ShippingText(body,"",422,12,false,ShippingMuted);
+            var headings=BarBox(body,422,30);
+            var rows=BarBox(body,422,0,false);
+            var paging=BarBox(body,422,30);
+            var detail=BarBox(body,422,0,false);
+            detail.name="freight-detail";
+            var choices=new Button[modes.Length];
+            var sorts=new Button[3];
+            string[] columns={"Route / cargo","Moved","Freight"};
+            var matches=new List<int>();
+            Button previous=null,next=null;
+            Label position=null;
+            previous=Key(paging,"prev","Previous",90,()=>{memory.page--;memory.selected=null;Draw();});
+            position=ShippingText(paging,"",242,12);
+            position.style.unityTextAlign=TextAnchor.MiddleCenter;
+            next=Key(paging,"next","Next",90,()=>{memory.page++;memory.selected=null;Draw();});
+            void Filter(bool reset)
+            {
+                if(reset){memory.page=0;memory.selected=null;}
+                matches.Clear();
+                var term=memory.query.Trim();
+                bool Found(string text)=>text.IndexOf(term,StringComparison.OrdinalIgnoreCase)>=0;
+                for(int i=0;i<links.Count;i++)
+                {
+                    var r=links[i];
+                    if(memory.mode!=0 && (r.ModeMask&(1<<(memory.mode-1)))==0)continue;
+                    if(term.Length==0 || Found(r.From) || Found(r.To) || Found(r.Cargo))matches.Add(i);
+                }
+                int Compare(int i,int j)
+                {
+                    var a=links[i];var b=links[j];
+                    int sign;
+                    if(memory.sort==0)
+                    {
+                        sign=StringComparer.OrdinalIgnoreCase.Compare(a.From,b.From);
+                        if(sign==0)sign=StringComparer.OrdinalIgnoreCase.Compare(a.To,b.To);
+                    }
+                    else
+                    {
+                        var x=memory.sort==1?a.Shipped:a.Cost;
+                        var y=memory.sort==1?b.Shipped:b.Cost;
+                        if(x.HasValue!=y.HasValue)return x.HasValue?-1:1;
+                        sign=Nullable.Compare(x,y);
+                    }
+                    return sign==0?i.CompareTo(j):memory.descending?-sign:sign;
+                }
+                matches.Sort(Compare);
+                if(!reset && memory.selected!=null)
+                {
+                    int index=matches.FindIndex(i=>links[i].Key==memory.selected);
+                    if(index>=0)memory.page=index/pageSize;
+                }
+                Draw();
+            }
+            Key(tools,"clear","Reset",74,()=>{
+                search.SetValueWithoutNotify("");memory.query="";memory.mode=0;
+                memory.sort=1;memory.descending=true;Filter(true);
+            });
+            for(int i=0;i<modes.Length;i++)
+            {
+                int k=i;
+                choices[i]=Key(filters,"mode-"+modes[i].ToLowerInvariant(),modes[i],60,()=>{memory.mode=k;Filter(true);});
+            }
+            string[] keys={"route","moved","freight"};
+            for(int i=0;i<3;i++)
+            {
+                int k=i;
+                sorts[i]=Key(headings,"sort-"+keys[i],columns[i],i==0?250:86,()=>{
+                    memory.descending=memory.sort==k?!memory.descending:k!=0;
+                    memory.sort=k;Filter(true);
+                });
+            }
+            sorts[1].tooltip="Estimated weekly shipments, smoothed over time. A dash means no estimate.";
+            sorts[2].tooltip="Freight per unit in your currency, excluding tariffs. A dash means no quote.";
+            search.RegisterValueChangedCallback(e=>{memory.query=e.newValue??"";Filter(true);});
+            void Draw()
+            {
+                rows.Clear();detail.Clear();
+                int pages=(matches.Count+pageSize-1)/pageSize;
+                memory.page=Mathf.Clamp(memory.page,0,Math.Max(0,pages-1));
+                int start=memory.page*pageSize,end=Math.Min(start+pageSize,matches.Count);
+                previous.SetEnabled(start>0);next.SetEnabled(end<matches.Count);
+                paging.style.display=pages>1?DisplayStyle.Flex:DisplayStyle.None;
+                position.text=$"Page {memory.page+1:N0} of {pages:N0}";
+                count.text=$"{matches.Count:N0} of {links.Count:N0} routes   ·   Weekly average   ·   Freight per unit";
+                for(int i=0;i<choices.Length;i++)MarketTab(choices[i],memory.mode==i);
+                for(int i=0;i<3;i++)
+                {
+                    sorts[i].text=columns[i]+(memory.sort==i?(memory.descending?" ↓":" ↑"):"");
+                    MarketTab(sorts[i],memory.sort==i);
+                }
+                if(matches.Count==0)
+                {
+                    Text(rows,"No matching routes. Reset to show all routes.",14);return;
+                }
+                int selected=start;
+                for(int i=start;i<end;i++)if(links[matches[i]].Key==memory.selected)selected=i;
+                var picked=links[matches[selected]];
+                memory.selected=picked.Key;
+                for(int i=start;i<end;i++)
+                {
+                    var r=links[matches[i]];
+                    var line=BarBox(rows,422,0);
+                    line.style.minHeight=42;
+                    line.name="freight-route-"+(i-start);
+                    MarketSurface(line);
+                    if(i==selected){line.style.backgroundImage=Lacquer();Edge(line,Brass,1,2);}
+                    GoodsPicture(line,r.Good,25);
+                    var route=BarBox(line,225,0,false);
+                    route.style.paddingTop=2;
+                    route.style.paddingBottom=4;
+                    string places=r.From+" → "+r.To;
+                    string cargo=r.Cargo+" · "+ModeText(r.ModeMask);
+                    var endpoints=ShippingText(route,places,222,13,false,BarIvory);
+                    endpoints.style.whiteSpace=WhiteSpace.Normal;
+                    endpoints.style.textOverflow=TextOverflow.Clip;
+                    var description=ShippingText(route,cargo,222,11,false,ShippingMuted);
+                    description.style.whiteSpace=WhiteSpace.Normal;
+                    description.style.textOverflow=TextOverflow.Clip;
+                    ShippingText(line,Moved(r.Shipped),83,13,true);
+                    ShippingText(line,Cost(r.Cost),83,13,true,BarGold);
+                    BarAction(line,places+"\n"+cargo+"\nTrader · "+r.Trader,()=>{memory.selected=r.Key;Draw();});
+                }
+                detail.style.marginTop=5;
+                detail.style.backgroundColor=(Color)new Color32(26,33,37,245);
+                Edge(detail,Brass,1,3);
+                detail.style.paddingLeft=detail.style.paddingRight=7;
+                var title=ShippingText(detail,picked.From+" → "+picked.To,401,15,false,BarGold);
+                title.style.whiteSpace=WhiteSpace.Normal;
+                var summary=ShippingText(detail,picked.Cargo+" · "+ModeText(picked.ModeMask)+" · "+picked.Trader,401,13);
+                summary.style.whiteSpace=WhiteSpace.Normal;
+                Text(detail,$"{Moved(picked.Shipped)} moved per week   ·   {Cost(picked.Cost)} freight per unit",13);
+                Key(detail,"good","Open "+picked.Cargo,401,()=>Navigate("good",picked.Good));
+                Decorate(rows);Decorate(detail);
+            }
+            Filter(false);
+        }
+
         void FreightPanel(VisualElement panel,JObject view)
         {
             string Icon(string kind)=>kind switch{"haulage"=>"ui-ic-wagon","railfreight"=>"ui-ic-rail",_=>"ui-ic-ship"};
             var needs=view["needs"];
             double refused=needs.Sum(x=>(double)x["goods"]);
-            ShippingHead(panel,refused<.5?"ui-ic-check":"ui-ic-wagon",refused.ToString("N0"),
-                refused<.5?"nothing turned away for lack of freight":"goods turned away a week",
-                $"Recent weekly average in your states. Build orders appear under Coming next week. Other nations turned away {(double?)view["other"]??0:N0} goods.");
             string[] order={"port","haulage","railfreight","shipping"};
             string Help(string kind)=>kind switch {
                 "port"=>"Port full · Each level can handle 40 goods a week.",
@@ -299,7 +487,11 @@ namespace Ledger.Player
             };
             var kinds=needs.GroupBy(x=>(string)x["kind"]).Where(g=>g.Sum(x=>(double)x["goods"])>=.5)
                 .OrderBy(g=>Array.IndexOf(order,g.Key)).ToList();
-            if(kinds.Count>0)
+            ShippingHead(panel,refused<.5?"ui-ic-check":Icon((string)needs.First()["kind"]),refused.ToString("N0"),
+                refused<.5?"nothing turned away for lack of freight":
+                "goods turned away a week"+(kinds.Count==1?" · "+needs.First()["word"]:""),
+                $"Recent weekly average in your states. Build orders appear under Coming next week. Other nations turned away {(double?)view["other"]??0:N0} goods.");
+            if(kinds.Count>1)
             {
                 var tiles=BarBox(panel,422,64);
                 foreach(var group in kinds)
@@ -328,7 +520,7 @@ namespace Ledger.Player
                 button.SetEnabled(!session.Ended);
                 button.RegisterCallback<ClickEvent>(e=>e.StopPropagation());
             }
-            ShippingTabs(panel,new[]{"Bottlenecks","Routes","Debug"},(body,tab)=>{
+            ShippingTabs(panel,new[]{"Overview","Transport Network","Debug"},(body,tab)=>{
                 if(tab==0)
                 {
                     if(!needs.Any())
@@ -336,13 +528,32 @@ namespace Ledger.Player
                         ShippingClear(body,"None of your states turns goods away for lack of freight.");
                         return;
                     }
+                    var ranked=needs.GroupBy(x=>(string)x["state"]).Select(g=>g.Sum(x=>(double)x["goods"]))
+                        .OrderByDescending(q=>q).Take(6).ToList();
+                    var summary=BarBox(body,422,32);
+                    summary.name="freight-needs";
+                    MarketFold(summary);
+                    ShippingText(summary,$"  Top {ranked.Count} {(ranked.Count==1?"state":"states")} · {ranked.Sum()/refused:P1}",217,14,false,BarIvory);
+                    int count=view["detours"].Count();
+                    ShippingText(summary,count==0?"No road diversions":"See road diversions in Network",200,12,true,ShippingMuted);
+                    summary.tooltip="Local freight shortages can stop goods even when no traffic is diverted to roads.";
+                    BarText(body,"Local bottlenecks",15,BarGold).style.marginTop=4;
+                    int number=0;
                     ShippingTable(body,"needs",needs,(root,x)=>{
                         string kind=(string)x["kind"],name=(string)x["name"],state=(string)x["state"],type=(string)x["build"];
                         int levels=(int)x["levels"],blocked=(int)x["blocked"];
                         ShippingRow(root,"need:"+kind+":"+state+":"+name,name+" · "+x["word"],line=>{
+                            line.name="freight-need-"+number++;
                             StateLink(line,name,state,135,wrap:true);
-                            ShippingText(line,$"{(double)x["goods"]:N0}",100,14,true);
-                            var cause=BarBox(line,76,28);
+                            double share=(double)x["goods"]/refused;
+                            var track=BarBox(line,42,6);
+                            track.style.backgroundColor=Dark;
+                            var fill=BarBox(track,0,6);
+                            fill.style.width=(float)(42*share);
+                            fill.style.backgroundColor=BarGold;
+                            ShippingText(line,share.ToString("P1"),56,12,true,BarGold);
+                            ShippingText(line,$"{(double)x["goods"]:N0}",65,14,true);
+                            var cause=BarBox(line,38,28);
                             cause.style.justifyContent=Justify.Center;
                             cause.tooltip=Help(kind);
                             Art(cause,Icon(kind),21,21);
@@ -353,8 +564,20 @@ namespace Ledger.Player
                                 Art(mark,blocked>0?"ui-ic-lock":"ui-ic-check",18,18);
                             }
                         },card=>{
-                            Text(card,"Cause   ·   "+x["word"],14,true).tooltip=Help(kind);
-                            if(kind!="port" && (double)x["short"]>=.5)Text(card,$"Short by {(double)x["short"]:N0} freight a week.",14);
+                            card.style.paddingLeft=card.style.paddingRight=6;
+                            card.style.backgroundColor=(Color)new Color32(26,33,37,245);
+                            Edge(card,Brass,1,3);
+                            var banner=BarBox(card,404,0);
+                            banner.style.minHeight=48;
+                            Art(banner,BuildingPaintingKey(type),42,42).style.marginRight=7;
+                            var title=ShippingText(banner,name+" · "+x["word"],351,15,false,BarGold);
+                            title.style.whiteSpace=WhiteSpace.Normal;
+                            Text(card,Help(kind),13);
+                            if(kind!="port" && (double)x["short"]>=.5)
+                            {
+                                string service=kind=="haulage"?"Haulage":kind=="shipping"?"Shipping":"Rail freight";
+                                Text(card,$"{service} needed · {(double)x["short"]:N0} extra per week (service units)",14);
+                            }
                             Text(card,$"To build   ·   {levels} × {x["buildName"]}",14);
                             Text(card,$"Coming   ·   {x["coming"]}      Room   ·   {((int?)x["room"])?.ToString("N0")??"no limit"}",14)
                                 .tooltip="Coming includes levels under construction and in the queue. Room is the remaining level allowance.";
@@ -363,12 +586,15 @@ namespace Ledger.Player
                             if((int)x["idle"]>0)Text(card,$"{x["idle"]} idle · Staff these levels first",14,true);
                             if(levels>1)Queue(card,"Build 1 only",type,state,1,$"Queue one {x["buildName"]} level in {name}");
                         });
-                    },("     State",157,false,"State",x=>(string)x["name"]),("Turned away",100,true,"Recent weekly average",x=>(double)x["goods"]),
-                      ("Cause",76,false,"Freight constraint",x=>Array.IndexOf(order,(string)x["kind"])),("Build",65,true,"Levels to build",x=>(int)x["levels"]));
+                    },("     State",157,false,"State",x=>(string)x["name"]),("Share",98,true,"Share of all goods turned away in your states",x=>(double)x["goods"]),
+                      ("Goods",65,true,"Goods turned away per week",x=>(double)x["goods"]),
+                      ("Type",38,false,"Freight constraint",x=>Array.IndexOf(order,(string)x["kind"])),("Build",64,true,"Levels to build",x=>(int)x["levels"]));
                 }
                 else if(tab==1)
                 {
-                    if(!view["detours"].Any()){ShippingClear(body,"No route is over capacity.");return;}
+                    FreightNetwork(body,view);
+                    if(!view["detours"].Any()){ShippingClear(body,"No recorded diversions onto roads.");return;}
+                    Text(body,"Largest road diversions",15,true);
                     ShippingTable(body,"detours",view["detours"],(root,x)=>{
                         ShippingRow(root,"road:"+x["fromId"]+":"+x["toId"],"Over capacity · The rest goes by road at a higher cost",line=>{
                             Art(line,"ui-ic-rail",20,20);

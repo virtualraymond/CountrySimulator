@@ -64,6 +64,7 @@ namespace Ledger.Simulation
         internal double ExpTariff { get => amounts.ExpTariff; set { amounts.ExpTariff=value; amounts.Present|=Field.ExpTariff; } }
         internal double ImpSub { get => amounts.ImpSub; set { amounts.ImpSub=value; amounts.Present|=Field.ImpSub; } }
         internal double SeaUnits { get => amounts.SeaUnits; set { amounts.SeaUnits=value; amounts.Present|=Field.SeaUnits; } }
+        internal double? FreightQuote => Has(Field.FreightUnit) ? FreightUnit : (double?)null;
         internal double FreightUnit { get => amounts.FreightUnit; set { amounts.FreightUnit=value; amounts.Present|=Field.FreightUnit; } }
         internal double Conv { get => amounts.Conv; set { amounts.Conv=value; amounts.Present|=Field.Conv; } }
         internal double FreightWait { get => amounts.FreightWait; set { amounts.FreightWait=value; amounts.Present|=Field.FreightWait; } }

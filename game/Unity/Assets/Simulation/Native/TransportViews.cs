@@ -43,9 +43,51 @@ namespace Ledger.Simulation
         static readonly string[] Builds={"wagonyard","railway","port","port"};
         static readonly string[] Modes={"road","river","canal","rail","coast","sea"};
 
+        // A compact report snapshot. Never carry mutable settlement rows or their paths to the UI.
+        public readonly struct FreightLink
+        {
+            public readonly string Key,From,To,Cargo,Good,Trader;
+            public readonly int ModeMask;
+            public readonly double? Shipped,Cost;
+            internal FreightLink(TradeRow r,GameTables t,int destination,double[] par,int player)
+            {
+                string Place(int end)=>end>=0?Name(t["states"][end]):
+                    t.Has("overseas_regions") && ~end<t["overseas_regions"].Count?Name(t["overseas_regions"][~end]):"Overseas";
+                From=Place(r.Src);To=Place(r.Dst);
+                Cargo=Name(t["goods"][r.Good]);Good=(string)t["goods"][r.Good]["id"];
+                Trader=Name(t["nations"][r.Nation]);
+                Key=r.Key??NativeRoutes.Key(t,r.Nation,r.Src,r.Dst,r.Good);
+                Shipped=r.Avg;
+                Cost=r.FreightQuote*Tariffs.FxRate(par,destination,player);
+                int mask=r.Path?.Sea==null?0:1<<RouteUnits.Sea;
+                if(r.Path?.Modes!=null)
+                    foreach(int mode in r.Path.Modes)
+                        if((uint)mode<Modes.Length)mask|=1<<mode;
+                ModeMask=mask;
+            }
+        }
+
+        static void ReadNetwork(NativeWorld w,int n,GameTables t,JObject view)
+        {
+            var links=new List<FreightLink>();
+            var ownership=w.Column(w.State["states"]["nation"]);
+            int Owner(int state)=>state<0?Tariffs.Gold:NativeWorld.IntegerAt(ownership,state);
+            var par=w.State["nations"]["par"] is JObject marker?D(w,marker):null;
+            // Same live and national filters as TradeViews. Freight includes domestic shipments.
+            foreach(var r in TradeRows.Get(w))
+            {
+                if(!(r.Flow>0) || !string.IsNullOrEmpty(r.Blocked))continue;
+                int to=Owner(r.Dst);
+                if(r.Nation==n || to==n || Owner(r.Src)==n)
+                    links.Add(new FreightLink(r,t,to,par,n));
+            }
+            view.AddAnnotation(links);
+        }
+
         static void Freight(NativeWorld w,int n,GameTables t,Recipes recipes,JObject view)
         {
             var state=w.State;
+            ReadNetwork(w,n,t,view);
             var legs=state["legs"];
             var needs=new List<JObject>();
             var detours=new List<JObject>();
