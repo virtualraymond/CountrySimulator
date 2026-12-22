@@ -1,12 +1,12 @@
 # Code map: tools, tests and scenarios
 
-Use the guarded game folder. Check what is present before selecting a project. Use Node 24 and .NET 8 for native checks.
+Use the private game folder. Check what is present before selecting a project. Use Node 24 and .NET 8 for native checks.
 
 [Code map](CODE.md) · [Unity](#unity) · [package.json scripts](#packagejson-scripts) · [tools](#tools-one-line-per-script) · [tests](#tests-nodetest) · [scenarios](#scenarios) · [tutorial](#tutorial) · [Where is](#where-is)
 
 ## Documentation tools
 
-- [Search the script inventory](tool-inventory.md) by path, symbol, consumer or test across the guarded checkout, desktop project and Perf. The [drift checker](../runs/Documentation-audit/drift.py) and [tests](../runs/Documentation-audit/test_drift.py) cover script registration. Keep this page and the inventory aligned when tools change.
+- [Search the script inventory](tool-inventory.md) by path, symbol, consumer or test across the private checkout, desktop project and Perf. The [drift checker](../runs/Documentation-audit/drift.py) and [tests](../runs/Documentation-audit/test_drift.py) cover script registration. Keep this page and the inventory aligned when tools change.
 
 - [audit.py](../runs/Documentation-audit/audit.py) inventories Markdown routes, skill links and imports from both instruction trees. See the [Documentation audit](../runs/Documentation-audit/README.md) for usage and limits.
 
@@ -15,7 +15,7 @@ Use the guarded game folder. Check what is present before selecting a project. U
 - `Unity/Assets/Interface/*` contains screens and styling. `Unity/Assets/*.tss` selects the theme when present. `Unity/Assets/RealEarth/*` handles geography, camera and rendering.
 - `Unity/Assets/Editor/*` contains editor automation. `Unity/Tools/*` prepares content and `Unity/Parity/*` compares implementations. See `Unity/Parity/EarthPerformance.md` for isolated Chrome and IL2CPP measurements, autosave checks and the two-year growth report.
 - For full campaign profiling, open [the player workflow](../workflows/unity-tick-trace.md#whole-player-workflow) and `Unity/MethodProfiler/PLAYER.md`. Use `player_stage.py` and `player_launch.ps1` for new sessions. Use `player_report.py` on a copied capture to read frame intervals, UI waits and method names offline.
-- `Unity/MethodProfiler/*` stages Standard and Deep method profiling, compares hashes and reads captures offline. See `Unity/MethodProfiler/README.md` in the guarded checkout for commands, fixtures and schema.
+- `Unity/MethodProfiler/*` stages Standard and Deep method profiling, compares hashes and reads captures offline. See `Unity/MethodProfiler/README.md` in the private checkout for commands, fixtures and schema.
 - `Unity/*Checks/*` groups native probes by project. `tests/unity.test.js` runs ClockChecks and EarthChecks during submission. Run `node tools/verify.mjs --native ClockChecks` or substitute an installed project name. The runner prefers its check.mjs driver and otherwise runs the .NET project in Release. Check content and argument requirements first. Use Unity/Handoff/VERIFY.md where available for specialized checks.
 - Smoke checks cover timing and geography. Verify affected screens and simulation behavior separately. Browser checks supply reference evidence only.
 

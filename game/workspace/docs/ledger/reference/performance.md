@@ -32,9 +32,9 @@ Console .NET checks used Real Earth, USA and seed 1 for two weeks, with eight re
 
 ## Method profiling
 
-The method profiler reached master at `6f2cef84` and the settlement report fixes at `ce87e3e4`. It uses separate Standard and Deep IL2CPP builds. Follow `Unity/MethodProfiler/README.md` in the guarded checkout for build isolation, workload definitions, CSV and JSON exports and the interactive offline report. Compare matched hashes, report overhead without a threshold and use clean builds for speed claims. See the [method profiler checks and saved inputs](../runs/Method-profiling/README.md), [Standard report](../runs/Method-profiling/verified/standard/report.html) and [Deep report](../runs/Method-profiling/verified/deep/report.html).
+The method profiler reached master at `6f2cef84` and the settlement report fixes at `ce87e3e4`. It uses separate Standard and Deep IL2CPP builds. Follow `Unity/MethodProfiler/README.md` in the private checkout for build isolation, workload definitions, CSV and JSON exports and the interactive offline report. Compare matched hashes, report overhead without a threshold and use clean builds for speed claims. See the [method profiler checks and saved inputs](../runs/Method-profiling/README.md), [Standard report](../runs/Method-profiling/verified/standard/report.html) and [Deep report](../runs/Method-profiling/verified/deep/report.html).
 
-Start with the [worked 104-week analysis](../runs/Earth-104-20pct/README.md#reuse). For an offline example copy the entire [four-week Deep folder](../runs/Method-profiling/verified/deep/run.json) to a writable directory. Set `$run` to the copy. From the guarded game folder use Python 3.12+.
+Start with the [worked 104-week analysis](../runs/Earth-104-20pct/README.md#reuse). For an offline example copy the entire [four-week Deep folder](../runs/Method-profiling/verified/deep/run.json) to a writable directory. Set `$run` to the copy. From the private game folder use Python 3.12+.
 
     python -B Unity/MethodProfiler/report.py "$run"
 

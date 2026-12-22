@@ -1,6 +1,6 @@
 # Real Earth 1836 local preview
 
-Run from the guarded game directory on Windows with Node 24, .NET 8 and a local Victoria 3 installation. Only the standalone generator reads installed history. Never commit its raw inputs, local output or generated player. Keep the installed game, ordinary campaigns and checked-in Earth data intact. Use fresh output directories. Follow STATUS for packaging, builds and game time.
+Run from the private game directory on Windows with Node 24, .NET 8 and a local Victoria 3 installation. Only the standalone generator reads installed history. Never commit its raw inputs, local output or generated player. Keep the installed game, ordinary campaigns and checked-in Earth data intact. Use fresh output directories. Follow STATUS for packaging, builds and game time.
 
 ## Generate and compare
 

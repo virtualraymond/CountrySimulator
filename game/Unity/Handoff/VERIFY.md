@@ -2,11 +2,10 @@
 
 ## Safe restart
 
-Use PowerShell from the repository after the required reading. The guard returns a game folder. Open that folder before tests and edits. Inspect your branch before bringing in the previous private tip. If the guard starts you on newer v2, keep later browser changes identifiable and compare the merge against the tested baseline. Do not reset an existing checkout or overwrite another session.
+Use PowerShell from the repository after the required reading. Open the game folder in your isolated checkout before tests and edits. Inspect your branch before bringing in the previous private tip. If your checkout starts on a newer master, keep later browser changes identifiable and compare the merge against the tested baseline. Do not reset an existing checkout or overwrite another session.
 
 ```powershell
-python "$HOME/lon/.ledger/guard.py" start $env:CODEX_THREAD_ID "Private Unity continuation, assigned files"
-# Set-Location to the returned game folder.
+git rev-parse --show-toplevel
 git status -sb
 git log -1 --oneline session/ledger-093c07c5be6c322c
 git merge-base HEAD session/ledger-093c07c5be6c322c
@@ -73,4 +72,4 @@ Verify fresh timestamps for LedgerOpening.json, LedgerDaily.json, LedgerWeekly.j
 
 ## Closing future private work
 
-Run `git diff --check`, `node tools/coverage.mjs --changed` and the applicable project checks before committing. Stage only assigned files, including new Unity script metadata. Confirm the commit and a clean tree. Use `python "$HOME/lon/.ledger/guard.py" private $env:CODEX_THREAD_ID` in the guarded folder for a private-only task. Leave live v2 untouched.
+Run `git diff --check`, `node tools/coverage.mjs --changed` and the applicable project checks before committing. Stage only assigned files, including new Unity script metadata. Confirm the commit and a clean tree. Keep private experiments on the assigned branch. Leave live v2 untouched.
