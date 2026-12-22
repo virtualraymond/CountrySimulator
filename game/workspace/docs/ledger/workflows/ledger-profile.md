@@ -1,6 +1,6 @@
 # Diagnose a slowdown
 
-Only Raymond initiates and batches performance tests, profiling, traces and performance comparisons. Never start them automatically, including during delegated work or close-out. Use saved evidence and label unmeasured effects as estimates.
+Raymond owns playtesting. Run simulations (including balancing), full UI captures, comparison tests, performance tests, profiling and traces only in batches Raymond directly requests. Never launch them automatically, including for debugging, review or close-out. Default to static analysis and saved evidence. Label estimates clearly.
 
 ## Choose the clock that matches the complaint
 

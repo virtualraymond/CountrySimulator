@@ -3,13 +3,15 @@ name: unity-tick-trace
 description: Trace whole Unity player sessions, UI input, frame gaps and simulation stalls. Read saved evidence or run only the batch Raymond requests, including Standard and Deep method profiles, allocation samples, workload counters and weekly stage traces.
 ---
 
-Only Raymond initiates and batches performance tests, profiling, traces and performance comparisons. Never start them automatically, including during delegated work or close-out. Use saved evidence and label unmeasured effects as estimates.
+Raymond owns playtesting. Only Raymond initiates and batches performance tests, profiling, traces and runtime comparisons. Never launch them automatically, even for debugging, review or close-out. Default to static analysis and saved evidence. Label unmeasured effects as estimates.
 
 Start with [profiling](../ledger-profile/SKILL.md), the [performance reference](../../../docs/ledger/reference/performance.md) and [worked Earth trial](../../../docs/ledger/runs/Earth-104-20pct/README.md).
 
 Follow the [capture, allocation and trace interpretation workflow](../../../docs/ledger/workflows/unity-tick-trace.md). See [legacy stage traces](GUIDE.md) for the local reader.
 
 ## Whole player capture
+
+For Raymond’s own sessions use [Play and Profile](../../../docs/ledger/runs/Play-and-profile/README.md). Its installed manual reader includes all observed methods from closed intervals. Keep free play separate from scheduled timing comparisons.
 
 Read the [campaign instructions](../../../docs/ledger/workflows/unity-tick-trace.md#whole-player-workflow) and `Unity/MethodProfiler/PLAYER.md` in the private game folder. Use the [saved capture](../../../docs/ledger/runs/Method-profiling/README.md#whole-player-capture) before considering another launch.
 

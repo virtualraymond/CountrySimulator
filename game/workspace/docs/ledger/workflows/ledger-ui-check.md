@@ -1,8 +1,10 @@
 # UI checks and completion
 
-Raymond authorizes autonomous UI implementation and validation throughout the current Victoria 3 parity effort. The assignment owner schedules and runs authorized in-game UI checks and reviews the evidence. Gameplay and simulation permissions remain unchanged. Outside this effort Raymond handles UI testing unless he explicitly delegates specific checks.
+Raymond owns playtesting. Run simulations (including balancing), full UI captures, comparison tests, performance tests, profiling and traces only in batches Raymond directly requests. Never launch them automatically, including for debugging, review or close-out. Default to static analysis and saved evidence. Label estimates clearly.
 
-Apply the following instructions only within the authorized scope. Start with [UI progress and remaining items](../reference/ui/verification.md). Reuse passing evidence only for unaffected behavior. Check uncovered actions and affected regressions first. After each check, update `workspace/docs/ledger/reference/ui/verification.md` in the private game folder, submit and synchronize the desktop copy with the tested revision, scope, result and remaining items. Keep unresolved fixes, visual-only evidence and untested controls separate. Move only verified outcomes to the completed section.
+Autonomous UI implementation continues for Victoria 3 parity. The owner reviews captures and playtest evidence from Raymond. UI assignments do not authorize interactive runs.
+
+Apply the following instructions only within the authorized scope. Start with [UI progress and remaining items](../reference/ui/verification.md). Reuse passing evidence only for unaffected behavior. Check uncovered actions and affected regressions first. After each check, update `workspace/docs/ledger/reference/ui/verification.md` in the private game folder, integrate on master and synchronize the desktop copy with the tested revision, scope, result and remaining items. Keep unresolved fixes, visual-only evidence and untested controls separate. Move only verified outcomes to the completed section.
 
 Prefer [Real Earth](../SETUP.md#test-map-selection) for representative UI evidence when the map is optional. Preserve requested maps and the scenarios needed to reproduce each assigned state. This preference does not authorize extra gameplay.
 
@@ -36,11 +38,11 @@ Outside this effort present each proposed UI change with existing matched screen
 
 ## Checks
 
-For Unity trace the C# screen through its order handler and refreshed reader. Run the relevant installed project with `node tools/verify.mjs --native PROJECT` after checking its inputs. Verify the action and result in Unity and inspect the native capture per victoria-3-ui. Use --screen only for browser reference evidence.
+For Unity trace the C# screen through its order handler and refreshed reader. For final automated correctness checks only, have the lead run the affected installed project with `node tools/verify.mjs --native PROJECT` after checking its inputs. Verify the action and result from Unity evidence and inspect the native capture per victoria-3-ui. Use --screen only for browser reference evidence.
 
 For the browser reference run `node tools/verify.mjs --screen market` with the screen name. Inspect matched test paths with `--json`. Add a focused test when coverage is missing. Check the route from the displayed problem to the player action and a visible result, including empty or disabled states, labels, numerical breakdowns and explanations.
 
-Leave unrelated play-throughs to Raymond. Inspect affected screens for overlap, truncation and inaccessible controls. The automated tests do not supply visual evidence. Use the project’s existing UI tests directly on branches without verify.mjs. Update tests, worker readers and relevant skills together when the screen contract changes.
+Leave all playtesting to Raymond. Use existing captures and report missing states. Inspect affected screens for overlap, truncation and inaccessible controls. The automated tests do not supply visual evidence. Use the project’s existing UI tests directly on branches without verify.mjs. Update tests, worker readers and relevant skills together when the screen contract changes.
 
 ## UI completion
 
@@ -78,7 +80,7 @@ After `ui-start` and before dividing the work, the owner maps Raymond’s origin
 
 Check `assignment_states` in `ui-status` against the request. Registration is additive. Add missing and newly discovered states with the same command. Screen and state must match as a pair, ignoring only surrounding whitespace and case. Preserve the full assignment across handoffs.
 
-The owner coordinates checks through STATUS.md. Compare every layer of each current 3840 × 2160 Unity capture for every assigned state against the reference required by its evidence category. Ignore mod-specific elements. Use original art for visual and functional parity. Inspect the surfaces beneath controls, material, texture, gradient, lighting, borders, trim, bevels, shadows, icons, arrows, typography, spacing, centering and density. Walk each actual player path from entry through the action, visible response, underlying game result and return. Verify disabled reasons, persistence and recovery where applicable. Fix every UI discrepancy and repeat affected comparisons and actions after changes. Keep missing mechanics and their effects in `mechanical_dependencies`. Never simulate their presence, excuse a UI defect as a dependency or claim the missing behavior passed.
+The owner coordinates checks through STATUS.md. Compare every layer of each current 3840 × 2160 Unity capture for every assigned state against the reference required by its evidence category. Ignore mod-specific elements. Use original art for visual and functional parity. Inspect the surfaces beneath controls, material, texture, gradient, lighting, borders, trim, bevels, shadows, icons, arrows, typography, spacing, centering and density. Review evidence from Raymond for each actual player path from entry through the action, visible response, underlying game result and return. Verify disabled reasons, persistence and recovery where applicable. Fix every UI discrepancy and recheck failed comparisons with updated evidence after changes. Keep missing mechanics and their effects in `mechanical_dependencies`. Never simulate their presence, excuse a UI defect as a dependency or claim the missing behavior passed.
 
 Follow simulation permissions and notices. Only active profiling opens a timing window. During that window only other profiling and compilation wait. All other work, including play and standalone linking, can continue. Split mixed commands by actual phase and defer only the affected phases.
 
