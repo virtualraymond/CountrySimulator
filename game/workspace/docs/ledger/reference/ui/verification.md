@@ -788,3 +788,11 @@ The [paused USA check](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/20
 **Building Registry.** The [paused day-zero USA check on 6ac73d3e](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a29734-2692-73b3-a7b3-92105f5a0d9f/registry-weekly-03/check.log) used historical Earth data d14ca052725b7b70. The owner reported unchanged clock, inbox and slots with no orders. The [Registry images](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a29734-2692-73b3-a7b3-92105f5a0d9f/registry-weekly-03/images/) cover uniform Grain 30 and Fertiliser 5, Iron-frame construction at 5 per capacity and 12 mixed livestock sites. The owner confirmed that “Tools × 10” and “Run 40%” each stay together after the wrapping fix.
 
 All 13 law and 44 Registry captures measured 3840 × 2160. Both checks cover private revisions. Full visual parity remains open.
+
+## Missing transport in Trade, Market, Freight and map · 21 Dec 2026 · Raymond approved
+
+Checked at `2e04128e` on Real Earth USA, week 26, paused, 3840 × 2160. The [13 captures, player logs and evidence file](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/649871dd-4ca4-430f-a310-afb384010430/transport-signals/) cover eight Ledger-specific states: blocked trade tallies, a route without transport, a route with full freight, the Domestic shortfall row and menu, Market Unfilled, Freight and the bottleneck map.
+
+- Pressing Build on a No transport route recorded one wagon yard order for Delaware, and Construction listed it.
+- Freight full was checked on an edited copy of the save. No state had full carriers in the original.
+- Raymond approved the screens for delivery from five screenshots. The UI coordinator chat was archived, so `ui-approve` and `ui-verify` were not run. This is not a parity signoff.
