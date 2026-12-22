@@ -1295,7 +1295,8 @@ namespace Ledger.Player
                         ButtonFor(links,"Orders",()=>{chosen=index;memory.good=keys[chosen];memory.filter=filterSelection=true;Orders();});
                         ButtonFor(links,"Tariffs",()=>{chosen=index;memory.good=keys[chosen];memory.filter=filterSelection=true;Tariffs();});
                         ButtonFor(links,"Shipments",()=>{chosen=index;memory.good=keys[chosen];memory.filter=filterSelection=true;Routes();});
-                        if(quotes.Count==0)Text(details,"No route reaches this market by road, river, rail or port.");
+                        if(quotes.Count==0)Text(details,item["at"]==null?"Made and used in the same state. It is never traded between states."
+                            :"No other market can be reached or "+(imp?"offers":"buys")+" it. Goods move between your connected states and land neighbours; crossing water needs a working port on both sides.");
                         if((string)item["at"] is string at)Text(details,(imp?"Into ":"Out of ")+State(at),13,true);
                         string Party(JToken q)=>(string)q["partner"] is string partner && partner!=nation
                             ?Country(partner):(string)q[imp?"from":"to"];
