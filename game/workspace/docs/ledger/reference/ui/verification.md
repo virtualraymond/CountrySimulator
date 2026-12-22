@@ -12,7 +12,7 @@ At 179b37a4, [paused USA clicks and one week of construction](../../runs/UI-late
 
 ## Scoped Goods picker
 
-On `12f981b0` plus the private picker candidate, [paused USA and queue checks](../../runs/UI-latency/README.md#scoped-goods-picker) passed for state retention and repeated requests. The picker changed Grain to Potatoes within `usa` and Back restored scoped Grain. The combined paused preview also verified Local Prices row reuse, state navigation and restored sort and trade disclosure after panel eviction. Buildings, Population, Budget and Trade passed stale Back and new visit checks. Pointer interaction, live settlement, visual parity and presentation timing remain open.
+On `12f981b0` plus the private picker candidate, [paused USA and queue checks](../../runs/UI-latency/README.md#scoped-goods-picker) passed for state retention and repeated requests. The picker changed Grain to Potatoes within `usa` and Back restored scoped Grain. The combined paused preview also verified Local Prices row reuse, state navigation and restored sort and trade disclosure after panel eviction. Buildings, Population, Budget and Trade passed stale Back and new visit checks. At `76d0add5` on Plan 01 base `e2c7ad3e`, the typed rerun repeated these checks and verified rapid World → Market reselection and scoped Local Prices through an automatic step in the queue harness. Pointer interaction, live settlement in the player, visual parity and presentation timing remain open.
 
 ## Selected Goods clicks
 
