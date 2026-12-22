@@ -228,10 +228,10 @@ namespace Ledger.Player
             _=>null};
 
         // Same one-level quote and ordering as the browser's directbuild and stateRows.
-        async void DirectBuild(string type,string state=null,int size=1,bool front=false)
+        async void DirectBuild(string type,string state=null,int size=1,bool front=false,bool received=false,VisualElement receipt=null)
         {
             string title=(string)setup.Tables.Find("buildings",type)?["name"]??type;
-            void Note(string message,bool blocked)
+            void Note(string message,bool blocked,bool receiving=false)
             {
                 page.Q("build-notice")?.RemoveFromHierarchy();
                 var toast=new VisualElement{name="build-notice"};
@@ -245,16 +245,24 @@ namespace Ledger.Player
                 Text(toast,title,16,true);
                 Text(toast,message,14);
                 var links=Row(toast);
-                if(blocked)Control(links,"Choose a state",()=>{Plan(type);});
+                if(receiving)receipt=toast;
+                else if(blocked)Control(links,"Choose a state",()=>{Plan(type);});
                 else Control(links,"Construction queue",()=>Open("construction"));
                 Control(links,"Close",toast.RemoveFromHierarchy);
                 Decorate(toast);
                 page.Add(toast);
                 toast.schedule.Execute(toast.RemoveFromHierarchy).StartingIn(8000);
             }
-            if(QueueAction(()=>DirectBuild(type,state,size,front)))return;
+            if(!received && !session.Ended && FixedBuildingNote(type)==null)
+            {
+                int ahead=queuedActions.Count;
+                string message=state==null?"Order received. Choosing a site…":"Order received.";
+                if(ahead>0)message+=ahead==1?" 1 order ahead.":$" {ahead} orders ahead.";
+                Note(message,false,true);
+            }
+            if(QueueAction(()=>DirectBuild(type,state,size,front,true,receipt)))return;
             if(session.Ended){Note("Construction orders are unavailable right now.",true);return;}
-            if(FixedBuildingNote(type)!=null){Plan(type,state);return;}
+            if(FixedBuildingNote(type)!=null){receipt?.RemoveFromHierarchy();Plan(type,state);return;}
             var active=session;
             busy=true;
             try
@@ -308,7 +316,11 @@ namespace Ledger.Player
                 Note(pending,false);
             }
             catch(Exception error){if(this!=null && session==active)Note(error.Message,true);}
-            finally{Ready();}
+            finally
+            {
+                receipt?.RemoveFromHierarchy();
+                Ready();
+            }
         }
 
         Action<int> plannerPreview;

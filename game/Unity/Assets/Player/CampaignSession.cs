@@ -61,9 +61,15 @@ namespace Ledger.Player
         {
             internal readonly long day;
             internal readonly string source;
+            internal readonly bool omitHouseholds;
             internal volatile JObject result;
             internal volatile bool failed;
-            internal EarlyRequest(long day,string source) { this.day=day; this.source=source; }
+            internal EarlyRequest(long day,string source,bool omitHouseholds=false)
+            {
+                this.day=day;
+                this.source=source;
+                this.omitHouseholds=omitHouseholds;
+            }
         }
         internal volatile EarlyRequest earlyRequest;
         internal volatile bool earlyWindow;
@@ -75,7 +81,7 @@ namespace Ledger.Player
                 transaction.Next.Index!=request.day || transaction.Next.WeekEnd)return;
             try
             {
-                var report=Describe(transaction.Published,request.source);
+                var report=Describe(transaction.Published,request.source,request.omitHouseholds);
                 if(earlyRequest==request)request.result=(JObject)report.DeepClone();
             }
             catch(Exception)
@@ -292,30 +298,55 @@ namespace Ledger.Player
             latest = view;
         }
 
-        JObject Describe(NativeWorld w, string panel, bool omitHouseholds=false)
+        JObject Describe(NativeWorld w, string panel, bool omitHouseholds=false, Func<bool> stopped=null)
         {
+            void Check()
+            {
+                if(stopped?.Invoke()==true)throw new OperationCanceledException();
+            }
             bool marketPanel=panel=="market-panel";
             if(marketPanel)panel="markets";
             bool budgetOverview=panel=="budget-overview";
             if(budgetOverview)panel="budget";
+            // Let each reader finish updating its own state before stopping.
+            Check();
             var view = CampaignOverview.Read(w, nation, result, map == "earth1836" && panel == null, typedActivity: true, categories: activityCategories);
+            Check();
             status.Read(w, nation, panel, view, compact:true);
+            Check();
             markets.Read(w, nation, panel, view, includeWeekly: !marketPanel);
+            Check();
             society.Read(w, nation, panel, view);
+            Check();
             research.Read(w, nation, panel, view);
+            Check();
             transport.Read(w, nation, panel, view);
+            Check();
             diplomacy.Read(w, nation, panel, view);
+            Check();
             construction.Read(w, nation, panel, view);
+            Check();
             buildings.Read(w, nation, panel, view);
+            Check();
             budget.Read(w, nation, panel, view, omitReturns: budgetOverview);
+            Check();
             trade.Read(w, nation, panel, view);
+            Check();
             population.Read(w, nation, panel, view, omitHouseholds);
+            Check();
             context.Read(w, nation, panel, view);
+            Check();
             industry.Read(w, nation, panel, view);
+            Check();
             laws.Read(w, nation, panel, view);
+            Check();
             progress.Read(w, nation, panel, view);
             if(panel!=null && panel.StartsWith("map/",StringComparison.Ordinal))
+            {
+                Check();
                 view["mapMode"]=PopulationViews.MapMode(w,nation,panel);
+            }
+            Check();
             return view;
         }
 
@@ -327,13 +358,17 @@ namespace Ledger.Player
         public JObject Inspect(string panel) => Inspect(panel,false);
         internal JObject Inspect(string panel,bool omitHouseholds) => ReadPublished(w=>Describe(w,panel,omitHouseholds));
 
+        internal JObject Inspect(string panel,bool omitHouseholds,Func<bool> stopped) =>
+            ReadPublished(w=>Describe(w,panel,omitHouseholds,stopped),stopped);
+
         internal JArray SectorChoices(string state) =>
             ReadPublished(w=>ConstructionViews.SectorChoices(w,nation,state));
 
-        T ReadPublished<T>(Func<NativeWorld,T> read)
+        T ReadPublished<T>(Func<NativeWorld,T> read,Func<bool> stopped=null)
         {
             lock (worker)
             {
+                if(stopped?.Invoke()==true)throw new OperationCanceledException();
                 if (disposed) throw new ObjectDisposedException(nameof(CampaignSession));
                 lock (orders) reading = true;
                 try { return read(transaction.Published); }
@@ -348,7 +383,12 @@ namespace Ledger.Player
             }
         }
 
-        public int OrderVersion { get; private set; }
+        int orderVersion;
+        public int OrderVersion
+        {
+            get=>System.Threading.Volatile.Read(ref orderVersion);
+            private set=>System.Threading.Volatile.Write(ref orderVersion,value);
+        }
         public void Issue(JObject command)
         {
             if (disposed) throw new ObjectDisposedException(nameof(CampaignSession));

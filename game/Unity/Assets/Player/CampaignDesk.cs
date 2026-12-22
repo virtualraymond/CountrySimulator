@@ -22,6 +22,7 @@ namespace Ledger.Player
         // requested day, construction order or tutorial action.
         readonly System.Collections.Generic.Queue<Action> queuedActions = new System.Collections.Generic.Queue<Action>();
         volatile bool stopPlayback;
+        volatile bool actionsWaiting;
         Task activeStep = Task.CompletedTask;
         string pending;
 
@@ -143,6 +144,7 @@ namespace Ledger.Player
             if (stepping) stopPlayback = true;
             ClearEarlyRequest(true);
             queuedActions.Enqueue(action);
+            actionsWaiting=true;
             if (orderDebug && feedback?.panel != null) feedback.text = "Action queued…";
             return true;
         }
@@ -152,7 +154,12 @@ namespace Ledger.Player
             ClearEarlyRequest(true);
             busy = stepping = readingReport = false;
             if (this == null || session == null) return;
-            while (!busy && queuedActions.Count > 0) queuedActions.Dequeue()();
+            while (!busy && queuedActions.Count > 0)
+            {
+                var queued=queuedActions.Dequeue();
+                actionsWaiting=queuedActions.Count!=0;
+                queued();
+            }
             if (busy) return;
             var action = nextAction;
             nextAction = null;
@@ -192,6 +199,7 @@ namespace Ledger.Player
             shownOrders = 0;
             CancelNavigation();
             queuedActions.Clear();
+            actionsWaiting=false;
             setup = selected;
             map = maps.Children<JObject>().ToList().FindIndex(m => (string)m["id"] == setup.Map);
             nation = save.Nation;
@@ -925,6 +933,19 @@ namespace Ledger.Player
             feedback.style.backgroundColor = string.IsNullOrEmpty(feedback.text) ? Color.clear : (Color)new Color32(25,34,43,235);
         }
 
+        // Construction waits for its smaller queue report.
+        static readonly System.Collections.Generic.HashSet<string> EarlyReports = new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal) {
+            "budget-overview","market-panel","buildings","trade-summary","trade-policy",
+            "workforce","population","laws","research","ui/freight","ui/overseas",
+            "ui/radicals","ui/log","ui/gazette","verdict","history","debt","diplomacy"
+        };
+
+        static bool EarlyReport(string source)
+        {
+            int end=source.StartsWith("ui/",StringComparison.Ordinal)?source.IndexOf('|'):-1;
+            return EarlyReports.Contains(end<0?source:source.Substring(0,end));
+        }
+
         sealed class PendingEarlyReport
         {
             internal CampaignSession owner;
@@ -1085,13 +1106,13 @@ namespace Ledger.Player
             if(session==null)return;
             if(Defer(()=>ReadReport(source,show,detail,readOnlyReport,omitHouseholds),source))
             {
-                if((source is "budget-overview" or "market-panel") && stepping && automaticStep && !activeStep.IsCompleted &&
+                if(EarlyReport(source) && (source!="buildings" || readOnlyReport) && stepping && automaticStep && !activeStep.IsCompleted &&
                    detail==null && refreshVisit==null && !goingBack && queuedActions.Count==0 &&
                    EarlyOrdersMatch(source) && !session.DisplayDay.WeekEnd)
                 {
                     // Own the deferred navigation while preparing its normal artwork.
                     // Ready restores the original action if the worker misses this frame.
-                    var request=new CampaignSession.EarlyRequest(session.DisplayDay.Index,source);
+                    var request=new CampaignSession.EarlyRequest(session.DisplayDay.Index,source,omitHouseholds);
                     pendingEarlyReport=new PendingEarlyReport{owner=session,request=request,step=activeStep,
                         orders=session.OrderVersion,version=++navigationVersion,fallback=nextAction,show=show};
                     nextAction=null;
@@ -1106,6 +1127,8 @@ namespace Ledger.Player
             var reload=refreshVisit;
             int orders=active.OrderVersion;
             long day=active.DisplayDay.Index;
+            bool Stopped()=>System.Threading.Volatile.Read(ref navigationVersion)!=version ||
+                System.Threading.Volatile.Read(ref nextAction)!=null || actionsWaiting || active.OrderVersion!=orders;
             var cache=reportCache;
             int slot=detail!=null ? -1 : source switch {
                 "budget"=>0, "budget-overview"=>1,
@@ -1121,19 +1144,26 @@ namespace Ledger.Player
                 JObject view;
                 try
                 {
+                    JObject fresh=null;
                     var reportTask=Task.Run(()=>{
-                        if(System.Threading.Volatile.Read(ref navigationVersion)!=version ||
-                            System.Threading.Volatile.Read(ref nextAction)!=null)return null;
-                        if(slot>=0)
+                        try
                         {
-                            ref var entry=ref cache[slot];
-                            if(entry.data==null || entry.day!=day || entry.orders!=orders)
-                                entry=new ReportSnapshot{day=day,orders=orders,data=active.Inspect(source)};
-                            return slot is 2 or 3 ? entry.data : (JObject)entry.data.DeepClone();
+                            if(Stopped())return null;
+                            if(slot>=0)
+                            {
+                                var entry=cache[slot];
+                                var data=entry.data;
+                                if(data==null || entry.day!=day || entry.orders!=orders)
+                                    data=fresh=active.Inspect(source,false,Stopped);
+                                if(Stopped())return null;
+                                return slot is 2 or 3 ? data : (JObject)data.DeepClone();
+                            }
+                            var report=active.Inspect(source,omitHouseholds,Stopped);
+                            if(Stopped())return null;
+                            var selected=detail?.Invoke(report);
+                            return selected==null?report:active.Inspect(selected,false,Stopped);
                         }
-                        var report=active.Inspect(source,omitHouseholds);
-                        var selected=detail?.Invoke(report);
-                        return selected==null?report:active.Inspect(selected);
+                        catch(OperationCanceledException){return null;}
                     });
                     // Queue the report first. The directory shares the pool with just one decoder.
                     art?.Start(source=="buildings");
@@ -1147,6 +1177,7 @@ namespace Ledger.Player
                         if(reload==null)nextAction=()=>ReadReport(source,show,detail,readOnlyReport,omitHouseholds);
                         return;
                     }
+                    if(fresh!=null)cache[slot]=new ReportSnapshot{day=day,orders=orders,data=fresh};
                 }
                 catch(Exception) when(nextAction!=null)
                 {
@@ -1185,11 +1216,19 @@ namespace Ledger.Player
             }
         }
 
-        void Open(string name,string state=null)
+        string ReportSource(string name,string state=null)
         {
+            if(name=="interests")return "laws";
+            if(ExtraPages.Contains(name))return "ui/"+name+"|"+state;
             bool overview=name=="trade" && (string.IsNullOrEmpty(state) || state is "foreign" or "domestic" ||
                 state.StartsWith("foreign:",StringComparison.Ordinal) || state.StartsWith("domestic:",StringComparison.Ordinal));
-            var source=overview ? "trade-summary" : name=="budget" && state==null && lastBudgetTab!=3 ? "budget-overview" : PanelSource(name,state);
+            return overview ? "trade-summary" : name=="budget" && state==null && lastBudgetTab!=3 ? "budget-overview" : PanelSource(name,state);
+        }
+
+        void Open(string name,string state=null)
+        {
+            var source=ReportSource(name,state);
+            bool overview=source=="trade-summary";
             bool readOnlyReport=(name is "buildings" or "workforce") && state==null && refreshVisit==null;
             ReadReport(source,view=>{
                 if(overview)view["tradeOverview"]=true;

@@ -10,7 +10,14 @@
   </ItemGroup>
   <ItemGroup Condition="'$(SlotsOnly)' != 'true'">
     <Compile Include="../Assets/Simulation/**/*.cs" />
-    <Compile Include="../Assets/Player/CampaignSession.cs" />
+    <Compile Include="../Assets/Player/CampaignSession.cs" Condition="'$(SessionSource)' == ''" />
+    <Compile Include="$(SessionSource)" Condition="'$(SessionSource)' != ''" />
+    <Compile Include="$(QueueSource)" Condition="'$(QueueSource)' != ''" />
+  </ItemGroup>
+  <PropertyGroup Condition="'$(QueueSource)' != '' And '$(SlotsOnly)' != 'true'">
+    <DefineConstants>$(DefineConstants);QUEUE_CHECK</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(SlotsOnly)' != 'true'">
   </ItemGroup>
   <PropertyGroup Condition="'$(ShutdownSource)' != ''">
     <DefineConstants>$(DefineConstants);SHUTDOWN_CHECK</DefineConstants>

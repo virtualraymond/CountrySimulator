@@ -1,4 +1,5 @@
-// node Unity/NativeSessionChecks/check.mjs CONTENT [aurelith] [--network] [--quarter-only]
+// node Unity/NativeSessionChecks/check.mjs CONTENT [aurelith] [--network] [--quarter-only] [--shutdown | --slots-only]
+// --shutdown extracts OnDestroy. Use queue.mjs for navigation and panels.mjs CONTENT early for boundary reads.
 // --slots-only exercises the real C# storage layer with browser saves without starting a session.
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';

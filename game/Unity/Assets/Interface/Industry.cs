@@ -1742,7 +1742,7 @@ namespace Ledger.Player
                         var location=new JObject[]{state};
                         var present=new HashSet<string>(here.Select(x=>(string)x["type"]));
                         var cards=here.Concat(options.Properties().Where(x=>!present.Contains(x.Name)).Select(x=>(JObject)x.Value)).ToList();
-                        SyncBuildOrders(session.Clock.Next.Week);
+                        SyncBuildOrders(session.DisplayDay.Week);
                         void RenderCards(){
                             deck.Clear();
                             var watchedSites=Pins.Where(x=>(string)x["route"]=="site").Select(x=>(string)x["id"]).ToHashSet();

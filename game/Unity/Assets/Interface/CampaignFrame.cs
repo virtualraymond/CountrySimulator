@@ -371,7 +371,7 @@ namespace Ledger.Player
         void Go(string route)
         {
             // Let ReadReport handle these requests while the playback worker can still serve them.
-            bool early=stepping && automaticStep && (route=="markets" || route=="budget" && lastBudgetTab!=3);
+            bool early=stepping && automaticStep && EarlyReport(ReportSource(route));
             if(!early && route!="desk" && Defer(()=>Go(route),route=="markets"?"market-panel":route))return;
             switch(route)
             {
