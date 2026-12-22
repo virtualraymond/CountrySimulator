@@ -463,7 +463,7 @@ namespace Ledger.Player
                     needsOrder.Strip(body,Draw,("name","Need",false),("fill","Met",true));
                     var needs=ReportLine(body);needs.style.flexWrap=Wrap.Wrap;
                     var title=Cell(needs,25,null,true);
-                    ReportCopy(title,"Needs met",13,true);
+                    ReportCopy(title,"Needs met\nAll states",13,true);
                     foreach(var x in needsOrder.Apply(d["needs"], (x,k)=>(string)x[k], (x,k)=>(double?)x[k]??double.NaN)){
                         var first=x["goods"]?.First;
                         string text=x["name"]+" "+ReportRate(x["fill"]);
@@ -485,10 +485,10 @@ namespace Ledger.Player
                     }
                 }
                 string professionId=(string)r["id"];
-                var buys=ReportStrip(body,"Buys","ui-ic-basket");
+                var buys=ReportStrip(body,"Buys · All states","ui-ic-basket");
                 buys.name="workforce-buys-"+professionId;
                 bool measured=(int?)d["week"]!=null;
-                if(measured)buys.tooltip=ReportMoney(d["value"])+" last week";
+                if(measured)buys.tooltip=r["name"]+" across all states · "+ReportMoney(d["value"])+" last week\nEstimated from quantities bought at local prices.";
                 if(!measured)ReportCopy(body,"Purchase report unavailable");
                 else if(d["rows"]?.HasValues!=true)ReportCopy(body,"nothing bought last week");
                 else{
