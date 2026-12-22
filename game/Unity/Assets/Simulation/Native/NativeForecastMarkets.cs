@@ -131,7 +131,9 @@ namespace Ledger.Simulation
                 var live=routes.Where(r=>!Blocked(r) && (r.Flow>.01 || r.Target>.01 || r.Order>.01)).ToArray();
                 var blocked=routes.FirstOrDefault(Blocked);
                 double flow=live.Sum(r=>r.Flow), target=live.Sum(r=>r.Target), order=live.Sum(r=>r.Order);
-                string cause=blocked!=null && flow<.01 ? "Blocked" : live.Length==0 ? "No route" :
+                // Goods that merchants wanted to bring here and no carrier could take.
+                double turned=routes.Where(r=>!Blocked(r)).Sum(r=>r.FreightWait);
+                string cause=turned>=.25*lost ? "No transport" : blocked!=null && flow<.01 ? "Blocked" : live.Length==0 ? "No route" :
                     order>.01 && live.Sum(r=>r.Bought)<order*.95 ? "Supply short" : target>.01 && flow<target*.9 ? "Growing" : "At capacity";
                 losses.Add(new JObject { ["state"]=local, ["g"]=g, ["lost"]=lost, ["worth"]=lost*price[i],
                     ["cause"]=cause, ["block"]=cause=="Blocked"?blocked.Blocked:null });

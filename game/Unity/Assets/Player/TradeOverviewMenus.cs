@@ -215,7 +215,8 @@ namespace Ledger.Player
                         "Good information"=>"book","Trading partners"=>"people","Trade orders"=>"scroll",
                         "Import tariff" or "Local prices"=>"coin","Export tariff"=>"scales",
                         "Transport" or "Inspect railways"=>"rail","View freight capacity" or "Freight capacity"=>"wagon",
-                        "Open construction"=>"crane","Supplying states"=>"crate",_=>"flag"
+                        "Open construction"=>"crane",_ when label.StartsWith("Plan ",StringComparison.Ordinal)=>"crane",
+                        "Supplying states"=>"crate",_=>"flag"
                     };
                     if(groupName=="Goods" && artId!=null)CampaignScreen.GoodsPicture(b,artId,24);
                     else if(groupName=="Trading partners" && artId!=null)CampaignScreen.NationBanner(b,artId,28,18);

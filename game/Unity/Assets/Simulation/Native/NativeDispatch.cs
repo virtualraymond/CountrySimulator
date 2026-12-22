@@ -32,7 +32,6 @@ namespace Ledger.Simulation
         {
             var result=new Delivery { Held=-1 };
             double basis=row.Src<0 ? row.Order : Math.Max(0,row.Waiting-row.Unpaid);
-            row.FreightWait=0;
             if(!(basis>0))return result;
             var path=row.Path;
             double fill=1,worst=1;
@@ -52,7 +51,8 @@ namespace Ledger.Simulation
                     book=group;
                 }
             }
-            if(fill<1)row.FreightWait=result.Wait=basis*(1-fill);
+            // The planner has set the goods that found no carrier this week.
+            if(fill<1)row.FreightWait+=result.Wait=basis*(1-fill);
             row.Carry=null;
             if(fill>0)
             {

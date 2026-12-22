@@ -105,6 +105,9 @@ namespace Ledger.Simulation
                     if(x is JObject && !On(x["done"]) && !On(x["abandoned"]) && !On(x["retool"])) Add(x);
                 foreach(var x in state["fiscal"]?["queue"] as JArray??new JArray()) Add(x);
                 var amounts=D(w,held);
+                // Many states can lack carriers at once, so list the buildings a single time.
+                var here=state["buildings"].Cast<JObject>().Where(b=>Array.IndexOf(Builds,(string)b["type"])>=0)
+                    .ToLookup(b=>((int)b["state"],(string)b["type"]));
                 var points=legs["shortPts"] is JObject sp?D(w,sp):null;
                 for(int s=0;s<t["states"].Count;s++)
                 {
@@ -119,9 +122,8 @@ namespace Ledger.Simulation
                         int k=recipes.ServiceIndex(kind);
                         double Per(JObject b) => recipes.ForBuilding(b).Outputs.FirstOrDefault(x=>x.IsService && x.Index==k)?.PerCapacity??0;
                         double idle=0,per=0;
-                        foreach(JObject b in state["buildings"])
+                        foreach(JObject b in here[(s,build)])
                         {
-                            if((int)b["state"]!=s || (string)b["type"]!=build) continue;
                             if(j!=3) per=Math.Max(per,Per(b));
                             if(!On(b["closed"])) idle+=Math.Max(0,((double?)b["levels"]??0)-Open(b));
                         }

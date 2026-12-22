@@ -225,7 +225,7 @@ namespace Ledger.Simulation
                 }
                 return new JObject { ["goods"]=new JArray(goods),["desk"]=desk,["live"]=live,["counts"]=counts,["agreements"]=NativeDiplomacy.Agreements(w,n),["moves"]=Moves(),["savings"]=Savings(),
                     ["railwayResearch"]=RailwayResearch(),
-                    ["stopped"]=stopped,["law"]=law,["bands"]=bands,["partners"]=new JArray(partners.Values),
+                    ["stopped"]=new JArray(stopped.Values.OrderByDescending(x=>Num(x,"gain")).ThenBy(x=>(int)x["g"]).Take(10)),["law"]=law,["bands"]=bands,["partners"]=new JArray(partners.Values),
                     ["count"]=count,["interrupted"]=interrupted,["markets"]=Markets(),["weeks"]=26,["income"]=Money("tariffWeek"),
                     ["subsidy"]=Money("subsidyWeek"),["orders"]=active,["canCancel"]=canCancel,["pending"]=pending,
                     ["targets"]=new JArray(t.Rows("nations").Where((_,m)=>m!=n && !Barred(m)).Select(r=>r["id"])),

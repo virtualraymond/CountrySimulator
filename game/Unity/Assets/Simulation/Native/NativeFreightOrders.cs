@@ -285,7 +285,7 @@ namespace Ledger.Simulation
                     }
                 });
                 var paid=Pay();
-                freight.Unserved=bookings.Leftover(orders,wishes,waitingQty,paid,width);
+                freight.Unserved=bookings.Leftover(orders,wishes,waitingQty,paid,width,serviceSlots,A(legs["heldWk"]));
                 var reports=Cells.Buffer(ref workspace.Reports,blocks);
                 if(blocks==1)Finish(0);
                 else System.Threading.Tasks.Parallel.For(0,blocks,Finish);
@@ -357,6 +357,7 @@ namespace Ledger.Simulation
                         r.Order = order; r.SeedFlow = freight.Seeds[k]=Math.Min(order,r.SeedAnchor);
                         // Goods without a booking stay at their source unpaid.
                         r.Unpaid = waitingQty[k]-bookings.Moved[k]*paid[k];
+                        r.FreightWait = bookings.Turned[k];
                         double flow=flows[k];
                         if (Blocked(r) && !prior[k]) changes.Add((k,"blocked",flow,r.Blocked,0));
                         double noted=r.Noted??double.NaN;

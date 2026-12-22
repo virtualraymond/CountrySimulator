@@ -834,13 +834,14 @@ namespace Ledger.Player
                     "Blocked"=>"Blocked · "+(((string)q["block"]) switch {
                         "embargo_good"=>"embargo on this good","export_ban"=>"export ban",
                         "closed_leg"=>"road or river closed",_=> (string)q["block"]??"embargo"}),
-                    "No route"=>"No import route","Supply short"=>"Sources sold out",
+                    "No transport"=>"No transport","No route"=>"No import route","Supply short"=>"Sources sold out",
                     "Growing"=>"Imports growing",_=>"Imports at full flow"};
                 string Tip(JToken q)=>((string)q["cause"]) switch {
                     "Blocked"=>"Routes that would bring it are blocked.",
+                    "No transport"=>"Traders would bring it, but carriers on the way are missing or full. See Freight.",
                     "No route"=>"No source lands it cheaper after freight and duty.",
                     "Supply short"=>"The source market sold out. More freight will not help.",
-                    "Growing"=>"Imports move a quarter of the way to their target each week.",
+                    "Growing"=>"Traders plan to bring more than they carry now.",
                     _=>"All profitable routes are full. Remaining bids are below import costs."};
                 int Affected(string cause)=>matches.Count(x=>losses[x.Index].Any(q=>(string)q["cause"]==cause));
                 var plate=BarBox(table,422,35);
@@ -879,9 +880,10 @@ namespace Ledger.Player
                     plate.tooltip="Unfilled buy orders valued at each state's price";
                 }
                 var totals=BarBox(table,422,30);
-                Cell(totals,$"{matches.Count} goods unfilled",138,13,Paper,TextAnchor.MiddleCenter);
-                Cell(totals,Affected("Blocked")+" blocked",112,13,BarGold,TextAnchor.MiddleCenter);
-                Cell(totals,Affected("No route")+" no import route",163,13,BarGold,TextAnchor.MiddleCenter);
+                Cell(totals,$"{matches.Count} goods unfilled",120,12,Paper,TextAnchor.MiddleCenter);
+                Cell(totals,Affected("Blocked")+" blocked",76,12,BarGold,TextAnchor.MiddleCenter);
+                Cell(totals,Affected("No transport")+" no transport",104,12,BarGold,TextAnchor.MiddleCenter);
+                Cell(totals,Affected("No route")+" no import route",122,12,BarGold,TextAnchor.MiddleCenter);
                 var head=BarBox(table,422,24);
                 MarketFold(head);
                 unmetOrder.Bind(Cell(head,"  Good",207,12,dim,TextAnchor.MiddleLeft),"Good",false,Draw);
@@ -951,7 +953,8 @@ namespace Ledger.Player
                     var actions=BarBox(card,414,34);
                     BuildMaker(actions,x);
                     ButtonAt(actions,"Trade orders",119,()=>Open("trade","orders:"+x.Id));
-                    ButtonAt(actions,"Routes",84,()=>Open("trade","routes:"+x.Id));
+                    if((string)main["cause"]=="No transport")ButtonAt(actions,"Freight",84,()=>Navigate("freight"));
+                    else ButtonAt(actions,"Routes",84,()=>Open("trade","routes:"+x.Id));
                     ButtonAt(actions,"Open",68,OpenGood).name="market-unfilled-open-"+x.Id;
                     WorldPrices(card,x).style.marginLeft=6;
                 }

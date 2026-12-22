@@ -224,7 +224,10 @@ namespace Ledger.Player
             var goods=(data?["goods"] as JArray??new JArray()).ToArray();
             var flows=(data?["domesticGoods"] as JArray??new JArray()).ToArray();
             var shortages=(data?["domestic"] as JArray??new JArray()).ToLookup(Key);
-            bool Held(JToken r)=>(double?)r["freight"] is double sent && sent<1;
+            bool Held(JToken r)=>Value(r,"turned")>=.01;
+            // The stop that keeps goods from this state, when one has no room.
+            string Carriers(JToken r)=>(string)r["missing"]?["service"] switch {"haulage"=>"Haulage","railfreight"=>"Rail freight","shipping"=>"Shipping",_=>null};
+            string Stop(JToken r)=>Name("states",(string)r["missing"]?["state"]);
             int week=(int?)data?["week"]??(int?)view["week"]??0;
             var banner=Strip(panel,60);
             CampaignScreen.ReportPainting(banner,"bn-port",.62f);
@@ -306,9 +309,14 @@ namespace Ledger.Player
                     ("Transport","Inspect railways",()=>open?.Invoke("trade","railways"),null),
                     ("Transport","Open construction",()=>open?.Invoke("construction",null),null)
                 };
+                if(Held(r) && (bool?)r["missing"]?["mine"]==true && plan!=null)
+                {
+                    string type=(string)r["missing"]["build"],stop=(string)r["missing"]["state"];
+                    links.Insert(2,("Transport","Plan "+Name("buildings",type)+" · "+Stop(r),()=>plan(type,stop),null));
+                }
                 string source=(string)r["source"];
                 string footer="No domestic surplus reported.";
-                if(!string.IsNullOrEmpty(source))
+                if(!string.IsNullOrEmpty(source) && Value(r,"surplus")>=.01)
                 {
                     string name=Name("states",source);
                     footer=name+" has "+Quantity(r["surplus"])+" surplus units. Potential supplier.";
@@ -527,7 +535,7 @@ namespace Ledger.Player
                 Figures(body,("States",rows.Select(State).Distinct().Count().ToString(),"States with shortages"),
                     ("Goods",shortages.Count.ToString(),"Goods with shortages"),
                     ("Shortfalls",rows.Length.ToString(),"State and good pairs with demand above supply"),
-                    ("Freight held",rows.Count(Held).ToString(),"Shortfalls with inbound cargo waiting for freight"));
+                    ("No transport",rows.Count(Held).ToString(),"Shortfalls that traders would fill if carriers had room"));
                 Heading(body,"Domestic shipments","National totals by good");
                 if(flows.Length==0)Explain(body,"No shipment figures available.");
                 Directory(flows,true);
@@ -540,8 +548,8 @@ namespace Ledger.Player
                     .ThenByDescending(r=>Value(r,"shortfall")/Math.Max(1e-12,Value(r,"demand"))).ToArray();
                 int index=Array.FindIndex(rows,r=>State(r)==detailState.selected);
                 if(index>=0)detailState.page=index/PageSize;
-                var bar=Heading(host,"Regional shortfalls","Freight delays first");
-                bar.tooltip="Cargo waiting for freight comes first. Within each group, rank by shortfall × local price, then share of demand unmet.";
+                var bar=Heading(host,"Regional shortfalls","Missing transport first");
+                bar.tooltip="Shortfalls that lack carriers come first. Within each group, rank by shortfall × local price, then share of demand unmet.";
                 detailState.page=Math.Min(detailState.page,Math.Max(0,(rows.Length-1)/PageSize));
                 Pages(bar,detailState.page,rows.Length,i=>{
                     detailState.page=i;
@@ -577,7 +585,7 @@ namespace Ledger.Player
                     Metric(row,"price",(double?)r["price"] is double price?Cash(price):"—",Ivory);
                     string detail=((double?)r["shortfallValue"] is double cost?"Shortfall at local prices   "+Cash(cost)+"\n":"")+
                         "Demand "+Quantity(r["demand"])+"   ·   Supply "+Quantity(r["available"])+"   ·   Unmet "+Unmet(Value(r,"shortfall"),r["demand"])+
-                        "\nSent = inbound dispatches ÷ (dispatches + units waiting for freight). A dash means no cargo.";
+                        "\nSent = inbound dispatches ÷ (dispatches + units no carrier could take). A dash means no cargo.";
                     DomesticMenu(row,r,"Shortfall "+Quantity(r["shortfall"])+"   ·   Sent "+sent,detail);
                 }
                 if(focus==null)return;
@@ -585,8 +593,18 @@ namespace Ledger.Player
                     "Inbound sent   "+((double?)focus["freight"] is double fill?Number(100*fill)+"%":"—"));
                 Explain(host,"Demand "+Quantity(focus["demand"])+"   ·   Supply "+Quantity(focus["available"])+
                     "   ·   Shortfall "+Quantity(focus["shortfall"])+"\n"+
-                    ((string)focus["source"] is string sourceId?Name("states",sourceId)+" has "+Quantity(focus["surplus"])+" surplus units. ":"No domestic surplus reported. ")+
-                    (Held(focus)?"Some inbound cargo is waiting for freight.":"Review local supply and incoming shipments."));
+                    ((string)focus["source"] is string sourceId && Value(focus,"surplus")>=.01?Name("states",sourceId)+" has "+Quantity(focus["surplus"])+" surplus units. ":Held(focus)?"":"No domestic surplus reported. ")+
+                    (!Held(focus)?"Review local supply and incoming shipments.":
+                        Quantity(focus["turned"])+" units a week found no carrier."+(Carriers(focus)==null?"":" "+Carriers(focus)+" is short at "+Stop(focus)+".")));
+                if(Held(focus) && (bool?)focus["missing"]?["mine"]==true && buildSeal!=null)
+                {
+                    string type=(string)focus["missing"]["build"],stop=(string)focus["missing"]["state"];
+                    var line=Strip(host,38);
+                    line.name="TradeShortageBuild";
+                    string hint="Build "+Name("buildings",type)+"   ·   "+Stop(focus);
+                    buildSeal(line,type,stop,hint,31);
+                    Caption(line,hint,12,Ivory,TextAnchor.MiddleLeft).style.marginLeft=6;
+                }
             }
             void Directory(JToken[] items,bool local)
             {

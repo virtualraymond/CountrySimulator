@@ -61,14 +61,15 @@ namespace Ledger.Player
         static string StatusTip(string status)=>status switch
         {
             "Running"=>"Traders carry it now.",
-            "Winding down"=>"The route no longer covers costs. Traders cut it by a quarter each week.",
-            "Goods wait"=>"Goods await freight at the source. More carriers would move them.",
-            "Would pay"=>"The route pays after costs. Traders seek the cheapest sources first at their monthly search.",
+            "Winding down"=>"The route no longer covers its costs. Traders only finish moving what they already bought.",
+            "No transport"=>"The route pays, but no carrier serves part of the way. Traders buy nothing they cannot move.",
+            "Freight full"=>"Carriers on the way have no room left for this cargo. More carriers would move the rest.",
+            "Would pay"=>"The route pays after costs, but traders do not need it now. Buyers are supplied, or cheaper sources fill the need.",
             "Blocked"=>"An embargo, export ban or closed road stops the route.",
             "No price gap"=>"The good costs at least as much at the source as the buyer pays.",
-            "Freight"=>"Freight alone costs more than the price gap. A railway or more carriers could reduce it.",
+            "Freight cost"=>"Freight alone costs more than the price gap. A railway or more carriers could reduce it.",
             "Tariff"=>"Tariffs consume the gap left after freight.",
-            "Too thin"=>"Profit falls below the 3% traders need to open a new route.",
+            "Too thin"=>"Profit falls below the 3% traders need.",
             _=>"Traders do not carry this good between markets."
         };
         static Label Column(VisualElement row,string value,int width,bool left=false)
@@ -1242,10 +1243,10 @@ namespace Ledger.Player
                 if(fee>.00005)Account("Exchange fee",fee);
                 Account("Cost",(double)q["landed"]-margin,true);
                 Account("Profit per unit",profit,true);
-                Text(details,$"New routes require {QuoteMoney(margin)} profit (3% of price). Running routes continue above zero.",12);
+                Text(details,$"Traders require {QuoteMoney(margin)} profit, 3% of the price at the source.",12);
                 double flow=(double)q["flow"];
                 if(flow>.01)Account($"Carried {Amount(flow)} per week",profit*flow,true);
-                if((double?)q["waiting"]>.01)Text(details,$"{Amount((double)q["waiting"])} waiting");
+                if((double?)q["turned"]>.01)Text(details,$"{Amount((double)q["turned"])} per week found no carrier",12).style.color=Deficit;
                 foreach(var option in q["actions"])ActionFor(details,option,index);
             }
 
@@ -1267,9 +1268,10 @@ namespace Ledger.Player
                     CampaignScreen.Art(tally,"ui-ic-"+symbol,15,15).style.marginRight=3;
                     Text(tally,name+" "+c[name],12);
                 }
-                Obstacle("Freight","wagon");Obstacle("Tariff","coin");
+                Obstacle("No transport","wagon");Obstacle("Freight full","crate");
+                Obstacle("Freight cost","rail");Obstacle("Tariff","coin");
                 Obstacle("Blocked","barred-gate");Obstacle("No price gap","scales");
-                if(stopped.Count==0)Text(groups,"No route with a price gap is stopped by freight, tariffs or an order.");
+                if(stopped.Count==0)Text(groups,"No route with a price gap is stopped by transport, tariffs or an order.");
                 foreach(var obstacle in Sortable(groups,stopped,memory.Sort("blocked"),
                     ("Good",150,t=>Good(keys[(int)t["g"]]),false),("Status",145,t=>(string)t["report"]["status"],false),
                     ("Gap",90,t=>(double)t["gain"],true)))

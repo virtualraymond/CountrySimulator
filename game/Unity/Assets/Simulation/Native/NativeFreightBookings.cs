@@ -15,11 +15,13 @@ namespace Ledger.Simulation
         int[] counts=Array.Empty<int>();
         int[] first=Array.Empty<int>(),end=Array.Empty<int>(),owner=Array.Empty<int>(),rows=Array.Empty<int>();
         double[] key=Array.Empty<double>(),left=Array.Empty<double>(),unserved=Array.Empty<double>();
-        double[][] parts;
-        bool[] open=Array.Empty<bool>();
+        double[][] parts,missed;
+        bool[] open=Array.Empty<bool>(),broke=Array.Empty<bool>();
         int count;
         // New purchases, and goods bought before that now have transport.
         internal double[] Bought=Array.Empty<double>(),Moved=Array.Empty<double>();
+        // Goods that found no carrier, by route. Reports read it, no rule does.
+        internal double[] Turned=Array.Empty<double>();
 
         internal void Begin(int routes,int blocks)
         {
@@ -28,7 +30,7 @@ namespace Ledger.Simulation
             {
                 int n=Math.Max(routes,first.Length*2);
                 first=new int[n]; end=new int[n]; owner=new int[n]; rows=new int[n]; key=new double[n];
-                open=new bool[n]; Bought=new double[n]; Moved=new double[n];
+                open=new bool[n]; broke=new bool[n]; Bought=new double[n]; Moved=new double[n]; Turned=new double[n];
             }
             if(steps.Length<blocks){Array.Resize(ref steps,blocks);Array.Resize(ref counts,blocks);}
             for(int b=0;b<blocks;b++){steps[b]??=new Step[1024];counts[b]=0;}
@@ -63,6 +65,7 @@ namespace Ledger.Simulation
             for(int i=from;i<n;i++)most=Math.Min(most,room[list[i].Cell]/list[i].Amount);
             // A merchant without cash takes no room from the others.
             open[k]=funded && most>1e-9;
+            broke[k]=!funded;
         }
 
         internal void Book(double[] rank,double[] order,double[] waiting,double[] room,int routes,int blocks)
@@ -93,15 +96,19 @@ namespace Ledger.Simulation
 
         // Cargo that wanted transport and got none still shows in the freight
         // market's demand and price. A fixed number of parts keeps the sums
-        // the same on every machine.
-        internal double[] Leftover(double[] order,double[] wish,double[] waiting,double[] paid,int width)
+        // the same on every machine. The same pass notes goods turned away, in
+        // slots of state times road, rail and ship. Slots maps each service.
+        internal double[] Leftover(double[] order,double[] wish,double[] waiting,double[] paid,int width,int[] slots,double[] held)
         {
             const int split=16;
-            parts??=new double[split][];
+            int spans=width/Math.Max(1,slots.Length)*3;
+            parts??=new double[split][]; missed??=new double[split][];
             void Run(int p)
             {
                 var sum=parts[p];
                 if(sum==null || sum.Length!=width)sum=parts[p]=new double[width]; else Array.Clear(sum,0,width);
+                var lost=missed[p];
+                if(lost==null || lost.Length!=spans)lost=missed[p]=new double[spans]; else Array.Clear(lost,0,spans);
                 int stop=(int)((long)count*(p+1)/split);
                 for(int k=(int)((long)count*p/split);k<stop;k++)
                 {
@@ -110,12 +117,43 @@ namespace Ledger.Simulation
                     var list=steps[owner[k]];
                     for(int j=first[k];j<end[k];j++)sum[list[j].Cell]+=q*list[j].Amount;
                 }
+                for(int k=(int)((long)count*p/split);k<stop;k++)Turned[k]=Refused(k,
+                    Math.Max(order[k],wish[k])+Math.Max(0,waiting[k])-Bought[k]-Moved[k],slots,lost);
             }
             if(count<4096)for(int p=0;p<split;p++)Run(p);
             else System.Threading.Tasks.Parallel.For(0,split,Run);
             if(unserved.Length!=width)unserved=new double[width]; else Array.Clear(unserved,0,width);
             for(int p=0;p<split;p++){var sum=parts[p];for(int i=0;i<width;i++)unserved[i]+=sum[i];}
+            // Carriers hold four values for each state. The last is its port.
+            for(int p=0;p<split;p++){var lost=missed[p];for(int i=0;i<spans;i++)held[i/3*4+i%3]+=lost[i];}
             return unserved;
+        }
+
+        // Goods beyond what the weakest leg could still carry. A merchant without
+        // cash could not have sent them, so its goods are not counted. Every leg
+        // that cannot carry them takes an equal share, so totals stay true and
+        // each missing link shows at once.
+        double Refused(int k,double goods,int[] slots,double[] lost)
+        {
+            if(broke[k] || goods<FlowPlanning.Minimum)return 0;
+            var list=steps[owner[k]];
+            double least=goods;
+            int lacking=0;
+            for(int j=first[k];j<end[k];j++)
+            {
+                double spare=left[list[j].Cell]/list[j].Amount;
+                if(spare<goods)lacking++;
+                least=Math.Min(least,spare);
+            }
+            double refused=goods-least;
+            if(lacking==0 || refused<FlowPlanning.Minimum)return 0;
+            for(int j=first[k];j<end[k];j++)
+            {
+                int cell=list[j].Cell;
+                if(left[cell]/list[j].Amount<goods)
+                    lost[cell/slots.Length*3+slots[cell%slots.Length]]+=refused/lacking;
+            }
+            return refused;
         }
     }
 
@@ -124,7 +162,7 @@ namespace Ledger.Simulation
         sealed partial class Planner
         {
             double[] wishes,freightRoom;
-            int[] modeService;
+            int[] modeService,serviceSlots;
             int serviceCount;
             void FreightServices()
             {
@@ -134,6 +172,9 @@ namespace Ledger.Simulation
                 int road=Array.IndexOf(ids,"haulage"),ship=Array.IndexOf(ids,"shipping");
                 modeService=new[]{road,road,road,Array.IndexOf(ids,"railfreight"),ship,ship};
                 serviceCount=ids.Length;
+                serviceSlots=new int[serviceCount];
+                for(int m=0;m<modeService.Length;m++)
+                    if(modeService[m]>=0)serviceSlots[modeService[m]]=m==RouteUnits.Rail ? 1 : modeService[m]==ship && ship!=road ? 2 : 0;
                 freightRoom=FreightRoom(S*serviceCount);
             }
 

@@ -94,6 +94,8 @@ for (const { id } of JSON.parse(read('catalog.json'))) {
     for (const field of ['routes','lots']) {
       const actual=b.world.trade[field], expected=a.world.trade[field];
       assert.equal(actual.length,expected.length);
+      // The planner notes goods that found no carrier. Dispatch adds to it.
+      if(native && field==='routes') expected.forEach((r,i)=>{const noted=test.routes[i].freightWait;if(noted)r.freightWait+=noted;});
       for (let i=0;i<actual.length;i++) assert.deepEqual(actual[i],expected[i]);
     }
     for (const field of ['book','moneyIn','moneyOut']) assert.deepEqual(b.world.trade[field],a.world.trade[field]);

@@ -281,19 +281,26 @@ namespace Ledger.Simulation
                 return true;
             }
             var into=routes.Where(r=>(int)r["dst"]==s && (int)r["good"]==g && (int?)r["nation"]==me).ToArray();
-            double Fill(JObject r)
-            {
-                var a=r["fill"];
-                if(a is JArray list) return list.Values<double>().DefaultIfEmpty(1).Min();
-                return a is JObject?w.Column(a).Cast<object>().Select(Convert.ToDouble).DefaultIfEmpty(1).Min():1;
-            }
-            var low=into.Where(r=>(double?)r["flow"]>0 && Fill(r)<.9).ToArray();
+            // Goods that merchants wanted to bring here and no carrier could take.
+            double Refused(JObject r)=>(double?)r["freightWait"]??0;
+            var low=into.Where(r=>Refused(r)>.01).OrderByDescending(Refused).ToArray();
+            if(low.Sum(Refused)<threshold) low=Array.Empty<JObject>();
             if(low.Length>0)
             {
-                var states=new[]{s}.Concat(low.Select(r=>(int)r["src"]).Where(i=>i>=0)).Distinct();
+                // Any stop on the way can lack carriers, not only the two ends.
+                IEnumerable<int> Stops(JObject r)
+                {
+                    if((int)r["src"]>=0) yield return (int)r["src"];
+                    for(int i=0;(int)At(r["legs"],i,-1) is var l && l>=0 && t.Has("legs") && l<t["legs"].Count;i++)
+                    {
+                        yield return t["states"].IndexOf((string)t["legs"][l]["from"]);
+                        yield return t["states"].IndexOf((string)t["legs"][l]["to"]);
+                    }
+                }
+                var states=new[]{s}.Concat(low.Take(5).SelectMany(Stops)).Where(i=>i>=0).Distinct();
                 var lever=states.Select(Freight).FirstOrDefault(x=>x!=null);
-                double turned=low.Sum(r=>(double)r["flow"]*(1-Fill(r))/Math.Max(.05,Fill(r)));
-                Finish("supply","A3b",$"Freight to {name} is full and turns away {FreightUnits(lever==null?Num(turned):lever.Value.amount)} a week. Short by {gap} {food} a week.",
+                double turned=low.Sum(Refused);
+                Finish("supply","A3b",$"Carriers are missing on the way to {name}. {Num(turned)} {food} a week cannot be brought in. Short by {gap} a week.",
                     new[]{lever?.action,Guarantee(),Build()},lever==null?"Freight construction is not available from this report. Check capacity and ongoing construction in the states along the route.":null);
                 return true;
             }
@@ -314,8 +321,8 @@ namespace Ledger.Simulation
             }
             double ramp=into.Where(r=>(double?)r["target"]>0 && (double?)r["flow"]<.8*(double)r["target"]).Sum(r=>(double)r["target"]-(double)r["flow"]);
             if(ramp<threshold) return false;
-            Finish("supply","A3e",$"imports are still rising: {Num(into.Sum(r=>(double)r["flow"]))} {food} a week arrive, {Num(into.Sum(r=>(double)r["target"]))} wanted; full in about 9 weeks",
-                new[]{Build(),Guarantee()},"wait: the routes step up a quarter a week");
+            Finish("supply","A3e",$"imports are still rising: {Num(into.Sum(r=>(double)r["flow"]))} {food} a week arrive, {Num(into.Sum(r=>(double)r["target"]))} wanted",
+                new[]{Build(),Guarantee()},"wait: goods already bought arrive after their journey");
             return true;
         }
 

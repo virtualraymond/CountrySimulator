@@ -18,8 +18,9 @@ namespace Ledger.Simulation
             var transit=new double[width];
             var dispatched=new double[count*width];
             var held=new double[count*width];
+            var worst=new TradeRow[count*width];
 
-            // The dispatch ledger splits paid cargo into shipped and freight-held units.
+            // FreightWait is what merchants wanted to move and no carrier could take.
             // A shared leg has no dedicated capacity for an individual destination.
             var native=trade["routes"]?.Annotation<TradeRows>();
             var legacy=native==null?NativeWorld.RouteView(trade["routes"]):null;
@@ -35,7 +36,9 @@ namespace Ledger.Simulation
                 sent[g]+=q;
                 arrived[g]+=route?.Arrived??((double?)r["arrived"]??0);
                 dispatched[i]+=q;
-                held[i]+=route?.FreightWait??((double?)r["freightWait"]??0);
+                double turned=route?.FreightWait??((double?)r["freightWait"]??0);
+                held[i]+=turned;
+                if(route!=null && turned>(worst[i]?.FreightWait??0)) worst[i]=route;
             }
             // Live accounts append native lots alongside outstanding saved lots.
             if(trade["lots"] is JArray lots)
@@ -76,6 +79,16 @@ namespace Ledger.Simulation
                     ["demand"]=demand==null?(double?)null:totalDemand });
             }
             if(supply==null||demand==null) return rows;
+            // Only shown rows need the leg that stops them.
+            var graph=RouteUnits.For(t);
+            RouteCosts.Book book=null;
+            FreightGap carriers=null;
+            JObject Missing(TradeRow route)
+            {
+                if(route==null) return null;
+                if(book==null) { book=NativeRoutes.Book(w); carriers=FreightGap.Read(w,graph,book,n); }
+                return carriers?.Report(t,carriers.Weakest(route.Path,graph.StepUnitsNow(route.Path,book.Steam,book.Free),route.SeaUnits,true));
+            }
             for(int s=0;s<owners.Length;s++)
             {
                 if(!Own(s)) continue;
@@ -89,6 +102,7 @@ namespace Ledger.Simulation
                         ["price"]=price?[i],
                         ["shortfallValue"]=price==null?(double?)null:shortfall*price[i],
                         ["source"]=source[g],["surplus"]=source[g]==null?(double?)null:best[g],
+                        ["turned"]=held[j],["missing"]=Missing(worst[j]),
                         ["freight"]=cargo>0?dispatched[j]/cargo:(double?)null,
                         ["sent"]=sent[g],["arrived"]=arrived[g],["transit"]=transit[g] });
                 }
