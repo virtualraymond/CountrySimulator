@@ -40,9 +40,15 @@ The settlement team used the [Unity Deep report](../runs/Method-profiling/deep16
 
 ## Freight and trade
 
+[Why settlement slowed as trade grew](../runs/Settlement-columns/README.md) traces the week 8 peak to taxed shipments. Dispatch and merchant sales now reuse account columns with identical weekly saves. The gain in game speed is unmeasured.
+
 The [current trade rules](trade.md#results-on-real-earth) took 63.3 and 62.9 seconds for two years on Real Earth in clean IL2CPP Master players, against 93.6 to 96.0 seconds in three launches of the rules before and 111.8 in a fourth. The gain comes mostly from fewer trade routes and nothing stuck. The timed build predates the final accounting fixes. [Race logs and weekly rows](../runs/trade-model/README.md)
 
 A profile of the first weeks showed a gain for a version that later proved 18% slower over two years. Profile late weeks as well.
+
+**Method probes exaggerate freight planning about twentyfold.** In the [same Release player with the same orders](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Documents/ChatGPT/Perf/captures/construction-28e4d371/attribution/README.md), `p.Book` took a median 41 ms a week with stage timers and 1,113 ms with method probes. One launch each. Route search read 4.6 times higher and book settlement 4.3 times. Check stage timers or an unprobed replay before ranking methods that are called millions of times.
+
+The [import auction](../runs/trade-model/README.md#auction-speed) now asks a market again only when a supplier that matters to it changes price. Planning results are identical. Planning all goods fell from 4.8–6.7 ms to 3.1–3.3 ms in week 26 and from 4.1 to 3.3 ms in week 13 on .NET. No player timing was taken, so no whole-game gain is claimed.
 
 [Settlement measurements of 20 December 2026](performance-history.md#freight-and-trade) apply to earlier rules.
 

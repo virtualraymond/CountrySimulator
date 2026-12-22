@@ -159,6 +159,7 @@ namespace Ledger.Simulation
             internal double[] used;
             internal NativeHouseholds.Purchases Purchases;
             internal NativeTrade.MarketPayments Payments;
+            internal NativeTraders.Orders TraderOrders;
             internal readonly JArray buildings;
             readonly double[] cash;
             readonly int professions;
@@ -173,23 +174,18 @@ namespace Ledger.Simulation
             internal void Transfer(NativeWorld w,Holder from,int buyer,Holder to,int seller,double amount)
             {
                 if (!(amount>0)) return;
-                if(from==Holder.Trader && to==Holder.Building && w.ClearingCash!=null)
+                if(w.ClearingCash!=null && (int)from>=1 && (int)from<=5 && (int)to>=1 && (int)to<=5)
                 {
-                    (Payments??=new NativeTrade.MarketPayments(w)).Trader(buyer,-amount);
-                    w.ClearingCash[seller]+=amount;
+                    var payments=Payments??=new NativeTrade.MarketPayments(w);
+                    payments.Cash(w,(int)from,buyer,-amount);
+                    payments.Cash(w,(int)to,seller,amount);
+                    if(from==Holder.Treasury && buyer>=0 && payments.TreasuryOut is double[] treasuryOut)
+                        treasuryOut[buyer]+=amount;
                     return;
                 }
                 if (to!=Holder.Building || (from!=Holder.Households && from!=Holder.Building))
                 {
                     NativeMoney.Pay(w,(int)from,buyer,(int)to,seller,amount);
-                    return;
-                }
-                var balances=w.ClearingCash;
-                if(balances!=null)
-                {
-                    if(from==Holder.Households)cash[buyer]-=amount;
-                    else balances[buyer]-=amount;
-                    balances[seller]+=amount;
                     return;
                 }
                 if (from==Holder.Households) cash[buyer]-=amount;
@@ -381,7 +377,7 @@ namespace Ledger.Simulation
                     book.Reset(s, g, false);
                     production??=NativePosting.Active(w,reasons,scratch);
                     if(production.Plan.GoodSellers[i]?.Count>0) NativePosting.PostSells(production,book);
-                    traders??=NativeTraders.OrdersFor(w,scratch);
+                    traders??=c.TraderOrders=NativeTraders.OrdersFor(w,scratch);
                     int tradeCell=s*traders.Goods+g;
                     if(traders.FirstSeller[tradeCell]!=0)NativeTraders.PostSells(traders,book);
                     if(localOrders!=null) Stores(localOrders, c, book, curve.Cover, false);
@@ -419,7 +415,7 @@ namespace Ledger.Simulation
                     if(book.SellCount!=0)
                     {
                         if(book.SellerFill>0 && book.BuyerFill>0)SettleBook(w, reasons, scratch, book, book.Price, c);
-                        RecordSales(w, book, c.Goods.Id[g]);
+                        RecordSales(w, book, c.Goods.Id[g], c.TraderOrders);
                     }
                     grid.RecordMarket(book, seed);
                     grid.UpdatePrice(book, curve.Cover);
@@ -440,12 +436,15 @@ namespace Ledger.Simulation
                         ["nation"]=Scalar.Text(c.Tables["nations"][n]["id"]), ["amount"]=cash[n] });
         }
 
-        static void RecordSales(NativeWorld w, OrderBook book, string good)
+        static void RecordSales(NativeWorld w, OrderBook book, string good, NativeTraders.Orders orders)
         {
             foreach (ref readonly var seller in book.Sellers)
                 if (seller.Type == Holder.Building) NativePosting.NoteSold(w, seller.Id, good, seller.Got);
                 else if (seller.Type == Holder.Trader)
-                    NativeTraders.NoteSold(w, seller.Id, book.State, book.Item, seller.Got);
+                {
+                    if(orders!=null) NativeTraders.NoteSold(orders, seller.Id, book.State, book.Item, seller.Got);
+                    else NativeTraders.NoteSold(w, seller.Id, book.State, book.Item, seller.Got);
+                }
         }
 
         static void Stores(List<(int Nation,double Quantity)> orders, Context c, OrderBook book, double cover, bool buying)
