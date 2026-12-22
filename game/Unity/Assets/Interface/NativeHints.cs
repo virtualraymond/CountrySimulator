@@ -458,7 +458,7 @@ namespace Ledger.Player
         {
             var lines=text.Split('\n');
             int separator=lines[0].IndexOf(" · ",StringComparison.Ordinal);
-            if(lines.Length!=6 || separator<0){HintLabel(box,text,14);return;}
+            if((lines.Length!=6 && lines.Length!=7) || separator<0){HintLabel(box,text,14);return;}
             box.style.width=264;
             box.style.backgroundColor=(Color)new Color32(48,35,40,255);
             box.style.unityBackgroundImageTintColor=new Color(1.08f,.82f,.94f,1);
@@ -487,8 +487,10 @@ namespace Ledger.Player
             HintLabel(title,lines[0].Substring(0,separator),17,true).style.color=BarIvory;
             HintLabel(title,lines[0].Substring(separator+3),12).style.color=BarGold;
             HintLabel(box,lines[1],13);
-            HintLabel(box,lines[2],14,true).style.color=BarGold;
-            for(int i=3;i<lines.Length;i++)
+            int cash=lines.Length-4;
+            if(cash==3)HintLabel(box,lines[2],13);
+            HintLabel(box,lines[cash],14,true).style.color=BarGold;
+            for(int i=cash+1;i<lines.Length;i++)
             {
                 var section=BarBox(box,0,0);
                 section.pickingMode=PickingMode.Ignore;
@@ -498,12 +500,29 @@ namespace Ledger.Player
                 section.style.borderTopColor=(Color)new Color32(112,88,73,255);
                 int split=lines[i].IndexOf("   ",StringComparison.Ordinal);
                 if(split<0){HintLabel(section,lines[i],13);continue;}
-                var label=HintLabel(section,lines[i].Substring(0,split),13);
-                label.style.width=72;
-                label.style.flexShrink=0;
-                label.style.color=BarGold;
+                var caption=BarBox(section,72,0,false);
+                caption.pickingMode=PickingMode.Ignore;
+                HintLabel(caption,lines[i].Substring(0,split),13).style.color=BarGold;
+                int side=i-cash-1;
+                if(side<2 && anchor.userData is string[][] ids && side<ids.Length && ids[side].Length>0)
+                {
+                    var icons=BarBox(caption,0,0);
+                    icons.pickingMode=PickingMode.Ignore;
+                    foreach(string id in ids[side])
+                    {
+                        string key="g-"+id;
+                        var symbol=Art(icons,key,18,18);
+                        if(symbol.image==null && !VectorGood(key))
+                        {
+                            symbol.RemoveFromHierarchy();
+                            continue;
+                        }
+                        symbol.style.marginRight=3;
+                        if(icons.childCount==3)break;
+                    }
+                }
                 var value=HintLabel(section,lines[i].Substring(split+3),13,true);
-                value.style.flexBasis=0;
+                value.style.flexBasis=value.style.minWidth=0;
                 value.style.flexGrow=1;
             }
         }

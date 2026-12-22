@@ -239,21 +239,31 @@ namespace Ledger.Player
             standardScope.tooltip="Search by building, state, owner, status or production method";
             goodsScope.tooltip="Search by goods consumed or produced";
             // Keep the index with this report. A fresh report can have different recipes.
+            string CommodityId(string id)=>id.StartsWith("service:",StringComparison.Ordinal)?id.Substring(8):id;
+            Dictionary<string,(string name,string search)> commodityNames=null;
+            string CommodityName(string id,bool searchTerms=false)
+            {
+                commodityNames??=new Dictionary<string,(string name,string search)>(StringComparer.Ordinal);
+                if(!commodityNames.TryGetValue(id,out var names))
+                {
+                    string key=CommodityId(id);
+                    string good=(string)t.Find("goods",key)?["name"];
+                    string display=good??(string)t.Find("services",key)?["name"]??id;
+                    // Preserve raw service ids that were searchable before they had display names.
+                    names=(display,display!=id && (good==null || id!=key)?display+" "+id:display);
+                    commodityNames.Add(id,names);
+                }
+                return searchTerms?names.search:names.name;
+            }
             Dictionary<JObject,string> goodsIndex=null;
             string GoodsText(JObject site)
             {
                 if(goodsIndex==null)
                 {
-                    var names=new Dictionary<string,string>(StringComparer.Ordinal);
-                    string CommodityName(string id)
-                    {
-                        if(!names.TryGetValue(id,out var value))names[id]=value=Name("goods",id);
-                        return value;
-                    }
                     goodsIndex=new Dictionary<JObject,string>(sites.Count);
                     foreach(var b in sites)
                         goodsIndex.Add(b,string.Join(" ",b["consumes"].Values<string>().Concat(b["makes"].Values<string>())
-                            .Where(id=>!string.IsNullOrEmpty(id)).Select(CommodityName)));
+                            .Where(id=>!string.IsNullOrEmpty(id)).Select(id=>CommodityName(id,true))));
                 }
                 return goodsIndex[site];
             }
@@ -597,18 +607,19 @@ namespace Ledger.Player
                     {
                         name.AddToClassList("registry-expanded-type");
                         portrait.name="registry-type-portrait";
-                        string GroupGoods(string field)
-                        {
-                            var names=set.SelectMany(site=>site[field].Values<string>()).Where(id=>!string.IsNullOrEmpty(id))
-                                .Distinct().Select(id=>Name("goods",id)).Distinct();
-                            string list=string.Join(", ",names);
-                            return list.Length==0?"None":list;
-                        }
+                        string[] GroupIds(string field)=>set.SelectMany(site=>site[field].Values<string>())
+                            .Where(id=>!string.IsNullOrEmpty(id)).Distinct().ToArray();
+                        string GroupGoods(string[] ids)=>ids.Length==0?"None":string.Join(", ",ids.Select(id=>CommodityName(id)).Distinct());
+                        var produces=GroupIds("makes");
+                        var consumes=GroupIds("consumes");
+                        name.userData=new[]{produces.Select(CommodityId).Distinct().ToArray(),consumes.Select(CommodityId).Distinct().ToArray()};
+                        string target=set.All(site=>(double?)site["need"]!=null)
+                            ?$"Active staffing target {Sum(set,"need")*1000:N0}\n":"";
                         int combinations=set.Select(site=>(string)site["method"]).Distinct().Count();
                         string methodSummary=combinations>1?$"Mixed · {combinations} combinations":Methods(first);
                         name.tooltip=$"{Title(first)} · Collapse sites and production\n"+
-                            $"{set.Count} {(set.Count==1?"site":"sites")} · {Sum(set,"levels"):N0} levels · {Sum(set,"staff")*1000:N0} employed\n"+
-                            $"£{Sum(set,"cash"):N2} held\nProduces   {GroupGoods("makes")}\nConsumes   {GroupGoods("consumes")}\n"+
+                            $"{set.Count} {(set.Count==1?"site":"sites")} · {Sum(set,"levels"):N0} levels · {Sum(set,"staff")*1000:N0} employed\n"+target+
+                            $"£{Sum(set,"cash"):N2} held\nProduces   {GroupGoods(produces)}\nConsumes   {GroupGoods(consumes)}\n"+
                             "Methods   "+(string.IsNullOrEmpty(methodSummary)?"—":methodSummary);
                     }
                     else name.tooltip=Title(first)+(grouped?" · Show sites and production":" · Open building");
@@ -732,8 +743,8 @@ namespace Ledger.Player
                         Key(detail,State(b),()=>Navigate("state",sid,1),115);
                         void Commodity(string good)
                         {
-                            var art=Art(detail,"g-"+good,20,20);
-                            art.tooltip=Name("goods",good);
+                            var art=Art(detail,"g-"+CommodityId(good),20,20);
+                            art.tooltip=CommodityName(good);
                             art.pickingMode=PickingMode.Position;
                             art.AddToClassList(PressSurface);
                             art.RegisterCallback<ClickEvent>(_=>Navigate("good",good));
@@ -2216,7 +2227,7 @@ namespace Ledger.Player
             });
             Plate("g-"+Id(good),"in the "+country+" Market",goods.Select(Good).ToList(),goods.IndexOf(good),
                 i=>Navigate("good",Id(goods[i])),()=>Pin("good",Id(good),Good(good)));
-            Tabs(new[]{"World Market","Market","Local Prices","Applications"},layoutRoute switch {
+            Tabs(new[]{"World overview","Market","Local Prices","Applications"},layoutRoute switch {
                 "good-world"=>0,"good-local"=>2,"good-applications"=>3,_=>1},(body,tab)=>{
                 var world=good["world"];
                 double made=(double)world["made"], total=(double)world["total"];
