@@ -33,9 +33,20 @@ All 14 rendered views are pixel-identical and both street pictures match Unity's
 
 To repeat it, stage a project with `Unity/Tools/campaign-preview.mjs`, set `LEDGER_MAP` to `data/earth1836` and `LEDGER_OUTPUT` to an empty folder, then run `Ledger.RealEarth.Editor.MapCheck.Run` in batch mode with `-force-d3d11`. Add `LEDGER_PACKAGE_CHECK=1` to use the worker path.
 
+## Game check
+
+Windows IL2CPP Release players of 6f78bf64 (before) and a6979ab7 (after), Direct3D 11, 3840 × 2160, a fresh USA Real Earth campaign with no days advanced.
+
+- The setup screen, map, Construction, Buildings, Trade, Market, goods and state pages are pixel-identical. See the [before](pages/before.csv) and [after](pages/after.csv) pixel hashes.
+- The changed player passed the built-in Earth button and save checks, which save, return to the title, restore the campaign and rebuild the map in a throwaway save folder.
+- 814 pictures are preloaded, about 36 MB of texture memory. Closing the campaign screen stops the preload and frees them. No picture file is used with two kinds of processing, so preloading cannot change what a row shows.
+- Not exercised: leaving while the map is still loading. That path was reviewed in code only.
+
+To repeat it, run the player with `-ledgerLayoutCheck -ledgerEarthCheck -screen-fullscreen 0 -force-d3d11 -screen-width 3840 -screen-height 2160` and set `LEDGER_UI_STATIC=1`, `LEDGER_UI_DIRECT=1`, `LEDGER_UI_EARTH_REPORTS=1`, `LEDGER_UI_NATION=usa`, `LEDGER_UI_CAPTURE` to a picture path and `LEDGER_UI_BATCH` to `desk,construction,buildings,trade,markets,good,state`. Add `LEDGER_EARTH_BUTTONS=1` and `LEDGER_SAVE_CAPTURE` for the save check.
+
 ## Limits
 
-- Player frame times before and after are not measured.
+- The speed gain in the player is unmeasured. Raymond dropped the timing runs on 21 Dec 2026 and asked for correctness checks only.
 - The height upload remains one long frame, behind the loading text.
 - Reopening a campaign from the title menu can still build the map in one frame.
 - Desk construction and the Buildings first visit are outside this change.
