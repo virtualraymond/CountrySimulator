@@ -2,6 +2,12 @@
 
 Raymond approved retirement of the separate famine system. [Population design](../../design/population-migration.md#food-and-famine) owns the rule. The former thresholds were 40% and 20% of staples for households, 35% and 15% of people for states and 10% national exposure for an annual penalty. Ordinary purchases, subsistence, scarcity, prices and living standards still affect households. No replacement penalty or balancing adjustment was added.
 
+## Delivery and verification
+
+The native change reached master in f2cdb9495893a1a1f9626aa1741e5dfb64350c71. NativeWorld and SaveReader discard obsolete campaign fields while preserving packed positions. Two import rounds preserved unrelated alerts, scores, political windows and population. Vital checks covered 0%, 19%, 20%, 39%, 40% and 100% staple coverage at fixed living standards. Review of clout calculations uncovered a separate political participation multiplier during implementation. Trade comparisons account for the historical zero-weight reason in both events and AI history.
+
+The integration suite reported 1,577 checks with six known failures. The overseas flood fixture and the separate industry report stateConstruction mismatch reproduced on unchanged source. Earlier development checks used a disposable USA campaign. One HUD control route advanced time and was discarded. The added living standards legend route and formal UI signoff were not verified.
+
 ## Matched Earth results
 
 Compared 6f78bf64d8771f9620531a25c9e3b6e099e8522c with the simulation at 861054ec6735020e8e828e431717a9d9e1b71773. Both files contain 104 consecutive settled weeks. The same opening produced two declarations, one recovery, 100 declared state-weeks, two alerts in week six and one logged annual penalty on the baseline. All five candidate columns stayed zero. The older preliminary sample without the clout fix is excluded.
@@ -24,7 +30,7 @@ Small differences in this opening do not establish long-term balance. The no-ord
 
 ### Reproduce
 
-From the game directory in a guarded checkout, follow [scheduling](../../SETUP.md) before each launch. Use a new temporary folder and a separate baseline export. The comparison uses the candidate driver in both builds. Only the candidate runs the migration assertions. Stop on any command failure. This procedure writes no campaign slots.
+From the game directory in a private checkout, follow [scheduling](../../SETUP.md) before each launch. Use a new temporary folder and a separate baseline export. The comparison uses the candidate driver in both builds. Only the candidate runs the migration assertions. Stop on any command failure. This procedure writes no campaign slots.
 
 ```powershell
 $run = Join-Path $env:TEMP ([guid]::NewGuid().ToString())
