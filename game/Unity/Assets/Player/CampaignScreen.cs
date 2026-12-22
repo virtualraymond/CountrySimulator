@@ -472,7 +472,7 @@ namespace Ledger.Player
                 }
                 toggle.RegisterValueChangedCallback(e => network=e.newValue);
                 trade.Add(toggle);
-                Text(trade,"Merchants pass on nearby offers and share freight orders. Some suppliers may be missed, so local shortages can last longer.",12);
+                Text(trade,"This option no longer changes how trade works.",12);
             }
             var difficulties = (JArray)labels["difficulties"];
             var difficulty = WelcomeGroup(right,"ui-rail-setup","Difficulty");

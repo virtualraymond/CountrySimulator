@@ -296,7 +296,7 @@ namespace Ledger.Player
             var links=view.Annotation<List<FreightLink>>();
             if(links==null || links.Count==0)
             {
-                Text(body,links==null?"Route report unavailable.":"No active freight routes for your nation.",14);
+                Text(body,links==null?"Route report unavailable.":"No active trade routes for your nation.",14);
                 return;
             }
             const int pageSize=6;
