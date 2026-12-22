@@ -37,6 +37,7 @@ namespace Ledger.Player
         }
 
         readonly Dictionary<string,Entry> entries=new Dictionary<string,Entry>(StringComparer.Ordinal);
+        readonly List<string> ordered=new List<string>(); // Keys in file-offset order.
         readonly Dictionary<string,Texture2D> cache;
         readonly Dictionary<string,(Chunk chunk,int slot)> pending=
             new Dictionary<string,(Chunk,int)>(StringComparer.Ordinal);
@@ -75,7 +76,9 @@ namespace Ledger.Player
                 var v=(JArray)item.Value;
                 entries.Add(item.Name,new Entry{offset=(long)v[0],length=(int)v[1],width=(int)v[2],
                     height=(int)v[3],mips=(int)v[4],format=(TextureFormat)(int)v[5]});
+                ordered.Add(item.Name);
             }
+            ordered.Sort((a,b)=>entries[a].offset.CompareTo(entries[b].offset));
             single=new NativeArray<ReadCommand>(1,Allocator.Persistent);
             file=AsyncReadManager.OpenFileAsync(data);
         }
@@ -194,8 +197,21 @@ namespace Ledger.Player
             else UnityEngine.Object.DestroyImmediate(texture);
         }
 
+        // Prepare every entry: the front keys first, then the rest in file order.
+        public Load PrepareAll(List<string> front)
+        {
+            var seen=new HashSet<string>(StringComparer.Ordinal);
+            var keys=new List<string>(entries.Count);
+            foreach(string key in front)
+                if(seen.Add(key))keys.Add(key);
+            int priority=keys.Count;
+            foreach(string key in ordered)
+                if(seen.Add(key))keys.Add(key);
+            return Prepare(keys,null,priority);
+        }
+
         // Prepare reads for keys in the caller's order. The first `front` keys get the
-        // longer budget. The list may grow until the load is disposed.
+        // longer budget.
         public Load Prepare(List<string> keys,Func<bool> obsolete=null,int front=0)
         {
             var load=new Load(this,keys,obsolete,front);
@@ -214,19 +230,25 @@ namespace Ledger.Player
 
         public sealed class Load : IDisposable
         {
-            const int ChunkBytes=4*1024*1024,ChunksInFlight=2;
+            const int ChunkBytes=4*1024*1024,ChunksInFlight=2,HurriedChunks=4;
             readonly PaintingPack pack;
             readonly List<string> keys;
             readonly Func<bool> obsolete;
-            readonly Queue<Chunk> flight=new Queue<Chunk>(ChunksInFlight);
+            readonly Queue<Chunk> flight=new Queue<Chunk>(HurriedChunks);
             readonly Stopwatch clock=new Stopwatch();
             readonly TaskCompletionSource<bool> front=
                 new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            readonly TaskCompletionSource<bool> all=
+                new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             readonly int priority;
             int next,slot;
-            bool running,stopped;
+            bool running,stopped,hurried;
 
             public Task Front=>front.Task;
+            // Completes when nothing remains to read, or the load ends early.
+            public Task All=>all.Task;
+            // Someone is waiting for All: spend more of each frame on it.
+            public void Hurry() => hurried=true;
 
             internal Load(PaintingPack pack,List<string> keys,Func<bool> obsolete,int priority)
             {
@@ -262,7 +284,8 @@ namespace Ledger.Player
                     Dispose();
                     return false;
                 }
-                double budget=front.Task.IsCompleted?2:6;
+                double budget=hurried?12:front.Task.IsCompleted?2:6;
+                int inFlight=hurried?HurriedChunks:ChunksInFlight;
                 clock.Restart();
                 while(clock.Elapsed.TotalMilliseconds<budget)
                 {
@@ -283,7 +306,7 @@ namespace Ledger.Player
                             continue;
                         }
                     }
-                    if(flight.Count<ChunksInFlight && next<keys.Count)
+                    if(flight.Count<inFlight && next<keys.Count)
                     {
                         Issue(budget);
                         continue;
@@ -292,7 +315,9 @@ namespace Ledger.Player
                 }
                 // Keys are issued in order, so the front is done once no earlier read remains.
                 if(!front.Task.IsCompleted && next>=priority && !FrontInFlight())front.TrySetResult(true);
-                return flight.Count>0 || next<keys.Count;
+                bool more=flight.Count>0 || next<keys.Count;
+                if(!more)all.TrySetResult(true);
+                return more;
             }
 
             bool FrontInFlight()
@@ -357,6 +382,7 @@ namespace Ledger.Player
                 while(flight.Count>0)pack.Drop(flight.Dequeue());
                 pack.loads.Remove(this);
                 front.TrySetResult(true);
+                all.TrySetResult(true);
             }
         }
     }

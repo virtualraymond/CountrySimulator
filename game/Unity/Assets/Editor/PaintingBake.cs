@@ -63,7 +63,7 @@ namespace Ledger.Editor
                 Add(new Variant{key="gilded/"+(string)small[0],path=(string)small[0],width=(int)small[1],
                     height=(int)small[2],method=method,gilded=true});
             }
-            var order=CampaignScreen.WarmupPaintings(catalog,out _);
+            var order=CampaignScreen.WarmupPaintings(catalog);
             var front=new HashSet<string>(order,StringComparer.Ordinal);
             order.AddRange(rest.Where(key=>!front.Contains(key)));
             return order.Select(key=>all[key]).ToList();
@@ -264,7 +264,7 @@ namespace Ledger.Editor
                 $"{gated} BC7 within the gate"+(gated>0?$" (lowest PSNR {lowest:F2} dB)":"")+$", {mipped} mipped");
             if(SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null)
                 Debug.Log("Paintings loader check skipped: no graphics device");
-            else CheckLoader(folder,variants,stored);
+            else CheckLoader(folder,variants,stored,CampaignScreen.WarmupPaintings(catalog));
         }
 
         static void CompareGpu(string key,Texture2D texture,byte[] stored)
@@ -309,16 +309,20 @@ namespace Ledger.Editor
             if(offset!=stored.Length)throw new InvalidDataException("Loaded size differs: "+key);
         }
 
-        static void CheckLoader(string folder,List<Variant> variants,Dictionary<string,byte[]> stored)
+        static void CheckLoader(string folder,List<Variant> variants,Dictionary<string,byte[]> stored,List<string> front)
         {
             var cache=new Dictionary<string,Texture2D>(StringComparer.Ordinal);
             var keys=variants.Select(v=>v.key).ToList();
             var pack=PaintingPack.Open(folder,cache)??throw new InvalidDataException("Pack did not open");
             var clock=System.Diagnostics.Stopwatch.StartNew();
-            void Drive(PaintingPack.Load load)
+            void Run(PaintingPack.Load load)
             {
                 while(load.Step())
                     if(clock.Elapsed.TotalMinutes>2)throw new TimeoutException("Painting reads never finished");
+            }
+            void Drive(PaintingPack.Load load)
+            {
+                Run(load);
                 load.Dispose();
             }
             void Clear()
@@ -340,7 +344,13 @@ namespace Ledger.Editor
                     if(!pack.Take(key))throw new InvalidDataException("Demand load failed: "+key);
                 Drive(load);
                 if(!load.Front.IsCompleted)throw new InvalidDataException("Front never completed");
-                Drive(pack.Prepare(keys));
+                var all=pack.PrepareAll(front);
+                all.Hurry();
+                Run(all);
+                // Checked before Dispose, which completes both.
+                if(!all.Front.IsCompleted || !all.All.IsCompleted)
+                    throw new InvalidDataException("Whole-pack load never completed");
+                all.Dispose();
                 if(cache.Count!=keys.Count)throw new InvalidDataException($"Loader produced {cache.Count} of {keys.Count}");
                 int same=0;
                 foreach(string key in keys)

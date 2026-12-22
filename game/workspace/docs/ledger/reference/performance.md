@@ -28,7 +28,7 @@ The [private Earth 104-week trial](../runs/Earth-104-20pct/README.md) measured 3
 
 ## UI responsiveness
 
-[Startup and first-visit loading](../runs/Startup-loading/README.md) explains the long frames at map ready, session ready and first page visits. Map data loads on workers during the loading screen. Interface pictures now come from a [GPU-ready pack](../runs/Startup-loading/README.md#picture-pack) baked in the player build, so opening a page no longer decodes WebP. In the 21 December trace decoding took 351 ms of the first Buildings mount. The gain from the pack is an estimate and has not been measured.
+[Startup and first-visit loading](../runs/Startup-loading/README.md) explains the long frames at map ready, session ready and first page visits. Map data loads on workers during the loading screen. Interface pictures now come from a [GPU-ready pack](../runs/Startup-loading/README.md#picture-pack) baked in the player build and all loaded before a campaign opens, so opening a page neither decodes nor reads them. In the 21 December trace decoding took 351 ms of the first Buildings mount. The gain from the pack is an estimate and has not been measured.
 
 [Construction playback](../runs/Construction-playback/README.md) explains why eight projects triggered 3,074 placement checks per weekly refresh in the USA opening. It traces report waits, capacity checks and navigation, with separate evidence for calendar progress and input responsiveness.
 
