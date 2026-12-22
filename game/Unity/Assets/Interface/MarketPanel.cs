@@ -809,6 +809,23 @@ namespace Ledger.Player
                     string.Join(", ",makers.Skip(4).Select(m=>ProducerName((string)m["type"])));
             }
 
+            void OpenMarketGood(MarketLine x)=>Navigate("good",place<0?x.Id:x.Id+"|"+states[place]);
+            Button WorldPrices(VisualElement card,MarketLine x)
+            {
+                // Goods normally opens Market. Only this visit starts on World overview.
+                var world=ButtonAt(card,"World prices  →",410,
+                    ()=>NavigateReport("good",x.Id,0,new IndustryVisit{tab=0}));
+                world.name="market-world-prices-"+x.Id;
+                world.tooltip="Compare "+x.Name+" prices across the world";
+                world.style.color=BarIvory;
+                world.style.fontSize=13;
+                Edge(world,new Color32(141,120,87,255),1,3);
+                var worldTint=new Color(.72f,.86f,.79f);
+                world.style.unityBackgroundImageTintColor=worldTint;
+                world.RegisterCallback<PointerLeaveEvent>(_=>world.style.unityBackgroundImageTintColor=worldTint);
+                return world;
+            }
+
             void Unfilled(List<MarketLine> matches)
             {
                 var losses=extra["losses"].Where(q=>place<0 || (int)q["state"]==place)
@@ -879,6 +896,7 @@ namespace Ledger.Player
                     var main=losses[x.Index].FirstOrDefault();
                     if(main==null)continue;
                     var line=BarBox(table,422,44);
+                    line.name="market-unfilled-row-"+x.Id;
                     ContextLink(line,"good",x.Id,place<0?null:states[place]);
                     MarketSurface(line);
                     line.style.marginTop=2;
@@ -888,7 +906,9 @@ namespace Ledger.Player
                     MarketIcon(line,x,28);
                     var title=BarBox(line,160,42,false);
                     var name=Cell(title,x.Name,160,14,Paper,TextAnchor.MiddleLeft);
-                    BarAction(name,"Open "+x.Name,()=>Navigate("good",x.Id));
+                    name.name="market-unfilled-name-"+x.Id;
+                    void OpenGood()=>OpenMarketGood(x);
+                    BarAction(name,"Open "+x.Name,OpenGood);
                     Cell(title,Why(main),160,11,BarGold,TextAnchor.MiddleLeft).tooltip=Why(main)+" · "+Tip(main);
                     Cell(line,MarketQty(x.Lost),67,13,Paper);
                     Cell(line,(1-x.Lost/x.Buy).ToString("P1"),63,12,BarIvory);
@@ -899,28 +919,41 @@ namespace Ledger.Player
                     card.style.backgroundColor=(Color)new Color32(30,32,30,240);
                     var labels=BarBox(card,422,23);
                     var stateOrder=StateOrder(x.Id);
-                    stateOrder.Bind(Cell(labels,"  State",134,12,dim,TextAnchor.MiddleLeft),"State",false,Draw);
-                    stateOrder.Bind(Cell(labels,"Unmet",58,12,dim),"Unmet",true,Draw);
-                    stateOrder.Bind(Cell(labels,"Filled",58,12,dim),"Filled",true,Draw);
-                    stateOrder.Bind(Cell(labels,"     Why",162,12,dim,TextAnchor.MiddleLeft),"Why",false,Draw);
+                    const int stateWidth=124,unmetWidth=58,filledWidth=58,whyWidth=422-stateWidth-unmetWidth-filledWidth;
+                    Label WrapColumn(VisualElement parent,string text,int width,int inset,Color ink)
+                    {
+                        var label=Cell(parent,text,width,12,ink,TextAnchor.MiddleLeft);
+                        label.style.paddingLeft=inset;
+                        label.style.paddingRight=4;
+                        label.style.whiteSpace=WhiteSpace.Normal;
+                        label.style.textOverflow=TextOverflow.Clip;
+                        return label;
+                    }
+                    stateOrder.Bind(WrapColumn(labels,"State",stateWidth,5,dim),"State",false,Draw);
+                    stateOrder.Bind(Cell(labels,"Unmet",unmetWidth,12,dim,TextAnchor.MiddleRight),"Unmet",true,Draw);
+                    stateOrder.Bind(Cell(labels,"Filled",filledWidth,12,dim,TextAnchor.MiddleRight),"Filled",true,Draw);
+                    stateOrder.Bind(WrapColumn(labels,"Why",whyWidth,9,dim),"Why",false,Draw);
                     foreach(var q in stateOrder.Apply(losses[x.Index],
                         (item,key)=>key=="State"?State((int)item["state"]):Why(item),
                         (item,key)=>key=="Unmet"?(double)item["lost"]:(double)data["fill"][(int)item["state"]*goods.Count+x.Index]))
                     {
                         int s=(int)q["state"],i=s*goods.Count+x.Index;
-                        var row=BarBox(card,422,27);
-                        Cell(row,"  "+State(s),134,12,BarGold,TextAnchor.MiddleLeft);
-                        Cell(row,MarketQty((double)q["lost"]),58,12,Paper);
-                        Cell(row,((double)data["fill"][i]).ToString("P1"),58,12,BarIvory);
+                        var row=BarBox(card,422,0);
+                        row.style.minHeight=27;
+                        row.style.paddingTop=row.style.paddingBottom=3;
+                        WrapColumn(row,State(s),stateWidth,5,BarGold);
+                        Cell(row,MarketQty((double)q["lost"]),unmetWidth,12,Paper,TextAnchor.MiddleRight);
+                        Cell(row,((double)data["fill"][i]).ToString("P1"),filledWidth,12,BarIvory,TextAnchor.MiddleRight);
                         string reason=Why(q)+((int)data["band"][i]>0?" · rationed":"");
-                        Cell(row,"  "+reason,167,12,Paper,TextAnchor.MiddleLeft);
+                        WrapColumn(row,reason,whyWidth,9,Paper);
                         BarAction(row,State(s)+" · "+reason+" · "+Tip(q),()=>Navigate("state",states[s]));
                     }
                     var actions=BarBox(card,414,34);
                     BuildMaker(actions,x);
                     ButtonAt(actions,"Trade orders",119,()=>Open("trade","orders:"+x.Id));
                     ButtonAt(actions,"Routes",84,()=>Open("trade","routes:"+x.Id));
-                    ButtonAt(actions,"Open",68,()=>Navigate("good",x.Id));
+                    ButtonAt(actions,"Open",68,OpenGood).name="market-unfilled-open-"+x.Id;
+                    WorldPrices(card,x).style.marginLeft=6;
                 }
             }
 
@@ -931,7 +964,7 @@ namespace Ledger.Player
                     if(!open.Add(x.Id))open.Remove(x.Id);
                     Draw();
                 }
-                void OpenGood()=>Navigate("good",place<0?x.Id:x.Id+"|"+states[place]);
+                void OpenGood()=>OpenMarketGood(x);
                 bool details=open.Contains(x.Id);
                 bool pendingOrders=awaitingReport && x.Buy==0 && x.Sell==0;
                 // Let the rendered name set the height when it wraps at the column edge.
@@ -1088,17 +1121,7 @@ namespace Ledger.Player
                     ButtonAt(actions,"Open",68,OpenGood);
                     ButtonAt(actions,"Trade orders",119,()=>Open("trade","orders:"+x.Id));
                     ButtonAt(actions,"Routes",84,()=>Open("trade","routes:"+x.Id));
-                    // Goods normally opens Market. Only this visit starts on World overview.
-                    var world=ButtonAt(card,"World prices  →",410,
-                        ()=>NavigateReport("good",x.Id,0,new IndustryVisit{tab=0}));
-                    world.name="market-world-prices-"+x.Id;
-                    world.tooltip="Compare "+x.Name+" prices across the world";
-                    world.style.color=BarIvory;
-                    world.style.fontSize=13;
-                    Edge(world,new Color32(141,120,87,255),1,3);
-                    var worldTint=new Color(.72f,.86f,.79f);
-                    world.style.unityBackgroundImageTintColor=worldTint;
-                    world.RegisterCallback<PointerLeaveEvent>(_=>world.style.unityBackgroundImageTintColor=worldTint);
+                    WorldPrices(card,x);
                 }
                 else ButtonAt(actions,"Freight",110,()=>Navigate("freight"));
                 if(!x.Service && x.Gap<=-.05)BuildMaker(actions,x);
