@@ -131,6 +131,10 @@ export function directoryFacts(w,t,n,worldAverages=false) {
 function registry(w,t,n,own) {
   const {byId,queuedLevels,unfunded,worldAverage,typeAverages}=directoryFacts(w,t,n,true);
   const busy=liveRetools(w), sites=[];
+  const baseRecipes=Object.create(null);
+  const staffMult=t.startMeta?.rows?.[0]?.staffMult;
+  const scale=staffMult>0?staffMult:1;
+  const weekly=flows=>flows.map(({good,qty})=>({good,qty:qty*(12/52)*scale}));
   w.buildings.forEach((b,i)=>{
     if(!own.has(b.state) || b.plot || b.type==='plots' || b.into!=null) return;
     const {id,type,method,capacity,run}=b;
@@ -146,6 +150,10 @@ function registry(w,t,n,own) {
     }
     const owner=b.ownerType===HOLDER.TREASURY?'Government':b.ownerNation!=null&&b.ownerNation!==n?'Foreign':'Private';
     const recipe=methodRow(t,type,method),parts=partsOf(t,method);
+    // Fallback rows name the goods but cannot establish quantities for an unresolved method.
+    if(parts?.type===type && recipe?.building===type && !baseRecipes[method] &&
+        Array.isArray(recipe.inputs) && Array.isArray(recipe.outputs))
+      baseRecipes[method]={inputs:weekly(recipe.inputs),outputs:weekly(recipe.outputs)};
     const plates=parts?groupsOf(t,type).filter(g=>g==='technique'||stepsOf(t,type,g).length>1).map(g=>parts[g]):[];
     sites.push({id,type,method,capacity,levels:b.levels,...byId[id],plates,worldAverage,typeAverage:typeAverages[type],run,state:t.states.rows[b.state].id,
       owner,cash:b.cash,
@@ -154,7 +162,7 @@ function registry(w,t,n,own) {
       subsidised:!!subsidisedOf(w,n,b),idle:!!b.mothballed,
       revenue:b.acct?.revenue,closed:!!b.closed,short:!!b.short,sale:saleOffer(w,t,b,n),options});
   });
-  return {sites,queuedLevels,unfunded};
+  return {sites,baseRecipes,queuedLevels,unfunded};
 }
 // Read-only projection. National prices use the capital while orders and stocks
  // cover the entire country, matching the Market and its outliner.

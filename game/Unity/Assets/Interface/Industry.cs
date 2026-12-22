@@ -255,6 +255,23 @@ namespace Ledger.Player
                 }
                 return searchTerms?names.search:names.name;
             }
+            var recipeTips=new Dictionary<string,string>(StringComparer.Ordinal);
+            string BaseRecipe(JObject site)
+            {
+                string id=(string)site["method"];
+                if(string.IsNullOrEmpty(id) || !(view["baseRecipes"]?[id] is JObject recipe))return null;
+                if(recipeTips.TryGetValue(id,out string tip))return tip;
+                string Lines(string field)
+                {
+                    var flows=recipe[field];
+                    if(!flows.HasValues)return "None";
+                    return string.Join(", ",flows.Select(flow=>{
+                        string label=CommodityName((string)flow["good"]);
+                        return (double?)flow["qty"] is double qty?$"{label}\u00a0×\u00a0{qty:0.###}":label;
+                    }));
+                }
+                return recipeTips[id]="Weekly base per unit of capacity\nProduces   "+Lines("outputs")+"\nConsumes   "+Lines("inputs");
+            }
             Dictionary<JObject,string> goodsIndex=null;
             string GoodsText(JObject site)
             {
@@ -633,11 +650,13 @@ namespace Ledger.Player
                         name.userData=new[]{produces.Select(CommodityId).Distinct().ToArray(),consumes.Select(CommodityId).Distinct().ToArray()};
                         string target=set.All(site=>(double?)site["need"]!=null)
                             ?$"Active staffing target {Sum(set,"need")*1000:N0}\n":"";
-                        int combinations=set.Select(site=>(string)site["method"]).Distinct().Count();
-                        string methodSummary=combinations>1?$"Mixed · {combinations} combinations":Methods(first);
+                        bool mixed=set.Any(site=>(string)site["method"]!=(string)first["method"]);
+                        string methodSummary=mixed?"Mixed · "+string.Join(" / ",set.GroupBy(site=>(string)site["method"]).Select(group=>Methods(group.First())).Where(m=>m.Length>0).Distinct()):Methods(first);
+                        string recipe=mixed?null:BaseRecipe(first);
+                        recipe??=$"Produces   {GroupGoods(produces)}\nConsumes   {GroupGoods(consumes)}";
                         name.tooltip=$"{Title(first)} · Collapse sites and production\n"+
                             $"{set.Count} {(set.Count==1?"site":"sites")} · {Sum(set,"levels"):N0} levels · {Sum(set,"staff")*1000:N0} employed\n"+target+
-                            $"£{Sum(set,"cash"):N2} held\nProduces   {GroupGoods(produces)}\nConsumes   {GroupGoods(consumes)}\n"+
+                            $"£{Sum(set,"cash"):N2} held\n{recipe}\n"+
                             "Methods   "+(string.IsNullOrEmpty(methodSummary)?"—":methodSummary);
                     }
                     else name.tooltip=Title(first)+(grouped?" · Show sites and production":" · Open building");
@@ -683,6 +702,7 @@ namespace Ledger.Player
                     double queued=Sum(set,"queued");
                     Cell(Sum(set,"levels").ToString("N0")+(queued>0?" +"+queued:""),2,"Built levels + levels under construction");
                     var plates=Line(entry);
+                    string flatRecipe=grouped?null:BaseRecipe(first);
                     plates.style.width=widths[3]+2;
                     int plateWidth=grouped?(first["plates"] is JArray steps && steps.Count<=3?29:22):21;
                     int plateHeight=grouped?29:25;
@@ -704,6 +724,7 @@ namespace Ledger.Player
                             icon.style.height=plateHeight-4;
                         }
                         icon.tooltip=(string)(t.Find("methods",id)??t.Find("methodsteps",id))?["name"]??Methods(first);
+                        if(flatRecipe!=null)icon.tooltip+="\n"+flatRecipe;
                         icon.AddToClassList(PressSurface);
                         icon.RegisterCallback<ClickEvent>(_=>OpenBuildingType(type));
                         icon.pickingMode=PickingMode.Position;
@@ -787,7 +808,7 @@ namespace Ledger.Player
                         method.style.minHeight=38;
                         method.style.height=StyleKeyword.Auto;
                         method.style.marginLeft=method.style.marginRight=8;
-                        method.tooltip=method.text;
+                        method.tooltip=BaseRecipe(b) is string siteRecipe?method.text+"\n"+siteRecipe:method.text;
 
                         void Figure(string value,string tip,int width,double? ratio=null,bool money=false,bool firstFigure=false)
                         {
@@ -826,8 +847,8 @@ namespace Ledger.Player
                         Figure(cash.HasValue?"£"+Qty(cash.Value):"£—",
                             (cash.HasValue?$"£{cash:N2} held":"Cash unavailable")+(reserve.HasValue?$" · {ReserveRatio(b):P0} of target reserves":""),
                             93,reserve,true);
-                        string staffing=((double?)b["staffFill"])?.ToString("P0")??"—";
-                        var status=Text(detail,$"{b["owner"]} · {Status(b)} · Staff {staffing} · Run {(double?)b["run"]:P0}",12);
+                        string staffing=((double?)b["staffFill"])?.ToString("0%")??"—";
+                        var status=Text(detail,$"{b["owner"]} · {Status(b)} · Staff {staffing} · Run {(double?)b["run"]:0%}",12);
                         status.style.width=248;
                         status.style.whiteSpace=WhiteSpace.Normal;
                         BuildSeal(detail,type,sid,"Build in "+State(b),24);
