@@ -81,6 +81,8 @@ namespace Ledger.Player
                     void MapPicker(DropdownField picker,string name)
                     {
                         picker.name=name;
+                        picker.style.flexShrink=0;
+                        picker.style.minWidth=0;
                         var arrow=picker.Q<VisualElement>(className:"unity-base-popup-field__arrow");
                         if(arrow!=null)arrow.style.unityBackgroundImageTintColor=BarGold;
                     }
@@ -287,7 +289,16 @@ namespace Ledger.Player
             var layer=new VisualElement{name="map-values",pickingMode=PickingMode.Ignore};
             layer.StretchToParentSize();
             var labels=new List<Label>();
-            var occupied=new HashSet<(int x,int y)>();
+            // Cache the measured footprint per state for the lifetime of this report.
+            // Adjacent 24-unit rows contain every possible vertical collision.
+            var widths=new float[values.Length];
+            var occupied=new List<List<Rect>>();
+            Label measure=null;
+            void MeasureReady(GeometryChangedEvent ev)
+            {
+                measure.UnregisterCallback<GeometryChangedEvent>(MeasureReady);
+                if(lensValues==values)Project();
+            }
             var routes=new List<(int from,int to,float width,Color color)>();
             var flows=mode=="flows" && links?.Count>0?DirectedFlows(links):null;
             var ports=flows!=null?new Vector2[values.Length]:null;
@@ -368,19 +379,47 @@ namespace Ledger.Player
                 if(flows!=null)ProjectFlows();
                 if(flows!=null || routes.Count>0)layer.MarkDirtyRepaint();
                 int count=0;
-                occupied.Clear();
+                foreach(var row in occupied)row.Clear();
+                float right=(float)terrain.Camera.Width-278;
+                if(outline?.layout.x>0)right=Mathf.Min(right,outline.layout.x-4);
+                const float left=485; // 41 rail + 440 report + 4 gap
+                bool canMeasure=measure!=null && measure.layout.width>0;
                 var camera=terrain.Camera;
+                // EarthLabels.StateName prints at LabelCenter on paper. Reserve the
+                // larger hover/selection face so moving the pointer never shifts figures.
+                // Terrain uses a separate town anchor. World zoom has no state names.
+                float paper=1-(float)camera.TerrainMix;
+                float unit=Mathf.Clamp((float)camera.Height/1080,.8f,3);
+                float fade=paper*Mathf.InverseLerp(4,10,(float)camera.Zoom);
+                float offset=paper>=.5f && .88f*fade>=.025f ? 11+3+Mathf.Ceil(22*unit*.65f) : 0;
                 for(int i=0;i<values.Length;i++)
                 {
                     if(string.IsNullOrEmpty(values[i]))continue;
                     // Route endpoints remain at ports, while text uses the atlas interior anchors.
                     var center=camera.Project(terrain.LabelCenter(i));
                     var pos=new Vector2((float)center.X,(float)center.Y);
-                    if(pos.x<590 || pos.y<89 || pos.x>camera.Width-107 || pos.y>camera.Height-70)continue;
-                    if(outline?.layout.x>0 && pos.x>outline.layout.x-110)continue;
-                    int x=(int)(pos.x/215), y=(int)(pos.y/26);
-                    if(occupied.Contains((x,y)))continue;
-                    for(int dx=-1;dx<=1;dx++)for(int dy=-1;dy<=1;dy++)occupied.Add((x+dx,y+dy));
+                    if(pos.x<left || pos.x>right || pos.y<89 || pos.y>camera.Height-77)continue;
+                    // Prefer the space above the name, away from the hover card.
+                    pos.y+=pos.y-offset>=89?-offset:offset;
+                    if(pos.y>camera.Height-77)continue;
+                    if(widths[i]==0 && canMeasure)
+                    {
+                        float textWidth=measure.MeasureTextSize(values[i],0,VisualElement.MeasureMode.Undefined,
+                            0,VisualElement.MeasureMode.Undefined).x;
+                        if(textWidth>0)widths[i]=Mathf.Ceil(textWidth)+14;
+                    }
+                    float width=Mathf.Min(212,widths[i]>0?widths[i]:14+10*values[i].Length);
+                    if(width>right-left)continue;
+                    pos.x=Mathf.Clamp(pos.x,left+width*.5f,right-width*.5f);
+                    var bounds=new Rect(pos.x-width*.5f-2,pos.y-12,width+4,24);
+                    int y=(int)(pos.y/24);
+                    bool blocked=false;
+                    for(int j=y-1;j<=y+1 && j<occupied.Count && !blocked;j++)
+                        foreach(var prior in occupied[j])
+                            if(bounds.Overlaps(prior)){blocked=true;break;}
+                    if(blocked)continue;
+                    while(occupied.Count<=y)occupied.Add(new List<Rect>());
+                    occupied[y].Add(bounds);
                     if(count==labels.Count)
                     {
                         var label=new Label{pickingMode=PickingMode.Ignore};
@@ -398,10 +437,16 @@ namespace Ledger.Player
                         label.style.unityTextAlign=TextAnchor.MiddleCenter;
                         label.style.color=Paper;
                         label.style.backgroundColor=(Color)new Color32(21,31,37,210);
+                        if(measure==null)
+                        {
+                            measure=label;
+                            measure.RegisterCallback<GeometryChangedEvent>(MeasureReady);
+                        }
                         layer.Add(label);
                         labels.Add(label);
                     }
                     var value=labels[count++];
+                    value.style.width=width;
                     value.text=values[i];
                     value.style.display=DisplayStyle.Flex;
                     value.style.left=pos.x;
@@ -429,7 +474,111 @@ namespace Ledger.Player
             });
         }
 
-        async Task CheckMapModes()
+        async Task CheckHudMapDetails(string path)
+        {
+            RequirePausedUsa();
+            if(Screen.width!=3840 || Screen.height!=2160 || busy)
+                throw new InvalidOperationException("Map details require an idle 3840 x 2160 player");
+            var campaign=session;
+            var orders=session.OrderVersion;
+            var day=session.Clock.Next.Index;
+            void Verify(string route)
+            {
+                RequirePausedUsa();
+                if(session!=campaign || orders!=session.OrderVersion || day!=session.Clock.Next.Index ||
+                    busy || openPanel!=route)throw new InvalidDataException($"Map details expected {route}, found {openPanel}, or campaign changed");
+            }
+            async Task Shot(string route,string stage,Func<bool> ready=null)
+            {
+                double until=Time.realtimeSinceStartupAsDouble+30;
+                do {await Awaitable.NextFrameAsync();}
+                while((busy || openPanel!=route || ready?.Invoke()==false) && Time.realtimeSinceStartupAsDouble<until);
+                await Awaitable.EndOfFrameAsync();
+                Verify(route);
+                if(ready?.Invoke()==false)throw new InvalidDataException("Missing map detail "+stage);
+                await CaptureInterface(Path.Combine(Path.GetDirectoryName(path),"hud-map-details-"+stage+".png"));
+                Verify(route);
+            }
+            async Task Press(Button button)
+            {
+                if(button==null || !button.enabledInHierarchy)throw new InvalidDataException("Missing map details button");
+                button.GetFirstAncestorOfType<ScrollView>()?.ScrollTo(button);
+                await Awaitable.NextFrameAsync();
+                await Awaitable.EndOfFrameAsync();
+                ClickControl(button,page.panel.Pick(button.worldBound.center));
+            }
+            Task Return()=>Press(actions.Query<Button>().ToList().FirstOrDefault(b=>b.tooltip=="Back" && b.enabledInHierarchy));
+            bool ActiveMap()=>page.Q<Button>("map-menu")?.ClassListContains("current-seal")==true;
+            Desk();
+            await Shot("desk","dock");
+            if(toolsVisible)await Press(page.Q<Button>("atlas-back"));
+            var camera=terrain.Camera;
+            // Use the same interior land point as the atlas state-click regression.
+            var point=new Ledger.RealEarth.EarthCamera.Point(-77.7,-40.9);
+            int state=terrain.Geography.Pick(point);
+            camera.Focus(point,14,0);
+            DrawAtlas();
+            await Awaitable.NextFrameAsync();
+            var position=mapSurface.worldBound.center;
+            if(state<0 || page.panel.Pick(position)!=mapSurface)throw new InvalidDataException("Map centre blocked");
+            var mouse=new Event{type=EventType.MouseDown,button=0,mousePosition=position,clickCount=1};
+            using(var down=PointerDownEvent.GetPooled(mouse)){down.target=mapSurface;mapSurface.SendEvent(down);}
+            mouse.type=EventType.MouseUp;
+            using(var up=PointerUpEvent.GetPooled(mouse)){up.target=mapSurface;mapSurface.SendEvent(up);}
+            await Shot("state","selected",()=>atlasSelection==state);
+            string expected=(string)setup.Tables["states"][state]["name"];
+            if(!page.Query<DropdownField>().ToList().Any(f=>f.value==expected || f.value==expected+" · "+setup.Tables["states"][state]["id"]))
+                throw new InvalidDataException("Wrong selected state "+expected);
+            await Return();
+            await Shot("desk","state-return",()=>page.Q<DropdownField>("atlas-state")?.index==state);
+            await Press(page.Q<Button>("map-menu"));
+            await Shot("map","modes",ActiveMap);
+            await Press(page.Q<Button>("map-unrest"));
+            await Shot("lens","turmoil",()=>ActiveMap() && page.Q("map-card-unrest")!=null && lensValues!=null);
+            if(page.panel.Pick(position)!=mapSurface)throw new InvalidDataException("Lens blocks map input");
+            using(var move=PointerMoveEvent.GetPooled(new Event{type=EventType.MouseMove,mousePosition=position}))
+            {
+                move.target=mapSurface;
+                mapSurface.SendEvent(move);
+            }
+            await Shot("lens","hover",()=>cardState==state && hoverPeople.text==lensValues[state] &&
+                hoverCard.resolvedStyle.display==DisplayStyle.Flex);
+            var anchor=camera.Project(terrain.LabelCenter(state));
+            var nameCenter=mapSurface.LocalToWorld(new Vector2((float)anchor.X,(float)anchor.Y));
+            var figure=page.Q("map-values").Query<Label>().ToList().FirstOrDefault(l=>
+                l.resolvedStyle.display==DisplayStyle.Flex && l.text==lensValues[state] &&
+                Math.Abs(l.worldBound.center.x-nameCenter.x)<2 && Math.Abs(l.worldBound.center.y-nameCenter.y)<48);
+            float halfName=11*Mathf.Clamp((float)camera.Height/1080,.8f,3);
+            if(figure==null || figure.worldBound.yMax>nameCenter.y-halfName && figure.worldBound.yMin<nameCenter.y+halfName)
+                throw new InvalidDataException("Missing map figure or overlapping selected state name "+expected);
+            if(hoverCard.worldBound.Overlaps(outline.worldBound) || page.panel.Pick(hoverCard.worldBound.center)!=mapSurface)
+                throw new InvalidDataException("Lens hint blocks the map or outliner");
+            using(var leave=PointerLeaveEvent.GetPooled()){leave.target=mapSurface;mapSurface.SendEvent(leave);}
+            await Shot("lens","dismissed",()=>cardState<0 && hoverCard.resolvedStyle.display==DisplayStyle.None);
+            await Press(page.Q<Button>("map-switch"));
+            await Shot("map","switch",()=>lensValues==null && ActiveMap());
+            await Press(page.Q<Button>("map-prices"));
+            await Shot("lens","prices",()=>page.Q<DropdownField>("map-picker")!=null && lensValues!=null);
+            var picker=page.Q<DropdownField>("map-picker");
+            if(picker.choices.Count<2 || !picker.enabledInHierarchy)throw new InvalidDataException("No second price good");
+            int next=(picker.index+1)%picker.choices.Count;
+            picker.index=next;
+            await Shot("lens","price-choice",()=>picker.panel==null && page.Q<DropdownField>("map-picker")?.index==next && lensValues!=null);
+            await Press(page.Q<Button>("map-switch"));
+            await Shot("map","price-return",()=>lensValues==null);
+            await Return();
+            await Shot("desk","dock-return",()=>!ActiveMap() && page.Q("map-values")==null);
+            await Press(page.Q<Button>("world-map"));
+            await Shot("desk","world-tools",()=>toolsVisible);
+            if(camera.Zoom<=1)throw new InvalidDataException("Already at World zoom");
+            await Press(mapTools.Query<Button>().ToList().FirstOrDefault(b=>b.text=="World"));
+            await Shot("desk","world",()=>Math.Abs(camera.Zoom-1)<.001);
+            await Press(page.Q<Button>("atlas-back"));
+            await Shot("desk","world-return",()=>!toolsVisible);
+            Debug.Log("Paused HUD map details passed, unchanged orders and day");
+        }
+
+        async Task CheckMapModes(string reviewPath=null)
         {
             Pause();
             Desk();
@@ -453,6 +602,152 @@ namespace Ledger.Player
                 ClickControl(button,page.panel.Pick(button.worldBound.center));
             }
             await Ready(()=>page.Q("map-menu")!=null,"dock");
+            if(reviewPath!=null)
+            {
+                int w=Screen.width,h=Screen.height;
+                if(!(w==3840 && h==2160 || w==1024 && h==768))
+                    throw new InvalidDataException($"Unexpected map review size {w} x {h}");
+                Task Save(string stage)=>CaptureInterface(Path.Combine(Path.GetDirectoryName(reviewPath),
+                    $"hud-map-review-{w}x{h}-{stage}.png"));
+                void ClearOf(VisualElement a,VisualElement b,string stage)
+                {
+                    if(a==null || b==null || !(a.worldBound.width>0 && a.worldBound.height>0 &&
+                        b.worldBound.width>0 && b.worldBound.height>0) || a.worldBound.Overlaps(b.worldBound))
+                        throw new InvalidDataException($"Missing or overlapping map controls: {stage}");
+                }
+                if(toolsVisible)await Click(page.Q<Button>("atlas-back"));
+                await Click(page.Q<Button>("world-map"));
+                await Ready(()=>toolsVisible && mapTools.layout.height>0,"tools");
+                ClearOf(mapTools,outline,"tools and outliner");
+                foreach(var control in mapTools.Children())
+                    ClearOf(control,outline,"tool and outliner "+control.name);
+                ClearOf(page.Q("world-map"),page.Q("map-menu").parent,"tools button and dock");
+                await Save("tools");
+                await Click(page.Q<Button>("atlas-back"));
+                await Ready(()=>!toolsVisible,"hide tools");
+                await Click(page.Q<Button>("map-menu"));
+                await Ready(()=>openPanel=="map" && page.Q("map-unrest")!=null,"menu");
+                var menu=page.Q<Button>("map-unrest").GetFirstAncestorOfType<ScrollView>();
+                ClearOf(menu,page.Q("map-menu").parent,"menu and dock");
+                await Save("menu");
+                await Click(page.Q<Button>("map-unrest"));
+                await Ready(()=>page.Q("map-card-unrest")!=null && lensValues!=null,"Turmoil");
+                await Save("turmoil");
+                var layer=page.Q("map-values");
+                var figures=layer.Query<Label>().ToList().Where(l=>l.resolvedStyle.display==DisplayStyle.Flex &&
+                    l.visible && l.worldBound.width>0 && l.worldBound.height>0).ToList();
+                if(figures.Count==0)throw new InvalidDataException("No visible Turmoil figures");
+                foreach(var figure in figures)
+                {
+                    ClearOf(figure,outline,"Turmoil and outliner");
+                    ClearOf(figure,page.Q("map-card-unrest"),"Turmoil and report");
+                    if(!lensValues.Contains(figure.text) || !mapSurface.worldBound.Contains(figure.worldBound.center))
+                        throw new InvalidDataException("Stale or offscreen Turmoil figure");
+                }
+                Back();
+                await Ready(()=>openPanel=="map" && lensValues==null && layer.panel==null,"return to menu");
+                await Save("back");
+                Back();
+                await Ready(()=>openPanel=="desk" && page.Q("world-map")!=null,"return to desk");
+                if(Environment.GetEnvironmentVariable("LEDGER_UI_LENS_HOVERS")=="1")
+                {
+                    var dock=page.Q<Button>("map-menu").parent;
+                    var seals=dock.Children().OfType<Button>().ToArray();
+                    string[] titles={"Map","National paths","Construction","Politics","Diplomacy","Trade"};
+                    if(toolsVisible || seals.Length!=titles.Length)throw new InvalidDataException("Expected six lenses with map tools hidden");
+                    void MoveLens(VisualElement target)
+                    {
+                        using var move=PointerMoveEvent.GetPooled();
+                        move.target=target;
+                        target.SendEvent(move);
+                    }
+                    async Task DismissLens(string label)
+                    {
+                        MoveLens(dock);
+                        double deadline=Time.realtimeSinceStartupAsDouble+2;
+                        while(page.Q("native-hint")!=null && Time.realtimeSinceStartupAsDouble<deadline)await Task.Yield();
+                        if(page.Q("native-hint")!=null)throw new InvalidDataException("Lens hint stayed open "+label);
+                    }
+                    await DismissLens("before first lens");
+                    for(int slot=0;slot<titles.Length;slot++)
+                    {
+                        var seal=seals[slot];
+                        string title=titles[slot];
+                        var icon=seal.Q<Image>();
+                        if(seal.tooltip!=title || !seal.enabledInHierarchy || icon?.image==null || !icon.visible)
+                            throw new InvalidDataException("Missing lens or icon "+title);
+                        var rect=seal.worldBound;
+                        var rim=new Vector2(rect.xMin+rect.width*.07f,rect.center.y);
+                        foreach(bool center in new[]{true,false})
+                        {
+                            var point=center?icon.worldBound.center:rim;
+                            var hit=page.panel.Pick(point);
+                            string probe=title+(center?" icon":" rim");
+                            if(hit==null || hit!=seal && !seal.Contains(hit) || !center && icon.worldBound.Contains(point))
+                                throw new InvalidDataException($"Blocked lens {probe} at {point}");
+                            double start=Time.realtimeSinceStartupAsDouble;
+                            MoveLens(hit);
+                            await Awaitable.NextFrameAsync();
+                            await Awaitable.EndOfFrameAsync();
+                            var hint=page.Q("native-hint");
+                            ClearOf(hint,dock,probe+" hint and dock");
+                            if(!hint.visible || hint.resolvedStyle.opacity<=0 ||
+                                !page.worldBound.Contains(hint.worldBound.min) || !page.worldBound.Contains(hint.worldBound.max) ||
+                                !hint.Query<Label>().ToList().Any(l=>l.visible && l.text==title && l.worldBound.width>0 && l.worldBound.height>0))
+                                throw new InvalidDataException("Missing or clipped lens hint "+probe);
+                            Debug.Log($"Lens {probe} at {point}, hint {hint.worldBound}, dock {dock.worldBound}, checked after {(Time.realtimeSinceStartupAsDouble-start)*1000:F1} ms");
+                            if(center)await Save("lens-"+title.ToLowerInvariant().Replace(' ','-'));
+                            await DismissLens(probe);
+                            if(toolsVisible || openPanel!="desk" || speed!=0 || day!=session.Clock.Next.Index || orders!=session.OrderVersion)
+                                throw new InvalidDataException("Lens hover changed campaign "+probe);
+                        }
+                    }
+                }
+                if(Environment.GetEnvironmentVariable("LEDGER_UI_LENS_LINKS")=="1")
+                {
+                    var campaign=session;
+                    var links=new[]{("Map","map"),("National paths","paths"),("Construction","planner"),
+                        ("Politics","laws"),("Diplomacy","diplomacy"),("Trade","trade")};
+                    void VerifyLink(string route,string title)
+                    {
+                        if(session!=campaign || busy || openPanel!=route || speed!=0 || day!=session.Clock.Next.Index ||
+                            orders!=session.OrderVersion || (route=="desk" && page.Q("atlas-state")==null))
+                            throw new InvalidDataException($"Lens expected paused {route}, found {openPanel} or campaign changed");
+                        var dock=page.Q<Button>("map-menu")?.parent;
+                        // The planner replaces the lenses with its own controls. Laws uses the wide report.
+                        if(route=="planner" && page.Q("plans")==null)
+                            throw new InvalidDataException("Missing construction planner controls");
+                        if(dock==null && (route=="planner" || route=="laws"))return;
+                        if(dock==null || !dock.visible || dock.resolvedStyle.display==DisplayStyle.None)
+                            throw new InvalidDataException("Missing lens dock on "+route);
+                        var seals=dock.Children().OfType<Button>().ToArray();
+                        if(!seals.Select(b=>b.tooltip).SequenceEqual(links.Select(link=>link.Item1)) ||
+                            seals.Any(b=>b.ClassListContains("current-seal")!=(b.tooltip==title)))
+                            throw new InvalidDataException("Unexpected lens selection on "+route);
+                    }
+                    VerifyLink("desk",null);
+                    foreach(var (title,route) in links)
+                    {
+                        var seal=page.Q<Button>("map-menu").parent.Children().OfType<Button>().Single(b=>b.tooltip==title);
+                        await Click(seal);
+                        await Ready(()=>openPanel==route && activeVisit?.route==route,"open "+title);
+                        if(route=="planner")await WaitForForecast();
+                        VerifyLink(route,title);
+                        await Save("link-"+route);
+                        VerifyLink(route,title);
+                        await Click(actions.Query<Button>().ToList().FirstOrDefault(b=>b.tooltip=="Back" && b.enabledInHierarchy));
+                        await Ready(()=>openPanel=="desk" && page.Q("map-menu")!=null,"return from "+title);
+                        VerifyLink("desk",null);
+                        Debug.Log($"Lens {title} opened {route} and returned to desk with unchanged day and orders");
+                    }
+                }
+                await Save("desk");
+                if(speed!=0 || day!=session.Clock.Next.Index || orders!=session.OrderVersion ||
+                    projectLens!=null || page.Q("map-values")!=null)
+                    throw new InvalidDataException("Map review changed campaign or retained overlay");
+                Debug.Log($"Map review passed at {w} x {h}, {figures.Count} Turmoil figures");
+                return;
+            }
             await Click(page.Q<Button>("map-menu"));
             await Ready(()=>openPanel=="map","menu");
             if(terrain==null)

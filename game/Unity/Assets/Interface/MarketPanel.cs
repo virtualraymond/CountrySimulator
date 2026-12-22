@@ -117,7 +117,7 @@ namespace Ledger.Player
         sealed class MarketSelection
         {
             public int mode, goodsMode;
-            public string place, category, sort, query, foodSort;
+            public string place, category, sort, query, exactGood, foodSort;
             public bool foodDescending;
             public bool expanded, output, descending;
             public HashSet<string> folded, dead, open;
@@ -321,7 +321,7 @@ namespace Ledger.Player
             var filter=BarBox(content,422,0,false);
             var table=BarBox(content,422,0,false);
             int mode=((string)view["selectedState"]) switch { "tab:food"=>1,"tab:unfilled"=>2,_=>0 };
-            bool expanded=false,outputOpen=true;
+            bool expanded=false,outputOpen=false;
             string category=null;
             var folded=new HashSet<string>();
             var deadOpen=new HashSet<string>();
@@ -329,6 +329,14 @@ namespace Ledger.Player
             string sortKey=null;
             bool descending=true;
             var search=new TextField{name="market-search"};
+            // Chart links identify one good even when its display name also matches other rows.
+            string exactGood=null;
+            void SelectGood(MarketLine item)
+            {
+                exactGood=item.Id;
+                open.Add(item.Id);
+                search.SetValueWithoutNotify(item.Name);
+            }
             Action repaint=null;
             void Switch(int next)
             {
@@ -340,7 +348,8 @@ namespace Ledger.Player
             if(selectedGood?.StartsWith("good:",StringComparison.Ordinal)==true)
             {
                 string id=selectedGood.Substring(5);
-                if(catalog.Any(x=>x.Id==id)){open.Add(id);search.SetValueWithoutNotify(id);}
+                var linked=catalog.FirstOrDefault(x=>x.Id==id);
+                if(linked!=null)SelectGood(linked);
             }
             var all=ButtonAt(tabs,"Goods",61,()=>Switch(goodsMode));
             all.name="market-goods-tab";
@@ -436,8 +445,7 @@ namespace Ledger.Player
                 // Drill into the displayed market without losing the state selector.
                 category=null;
                 folded.Remove(item.Category);
-                open.Add(item.Id);
-                search.SetValueWithoutNotify(item.Id);
+                SelectGood(item);
                 Switch(0);
             }
             int summaryPlace=int.MinValue;
@@ -501,7 +509,10 @@ namespace Ledger.Player
                     tile.style.borderLeftColor=outline;tile.style.borderLeftWidth=1;
                     var line=BarBox(tile,0,22);
                     Art(line,key,16,16);
-                    BarText(line,value,value.Length>8?11:14,color).style.marginLeft=3;
+                    int valueSize=value.Length>8?11:14;
+                    if(target==0 && value.Length>2 && (value[0]=='▲'||value[0]=='▼'))
+                        DirectionalMetric(line,value,valueSize,color);
+                    else BarText(line,value,valueSize,color).style.marginLeft=3;
                     BarText(tile,caption,12,dim);
                     BarAction(tile,tip,()=>Switch(mode==target?0:target));
                 }
@@ -589,7 +600,7 @@ namespace Ledger.Player
                 panel.userData=new MarketSelection {
                     mode=mode,goodsMode=goodsMode,place=place<0?null:states[place],
                     category=category,expanded=expanded,output=outputOpen,
-                    sort=sortKey,descending=descending,query=search.value,foodSort=foodSort,foodDescending=foodDescending,
+                    sort=sortKey,descending=descending,query=search.value,exactGood=exactGood,foodSort=foodSort,foodDescending=foodDescending,
                     folded=folded,dead=deadOpen,open=open
                 };
                 tools.style.display=goodsTab?DisplayStyle.Flex:DisplayStyle.None;
@@ -660,10 +671,11 @@ namespace Ledger.Player
                 {
                     string label=mode switch{3=>"Shortages",4=>"Gluts",5=>"Exports",6=>"Imports",_=>"Market"};
                     if(category!=null)label+=" · "+Category(category);
-                    ButtonAt(table,label+"  ·  Clear filters",419,()=>{locations.SetValueWithoutNotify(names[0]);place=-1;category=null;search.SetValueWithoutNotify("");Read();Switch(0);});
+                    ButtonAt(table,label+"  ·  Clear filters",419,()=>{locations.SetValueWithoutNotify(names[0]);place=-1;category=null;exactGood=null;search.SetValueWithoutNotify("");Read();Switch(0);});
                 }
                 var matches=marketLines.Where(x=>(!goodsTab||category==null||category==x.Category) &&
-                    (x.Name.IndexOf(keyword,StringComparison.OrdinalIgnoreCase)>=0 || x.Id.IndexOf(keyword,StringComparison.OrdinalIgnoreCase)>=0)
+                    (!goodsTab || (exactGood!=null ? x.Id==exactGood :
+                        x.Name.IndexOf(keyword,StringComparison.OrdinalIgnoreCase)>=0 || x.Id.IndexOf(keyword,StringComparison.OrdinalIgnoreCase)>=0))
                     && (mode switch{1=>x.Category=="staple",2=>!x.Service && x.Lost>0 && x.Lost>=x.Buy*.005,
                         3=>x.Short,4=>x.Glut,5=>x.Exports>0,6=>x.Imports>0,_=>true})).ToList();
                 if(goodsTab)Summary(matches);
@@ -797,6 +809,23 @@ namespace Ledger.Player
                     string.Join(", ",makers.Skip(4).Select(m=>ProducerName((string)m["type"])));
             }
 
+            void OpenMarketGood(MarketLine x)=>Navigate("good",place<0?x.Id:x.Id+"|"+states[place]);
+            Button WorldPrices(VisualElement card,MarketLine x)
+            {
+                // Goods normally opens Market. Only this visit starts on World overview.
+                var world=ButtonAt(card,"World prices  →",410,
+                    ()=>NavigateReport("good",x.Id,0,new IndustryVisit{tab=0}));
+                world.name="market-world-prices-"+x.Id;
+                world.tooltip="Compare "+x.Name+" prices across the world";
+                world.style.color=BarIvory;
+                world.style.fontSize=13;
+                Edge(world,new Color32(141,120,87,255),1,3);
+                var worldTint=new Color(.72f,.86f,.79f);
+                world.style.unityBackgroundImageTintColor=worldTint;
+                world.RegisterCallback<PointerLeaveEvent>(_=>world.style.unityBackgroundImageTintColor=worldTint);
+                return world;
+            }
+
             void Unfilled(List<MarketLine> matches)
             {
                 var losses=extra["losses"].Where(q=>place<0 || (int)q["state"]==place)
@@ -867,6 +896,7 @@ namespace Ledger.Player
                     var main=losses[x.Index].FirstOrDefault();
                     if(main==null)continue;
                     var line=BarBox(table,422,44);
+                    line.name="market-unfilled-row-"+x.Id;
                     ContextLink(line,"good",x.Id,place<0?null:states[place]);
                     MarketSurface(line);
                     line.style.marginTop=2;
@@ -876,7 +906,9 @@ namespace Ledger.Player
                     MarketIcon(line,x,28);
                     var title=BarBox(line,160,42,false);
                     var name=Cell(title,x.Name,160,14,Paper,TextAnchor.MiddleLeft);
-                    BarAction(name,"Open "+x.Name,()=>Navigate("good",x.Id));
+                    name.name="market-unfilled-name-"+x.Id;
+                    void OpenGood()=>OpenMarketGood(x);
+                    BarAction(name,"Open "+x.Name,OpenGood);
                     Cell(title,Why(main),160,11,BarGold,TextAnchor.MiddleLeft).tooltip=Why(main)+" · "+Tip(main);
                     Cell(line,MarketQty(x.Lost),67,13,Paper);
                     Cell(line,(1-x.Lost/x.Buy).ToString("P1"),63,12,BarIvory);
@@ -887,28 +919,41 @@ namespace Ledger.Player
                     card.style.backgroundColor=(Color)new Color32(30,32,30,240);
                     var labels=BarBox(card,422,23);
                     var stateOrder=StateOrder(x.Id);
-                    stateOrder.Bind(Cell(labels,"  State",134,12,dim,TextAnchor.MiddleLeft),"State",false,Draw);
-                    stateOrder.Bind(Cell(labels,"Unmet",58,12,dim),"Unmet",true,Draw);
-                    stateOrder.Bind(Cell(labels,"Filled",58,12,dim),"Filled",true,Draw);
-                    stateOrder.Bind(Cell(labels,"     Why",162,12,dim,TextAnchor.MiddleLeft),"Why",false,Draw);
+                    const int stateWidth=124,unmetWidth=58,filledWidth=58,whyWidth=422-stateWidth-unmetWidth-filledWidth;
+                    Label WrapColumn(VisualElement parent,string text,int width,int inset,Color ink)
+                    {
+                        var label=Cell(parent,text,width,12,ink,TextAnchor.MiddleLeft);
+                        label.style.paddingLeft=inset;
+                        label.style.paddingRight=4;
+                        label.style.whiteSpace=WhiteSpace.Normal;
+                        label.style.textOverflow=TextOverflow.Clip;
+                        return label;
+                    }
+                    stateOrder.Bind(WrapColumn(labels,"State",stateWidth,5,dim),"State",false,Draw);
+                    stateOrder.Bind(Cell(labels,"Unmet",unmetWidth,12,dim,TextAnchor.MiddleRight),"Unmet",true,Draw);
+                    stateOrder.Bind(Cell(labels,"Filled",filledWidth,12,dim,TextAnchor.MiddleRight),"Filled",true,Draw);
+                    stateOrder.Bind(WrapColumn(labels,"Why",whyWidth,9,dim),"Why",false,Draw);
                     foreach(var q in stateOrder.Apply(losses[x.Index],
                         (item,key)=>key=="State"?State((int)item["state"]):Why(item),
                         (item,key)=>key=="Unmet"?(double)item["lost"]:(double)data["fill"][(int)item["state"]*goods.Count+x.Index]))
                     {
                         int s=(int)q["state"],i=s*goods.Count+x.Index;
-                        var row=BarBox(card,422,27);
-                        Cell(row,"  "+State(s),134,12,BarGold,TextAnchor.MiddleLeft);
-                        Cell(row,MarketQty((double)q["lost"]),58,12,Paper);
-                        Cell(row,((double)data["fill"][i]).ToString("P1"),58,12,BarIvory);
+                        var row=BarBox(card,422,0);
+                        row.style.minHeight=27;
+                        row.style.paddingTop=row.style.paddingBottom=3;
+                        WrapColumn(row,State(s),stateWidth,5,BarGold);
+                        Cell(row,MarketQty((double)q["lost"]),unmetWidth,12,Paper,TextAnchor.MiddleRight);
+                        Cell(row,((double)data["fill"][i]).ToString("P1"),filledWidth,12,BarIvory,TextAnchor.MiddleRight);
                         string reason=Why(q)+((int)data["band"][i]>0?" · rationed":"");
-                        Cell(row,"  "+reason,167,12,Paper,TextAnchor.MiddleLeft);
+                        WrapColumn(row,reason,whyWidth,9,Paper);
                         BarAction(row,State(s)+" · "+reason+" · "+Tip(q),()=>Navigate("state",states[s]));
                     }
                     var actions=BarBox(card,414,34);
                     BuildMaker(actions,x);
                     ButtonAt(actions,"Trade orders",119,()=>Open("trade","orders:"+x.Id));
                     ButtonAt(actions,"Routes",84,()=>Open("trade","routes:"+x.Id));
-                    ButtonAt(actions,"Open",68,()=>Navigate("good",x.Id));
+                    ButtonAt(actions,"Open",68,OpenGood).name="market-unfilled-open-"+x.Id;
+                    WorldPrices(card,x).style.marginLeft=6;
                 }
             }
 
@@ -919,7 +964,7 @@ namespace Ledger.Player
                     if(!open.Add(x.Id))open.Remove(x.Id);
                     Draw();
                 }
-                void OpenGood()=>Navigate("good",place<0?x.Id:x.Id+"|"+states[place]);
+                void OpenGood()=>OpenMarketGood(x);
                 bool details=open.Contains(x.Id);
                 bool pendingOrders=awaitingReport && x.Buy==0 && x.Sell==0;
                 // Let the rendered name set the height when it wraps at the column edge.
@@ -1076,6 +1121,7 @@ namespace Ledger.Player
                     ButtonAt(actions,"Open",68,OpenGood);
                     ButtonAt(actions,"Trade orders",119,()=>Open("trade","orders:"+x.Id));
                     ButtonAt(actions,"Routes",84,()=>Open("trade","routes:"+x.Id));
+                    WorldPrices(card,x);
                 }
                 else ButtonAt(actions,"Freight",110,()=>Navigate("freight"));
                 if(!x.Service && x.Gap<=-.05)BuildMaker(actions,x);
@@ -1095,10 +1141,11 @@ namespace Ledger.Player
                 expanded=prior.expanded;outputOpen=prior.output;
                 folded=prior.folded;deadOpen=prior.dead;open=prior.open;
                 sortKey=prior.sort;descending=prior.descending;
+                exactGood=prior.exactGood;
                 search.SetValueWithoutNotify(prior.query);
             }
             locations.RegisterValueChangedCallback(_=>{place=locations.index-1;Read();Draw();});
-            search.RegisterValueChangedCallback(_=>Draw());
+            search.RegisterValueChangedCallback(_=>{exactGood=null;Draw();});
             Draw();
             Decorate(panel);
         }

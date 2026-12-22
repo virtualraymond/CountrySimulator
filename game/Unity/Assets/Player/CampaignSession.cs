@@ -55,6 +55,36 @@ namespace Ledger.Player
         public JObject View => displayed ?? latest;
         public SimulationDay DisplayDay => displayed == null ? Clock.Next : displayedDay;
 
+        // Only the simulation worker reads the published world during a step.
+        // No UI delegates or shared report tokens cross this handoff.
+        internal sealed class EarlyRequest
+        {
+            internal readonly long day;
+            internal readonly string source;
+            internal volatile JObject result;
+            internal volatile bool failed;
+            internal EarlyRequest(long day,string source) { this.day=day; this.source=source; }
+        }
+        internal volatile EarlyRequest earlyRequest;
+        internal volatile bool earlyWindow;
+
+        void ReadEarlyAtBoundary(string phase)
+        {
+            var request=earlyRequest;
+            if(request==null || !earlyWindow || request.failed || request.result!=null ||
+                transaction.Next.Index!=request.day || transaction.Next.WeekEnd)return;
+            try
+            {
+                var report=Describe(transaction.Published,request.source);
+                if(earlyRequest==request)request.result=(JObject)report.DeepClone();
+            }
+            catch(Exception)
+            {
+                // An optional read must never abort settlement. Retry normally after the step.
+                request.failed=true;
+            }
+        }
+
         internal Task StartStep(bool week, int days, Func<bool> stopped)
         {
             if (displayed != null) throw new InvalidOperationException("Step already running");
@@ -214,6 +244,7 @@ namespace Ledger.Player
                 boundary=phase => BeforeStage(world,phase);
             }
 #endif
+            boundary+=ReadEarlyAtBoundary;
             return NativeWeek.Run(world, reasons, boundary, scratch, journalOnly: journalOnly, deferJournal:true);
         }
 
@@ -366,7 +397,10 @@ namespace Ledger.Player
         public void WorkDay(SimulationDay day)
         {
             if (transaction.Next.Index != day.Index) throw new InvalidOperationException("Campaign clock mismatch");
-            LastStage = transaction.StepDay();
+            // Later days in a multi-day batch no longer match the displayed publication.
+            earlyWindow=displayed!=null && displayedDay.Index==day.Index && !day.WeekEnd;
+            try { LastStage = transaction.StepDay(); }
+            finally { earlyWindow=false; }
         }
 
         public void SettleWeek(int week)

@@ -415,8 +415,7 @@ namespace Ledger.Player
                 var list=methodsData["groups"].OfType<JObject>().ToList();
                 var active=list.SelectMany(g=>g["cards"]).FirstOrDefault(c=>(bool?)c["current"]==true);
                 double current=(double?)active?["profit"]??0;
-                double scale=(double?)b["capacity"]??0;
-                if(scale<=0)scale=Math.Max(1,(double?)b["levels"]??1);
+                var (scale,forecastUnit)=BuildingScreen.ForecastScale((double?)b["capacity"]??0,b);
                 string Flows(JToken card,string side,double divisor)=>!card[side].Any()?"None":string.Join(" · ",card[side].Select(x=>{
                     string good=((string)x["good"]).Replace("service:","");
                     return $"{Name(t.Find("goods",good)!=null?"goods":"services",good)} {(double)x["qty"]/divisor:N1}";
@@ -447,7 +446,7 @@ namespace Ledger.Player
                 string ForecastTip(JToken card)
                 {
                     var jobs=card["staff"] as JObject;
-                    return $"{card["name"]} · full staffing\nWeekly estimate per {((double?)b["capacity"]>0?"unit of capacity":"level")}\nBalance £{(double)card["profit"]/scale:N2} · Change {((double)card["profit"]-current)/scale:+£0.00;-£0.00;£0.00}"
+                    return $"{card["name"]} · full staffing\nWeekly estimate per {forecastUnit}\nBalance £{(double)card["profit"]/scale:N2} · Change {((double)card["profit"]-current)/scale:+£0.00;-£0.00;£0.00}"
                         +"\nProduction · "+Flows(card,"outputs",scale)+"\nConsumption · "+Flows(card,"inputs",scale)
                         +"\nJobs · "+string.Join(" · ",jobs.Properties().Select(p=>$"{Name("professions",p.Name)} {(double)p.Value*1000/scale:N0}"))
                         +$"\nRevenue £{(double)card["revenue"]/scale:N2} · Inputs £{(double)card["inputCost"]/scale:N2} · Wages £{(double)card["wages"]/scale:N2}";
@@ -469,7 +468,7 @@ namespace Ledger.Player
                     Caption(header,selected==null?"Compare methods":(string)selected["label"],true);
                     BindBack(header,CloseComparison);
                     Link(header,"Back to building",CloseComparison);
-                    Caption(choices,"Weekly estimates at full staffing and current prices. Select a method to pin its breakdown.");
+                    Caption(choices,$"Weekly estimates per {forecastUnit} at full staffing and current prices. Select a method to pin its breakdown.");
                     foreach(var group in list.Where(g=>selected==null||selected==g))
                     {
                         if(selected==null)Heading(choices,(string)group["label"]);
@@ -486,8 +485,8 @@ namespace Ledger.Player
                             Art(line,Icon(card),31,31);
                             var pin=Link(line,(string)card["name"],()=>{});
                             pin.tooltip=tip;
-                            var delta=(double)card["profit"]-current;
-                            Caption(line,$"£{(double)card["profit"]:N2}\n{delta:+£0.00;-£0.00;£0.00}",true).tooltip=tip;
+                            var delta=((double)card["profit"]-current)/scale;
+                            Caption(line,$"£{(double)card["profit"]/scale:N2}\n{delta:+£0.00;-£0.00;£0.00}",true).tooltip=tip;
                             if(on)Caption(line,"Active",true);
                             else if((bool?)card["switchTo"]==true)Caption(line,$"Switching · {(double?)methodsData["switching"]?["got"]:P0}");
                             else if(available&&(bool?)methodsData["canSwitch"]==true&&(int?)methodsData["lockLeft"]==0&&methodsData["switching"] is not JObject
@@ -514,11 +513,11 @@ namespace Ledger.Player
                                     cell.style.marginRight=4;
                                     if(Painting("g-"+good)!=null)Art(cell,"g-"+good,20,20);
                                     else Text(cell,Name("services",good),12);
-                                    Text(cell,$"{(double)flow["qty"]:N1}",13).tooltip=Name(t.Find("goods",good)!=null?"goods":"services",good)+" · "+tip;
+                                    Text(cell,$"{(double)flow["qty"]/scale:N1}",13).tooltip=Name(t.Find("goods",good)!=null?"goods":"services",good)+" · "+tip;
                                 }
                             }
                             Art(flowLine,"ui-ic-worker",18,18);
-                            Text(flowLine,Compact(((JObject)card["staff"]).Properties().Sum(p=>(double)p.Value)*1000),13);
+                            Text(flowLine,Compact(((JObject)card["staff"]).Properties().Sum(p=>(double)p.Value)*1000/scale),13);
                             if(card["unskilled"] is JObject un)
                                 Caption(frame,$"{un["prof"]} · better above £{(double?)un["wStar"]:N2}, now £{(double?)un["wageNow"]:N2}");
                             else if(card["breakEven"] is JObject be)
@@ -541,6 +540,7 @@ namespace Ledger.Player
                     var now=group["cards"].FirstOrDefault(x=>(bool?)x["current"]==true)??group["cards"].First();
                     var tile=Control(plates,"",()=>Compare(group));
                     tile.AddToClassList("site-method-tile");
+                    tile.userData=now;
                     tile.style.width=tile.style.height=49;
                     tile.style.paddingLeft=tile.style.paddingRight=0;
                     tile.style.paddingTop=tile.style.paddingBottom=0;
@@ -1079,6 +1079,9 @@ namespace Ledger.Player
 
     public static class BuildingScreen
     {
+        internal static (double scale,string unit) ForecastScale(double capacity,JObject building) =>
+            capacity>0 ? (capacity,"unit of capacity") : (Math.Max(1,(double?)building["levels"]??1),"level");
+
         static readonly Color Cream = new Color32(236, 227, 202, 255);
         static readonly Color Gold = new Color32(229, 190, 121, 255);
         static readonly Color Ink = new Color32(22, 35, 46, 255);
@@ -1249,13 +1252,13 @@ namespace Ledger.Player
                         return;
                     }
                     double capacity = Number(b, "capacity");
-                    double levels = Math.Max(1,(double?)b["levels"]??capacity);
+                    var (scale,forecastUnit) = ForecastScale(capacity,b);
                     bool active = recipe.Id == target.Id;
                     var result = MethodForecast.Compare(tables, local, capacity, recipe, target);
-                    double delta = (result.Predicted - result.Current) / levels;
-                    Text(preview, "At full capacity · per level each week", 18, true);
-                    Text(preview, active ? $"Weekly balance £{result.Current / levels:N2}" :
-                        $"Weekly balance £{result.Current / levels:N2} → £{result.Predicted / levels:N2}   ·   Change {delta:+£#,0.00;-£#,0.00;£0.00}", 19, true);
+                    double delta = (result.Predicted - result.Current) / scale;
+                    Text(preview, $"At full staffing · per {forecastUnit} each week", 18, true);
+                    Text(preview, active ? $"Weekly balance £{result.Current / scale:N2}" :
+                        $"Weekly balance £{result.Current / scale:N2} → £{result.Predicted / scale:N2}   ·   Change {delta:+£#,0.00;-£#,0.00;£0.00}", 19, true);
                     if (!active)
                     {
                         Text(preview, "The estimate adjusts local goods prices for the change in production and purchases. It assumes the building can hire everyone it needs.", 15);
@@ -1267,8 +1270,8 @@ namespace Ledger.Player
                         var lines = new List<string>();
                         foreach (var x in result.Items)
                         {
-                            double before = (output ? x.Made : x.Used) / levels;
-                            double after = (output ? x.NextMade : x.NextUsed) / levels;
+                            double before = (output ? x.Made : x.Used) / scale;
+                            double after = (output ? x.NextMade : x.NextUsed) / scale;
                             if (before <= 0 && after <= 0) continue;
                             string name = Caption(x.Service ? services[x.Index] : tables["goods"][x.Index]);
                             string price = x.Price.HasValue ? $" at £{x.Price:N2}" : "";
@@ -1284,7 +1287,7 @@ namespace Ledger.Player
                     {
                         if (!active && Math.Abs(j.after - j.before) <= .0005) continue;
                         string name = j.profession < 0 ? "Workers" : Caption(tables["professions"][j.profession]);
-                        double people = (active ? j.after : j.after - j.before) * 1000 / levels;
+                        double people = (active ? j.after : j.after - j.before) * 1000 / scale;
                         jobs.Add(name + " " + people.ToString(active ? "N0" : "+#,0;-#,0;0"));
                     }
                     if (jobs.Count > 0) Text(preview, (active ? "Jobs · " : "Change in jobs · ") + string.Join("   ·   ", jobs));

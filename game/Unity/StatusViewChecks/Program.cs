@@ -42,4 +42,23 @@ for (int n=0;n<(int)world.State["dims"]["nNations"];n++)
     view["routes"] = routes;
     results.Add(view);
 }
+// Exercise one compact opening per map without adding to the noncompact fixture output.
+if (!change.HasValues)
+{
+    const int player = 0;
+    var compact = new JObject();
+    views.Read(world,player,null,compact,compact:true);
+    var movements = LawDetails.Movements(world,player);
+    var population = new JObject();
+    new PopulationViews().Read(world,player,"population",population,omitHouseholds:true);
+    var hud = compact["statusUI"];
+    void Compare(string metric, double? actual, double? expected, double tolerance)
+    {
+        if (!(actual.HasValue && expected.HasValue && Math.Abs(actual.Value-expected.Value)<=tolerance))
+            throw new Exception($"{map} nation {player} {metric}: HUD {actual}, report {expected}");
+    }
+    Compare("free Authority",(double?)hud?["authority"]?["free"],(double?)movements?["authority"]?["free"],0);
+    // The report groups households by stratum before weighting the national mean.
+    Compare("living",(double?)hud?["people"]?["living"],(double?)population["report"]?["living"],1e-9);
+}
 Console.Write(results.ToString(Newtonsoft.Json.Formatting.None));

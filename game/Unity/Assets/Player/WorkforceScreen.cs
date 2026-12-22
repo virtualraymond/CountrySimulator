@@ -463,7 +463,7 @@ namespace Ledger.Player
                     needsOrder.Strip(body,Draw,("name","Need",false),("fill","Met",true));
                     var needs=ReportLine(body);needs.style.flexWrap=Wrap.Wrap;
                     var title=Cell(needs,25,null,true);
-                    ReportCopy(title,"Needs met",13,true);
+                    ReportCopy(title,"Needs met\nAll states",13,true);
                     foreach(var x in needsOrder.Apply(d["needs"], (x,k)=>(string)x[k], (x,k)=>(double?)x[k]??double.NaN)){
                         var first=x["goods"]?.First;
                         string text=x["name"]+" "+ReportRate(x["fill"]);
@@ -485,10 +485,10 @@ namespace Ledger.Player
                     }
                 }
                 string professionId=(string)r["id"];
-                var buys=ReportStrip(body,"Buys","ui-ic-basket");
+                var buys=ReportStrip(body,"Buys · All states","ui-ic-basket");
                 buys.name="workforce-buys-"+professionId;
                 bool measured=(int?)d["week"]!=null;
-                if(measured)buys.tooltip=ReportMoney(d["value"])+" last week";
+                if(measured)buys.tooltip=r["name"]+" across all states · "+ReportMoney(d["value"])+" last week\nEstimated from quantities bought at local prices.";
                 if(!measured)ReportCopy(body,"Purchase report unavailable");
                 else if(d["rows"]?.HasValues!=true)ReportCopy(body,"nothing bought last week");
                 else{
@@ -611,10 +611,11 @@ namespace Ledger.Player
             Draw();
         }
 
-        void CensusCharts(VisualElement parent,List<CensusEntry> rows,Action<string> professionAction,Action<string> stateAction)
+        void CensusCharts(VisualElement parent,List<CensusEntry> rows,double? strength,Action<string> professionAction,Action<string> stateAction)
         {
             if(rows.Count==0)return;
             var professions=new Dictionary<string,(string label,double heads)>(StringComparer.Ordinal);
+            var political=new Dictionary<string,(string label,double heads)>(StringComparer.Ordinal);
             var states=new Dictionary<string,(string label,double heads)>(StringComparer.Ordinal);
             double total=0;
             foreach(var entry in rows)
@@ -623,6 +624,11 @@ namespace Ledger.Player
                 professions.TryGetValue(entry.Profession,out var job);
                 states.TryGetValue(entry.State,out var place);
                 professions[entry.Profession]=(entry.ProfessionName,job.heads+entry.Heads);
+                if(strength>0&&entry.Strength is double weight&&weight>0)
+                {
+                    political.TryGetValue(entry.Profession,out var prior);
+                    political[entry.Profession]=(entry.ProfessionName,prior.heads+weight);
+                }
                 states[entry.State]=(entry.StateName,place.heads+entry.Heads);
                 total+=entry.Heads;
             }
@@ -631,7 +637,8 @@ namespace Ledger.Player
             pair.name="census-chart-pair";
             pair.style.flexShrink=0;
             pair.style.justifyContent=Justify.Center;
-            Card("profession","Population by profession",professions,professionAction,true);
+            Card("profession","Population",professions,professionAction,true);
+            Card("strength","Political Strength",political,professionAction,true);
             Card("state","State",states,stateAction,false);
 
             void Card(string field,string title,Dictionary<string,(string label,double heads)> groups,Action<string> action,bool jobs)
@@ -647,18 +654,32 @@ namespace Ledger.Player
                 card.style.borderBottomColor=(Color)new Color32(154,129,87,255);
                 var heading=ReportCopy(card,title,13,true);
                 heading.style.height=22;heading.style.color=(Color)new Color32(235,187,129,255);
+                bool isStrength=field=="strength";
+                var surround=new VisualElement{pickingMode=PickingMode.Ignore};
+                card.Add(surround);
+                surround.style.alignSelf=Align.Center;
+                surround.style.width=surround.style.height=98;surround.style.maxWidth=Length.Percent(90);
+                surround.style.marginTop=surround.style.marginBottom=6;
+                FrameMarketChart(surround,true);
                 var map=new VisualElement{name=prefix+"-map"};
-                card.Add(map);
-                map.style.alignSelf=Align.Center;
-                map.style.width=map.style.height=108;map.style.maxWidth=Length.Percent(96);
-                map.style.marginBottom=2;map.style.overflow=Overflow.Hidden;
+                surround.Add(map);
+                map.style.width=map.style.height=Length.Percent(100);map.style.overflow=Overflow.Hidden;
                 map.style.backgroundColor=(Color)new Color32(22,22,20,255);
                 Edge(map,new Color32(148,118,76,255),1,4);
                 map.style.borderTopColor=(Color)new Color32(71,57,40,255);
                 map.style.borderBottomColor=(Color)new Color32(202,170,115,255);
+                if(isStrength&&groups.Count==0)
+                {
+                    var status=ReportCopy(map,strength.HasValue?"0":"Unavailable",12,true);
+                    status.name=prefix+"-status";status.style.flexGrow=1;
+                    ReportCopy(card,strength.HasValue?"No political strength recorded":"Available after the next political update.",12);
+                    return;
+                }
                 PopulationTreemap(map,prefix+"-tile-",jobs,groups,(start,id,label,heads,tile,keyboardTile)=>{
                     var tint=tile.style.backgroundColor;
-                    string tip=label+" · "+ReportHeads(heads)+" · "+ReportRate(heads/total);
+                    string amount=isStrength?PoliticalAmount(heads):ReportHeads(heads);
+                    string tip=label+" · "+amount+" · "+ReportShare(heads/(isStrength?strength.Value:total))+
+                        (isStrength?" of filtered political strength at the last political update":"");
                     void Select()=>action(id);
                     void Link(VisualElement target,bool keyboard=true)
                     {
@@ -681,7 +702,7 @@ namespace Ledger.Player
                     caption.style.unityTextAlign=TextAnchor.MiddleLeft;
                     caption.style.whiteSpace=WhiteSpace.NoWrap;
                     caption.style.overflow=Overflow.Hidden;caption.style.textOverflow=TextOverflow.Ellipsis;
-                    var number=ReportCopy(line,ReportHeads(heads),12,true);
+                    var number=ReportCopy(line,amount,12,true);
                     number.style.color=BarIvory;number.style.flexShrink=0;
                     Link(line);
                 });

@@ -239,21 +239,31 @@ namespace Ledger.Player
             standardScope.tooltip="Search by building, state, owner, status or production method";
             goodsScope.tooltip="Search by goods consumed or produced";
             // Keep the index with this report. A fresh report can have different recipes.
+            string CommodityId(string id)=>id.StartsWith("service:",StringComparison.Ordinal)?id.Substring(8):id;
+            Dictionary<string,(string name,string search)> commodityNames=null;
+            string CommodityName(string id,bool searchTerms=false)
+            {
+                commodityNames??=new Dictionary<string,(string name,string search)>(StringComparer.Ordinal);
+                if(!commodityNames.TryGetValue(id,out var names))
+                {
+                    string key=CommodityId(id);
+                    string good=(string)t.Find("goods",key)?["name"];
+                    string display=good??(string)t.Find("services",key)?["name"]??id;
+                    // Preserve raw service ids that were searchable before they had display names.
+                    names=(display,display!=id && (good==null || id!=key)?display+" "+id:display);
+                    commodityNames.Add(id,names);
+                }
+                return searchTerms?names.search:names.name;
+            }
             Dictionary<JObject,string> goodsIndex=null;
             string GoodsText(JObject site)
             {
                 if(goodsIndex==null)
                 {
-                    var names=new Dictionary<string,string>(StringComparer.Ordinal);
-                    string CommodityName(string id)
-                    {
-                        if(!names.TryGetValue(id,out var value))names[id]=value=Name("goods",id);
-                        return value;
-                    }
                     goodsIndex=new Dictionary<JObject,string>(sites.Count);
                     foreach(var b in sites)
                         goodsIndex.Add(b,string.Join(" ",b["consumes"].Values<string>().Concat(b["makes"].Values<string>())
-                            .Where(id=>!string.IsNullOrEmpty(id)).Select(CommodityName)));
+                            .Where(id=>!string.IsNullOrEmpty(id)).Select(id=>CommodityName(id,true))));
                 }
                 return goodsIndex[site];
             }
@@ -435,8 +445,26 @@ namespace Ledger.Player
             static bool EmptyAccount(JObject site)=>
                 ((double?)site["revenue"]??0)==0 && ((double?)site["inputs"]??0)==0 &&
                 ((double?)site["wages"]??0)==0 && ((double?)site["profit"]??0)==0;
-            bool nationPending=opening && sites.Count>0 && sites.All(EmptyAccount);
-            string nationalBalance=nationPending?"Awaiting report":$"£{Sum(sites,"profit"):N2}/wk";
+            (double levels,double staff,bool awaiting,string balance) Totals(List<JObject> subset)
+            {
+                double levels=0,staff=0,profit=0;
+                bool awaiting=opening && subset.Count>0;
+                foreach(var site in subset)
+                {
+                    levels+=(double?)site["levels"]??0;
+                    staff+=(double?)site["staff"]??0;
+                    profit+=(double?)site["profit"]??0;
+                    if(awaiting && !EmptyAccount(site))awaiting=false;
+                }
+                return (levels,staff*1000,awaiting,subset.Count==0?"—":awaiting?"Awaiting report":$"£{profit:N2}/wk");
+            }
+            var national=Totals(sites);
+            bool nationPending=national.awaiting;
+            int unfunded=(int?)view["unfunded"]??0;
+            string queueLine=$"Nationwide: {view["queuedLevels"]} queued"+(unfunded>0?$" · {unfunded} unfunded":"");
+            string nationalTip=$"Nationwide: {national.staff:N0} staff · Weekly balance: {national.balance}\n"+
+                $"Queue: {view["queuedLevels"]} building levels nationwide, including work in progress."+
+                (unfunded>0?$" Unfunded projects: {unfunded}.":"");
             void Draw(int offset=0)
             {
                 RefreshHeading();
@@ -466,11 +494,11 @@ namespace Ledger.Player
                 int outside=selected.Count==0?0:selected.Count-filtered.Count(selected.Contains);
                 warning.style.display=outside>0?DisplayStyle.Flex:DisplayStyle.None;
                 warning.text=outside>0?$"{outside} selected outside results":"";
-                summary.text=$"{filtered.Count} {(filtered.Count==1?"site":"sites")} · {Sum(filtered,"levels"):N0} levels\n"+
-                    $"{view["queuedLevels"]} building · {Qty(Sum(sites,"staff")*1000)} staff\n"+
-                    nationalBalance+((int?)view["unfunded"]>0?$" · {view["unfunded"]} unfunded":"");
-                summary.tooltip="Filtered sites and levels. Construction, employment and weekly balance cover the nation."+
-                    (nationPending?" "+firstReport+".":"");
+                var matching=filtered.Count==sites.Count?national:Totals(filtered);
+                summary.text=$"{filtered.Count} {(filtered.Count==1?"site":"sites")} · {matching.levels:N0} levels\n"+
+                    $"{(matching.staff<10000?matching.staff.ToString("N0"):Qty(matching.staff))} staff · {matching.balance}\n"+queueLine;
+                summary.tooltip=$"All matches across all pages employ {matching.staff:N0} staff. Site counts, levels and weekly balance use the same filters.\n"+
+                    (matching.awaiting?firstReport+".\n":"")+nationalTip;
                 var rows=filtered.GroupBy(b=>grouped?Type(b):(string)b["id"]).Select(g=>g.ToList()).ToList();
                 IComparable Value(List<JObject> set)=>sort switch {
                     0=>Title(set[0]),1=>set.Count==1?State(set[0]):set.Count+" states",2=>Sum(set,"levels"),
@@ -597,18 +625,19 @@ namespace Ledger.Player
                     {
                         name.AddToClassList("registry-expanded-type");
                         portrait.name="registry-type-portrait";
-                        string GroupGoods(string field)
-                        {
-                            var names=set.SelectMany(site=>site[field].Values<string>()).Where(id=>!string.IsNullOrEmpty(id))
-                                .Distinct().Select(id=>Name("goods",id)).Distinct();
-                            string list=string.Join(", ",names);
-                            return list.Length==0?"None":list;
-                        }
+                        string[] GroupIds(string field)=>set.SelectMany(site=>site[field].Values<string>())
+                            .Where(id=>!string.IsNullOrEmpty(id)).Distinct().ToArray();
+                        string GroupGoods(string[] ids)=>ids.Length==0?"None":string.Join(", ",ids.Select(id=>CommodityName(id)).Distinct());
+                        var produces=GroupIds("makes");
+                        var consumes=GroupIds("consumes");
+                        name.userData=new[]{produces.Select(CommodityId).Distinct().ToArray(),consumes.Select(CommodityId).Distinct().ToArray()};
+                        string target=set.All(site=>(double?)site["need"]!=null)
+                            ?$"Active staffing target {Sum(set,"need")*1000:N0}\n":"";
                         int combinations=set.Select(site=>(string)site["method"]).Distinct().Count();
                         string methodSummary=combinations>1?$"Mixed · {combinations} combinations":Methods(first);
                         name.tooltip=$"{Title(first)} · Collapse sites and production\n"+
-                            $"{set.Count} {(set.Count==1?"site":"sites")} · {Sum(set,"levels"):N0} levels · {Sum(set,"staff")*1000:N0} employed\n"+
-                            $"£{Sum(set,"cash"):N2} held\nProduces   {GroupGoods("makes")}\nConsumes   {GroupGoods("consumes")}\n"+
+                            $"{set.Count} {(set.Count==1?"site":"sites")} · {Sum(set,"levels"):N0} levels · {Sum(set,"staff")*1000:N0} employed\n"+target+
+                            $"£{Sum(set,"cash"):N2} held\nProduces   {GroupGoods(produces)}\nConsumes   {GroupGoods(consumes)}\n"+
                             "Methods   "+(string.IsNullOrEmpty(methodSummary)?"—":methodSummary);
                     }
                     else name.tooltip=Title(first)+(grouped?" · Show sites and production":" · Open building");
@@ -732,8 +761,8 @@ namespace Ledger.Player
                         Key(detail,State(b),()=>Navigate("state",sid,1),115);
                         void Commodity(string good)
                         {
-                            var art=Art(detail,"g-"+good,20,20);
-                            art.tooltip=Name("goods",good);
+                            var art=Art(detail,"g-"+CommodityId(good),20,20);
+                            art.tooltip=CommodityName(good);
                             art.pickingMode=PickingMode.Position;
                             art.AddToClassList(PressSurface);
                             art.RegisterCallback<ClickEvent>(_=>Navigate("good",good));
@@ -1377,23 +1406,32 @@ namespace Ledger.Player
             }
             void Trend(VisualElement body,JToken history)
             {
-                var prices=history.Values<double>().ToArray();
-                if(prices.Length<2)Text(body,"GDP history starts when you open the campaign. The chart needs two weekly readings.",13);
+                var readings=history.Values<double>().ToArray();
+                string title="GDP per week";
+                if(readings.Length>=2)
+                {
+                    if(readings[0]>0)
+                        title+="   ·   "+(readings[readings.Length-1]/readings[0]-1).ToString("+0.#%;-0.#%;0%");
+                    title+=$"   ·   {readings.Length} weekly readings";
+                }
+                Text(body,title,14,true);
+                if(readings.Length<2)Text(body,"GDP history starts when you open the campaign. The chart needs two weekly readings.",13);
                 else
                 {
                     var chart=new VisualElement();
                     chart.style.height=93;
                     chart.style.backgroundColor=(Color)new Color32(22,32,38,255);
                     body.Add(chart);
-                    double bottom=prices.Min(), top=prices.Max();
-                    chart.tooltip=$"Low £{bottom:N2}   ·   High £{top:N2}   ·   {prices.Length} weeks";
+                    double bottom=readings.Min(), top=readings.Max();
+                    chart.AddToClassList("construction-side-hint");
+                    chart.tooltip=$"First £{readings[0]:N2}   ·   Latest £{readings[readings.Length-1]:N2}\nLow £{bottom:N2}   ·   High £{top:N2}";
                     chart.generateVisualContent+=ctx=>{
                         var pen=ctx.painter2D;
                         pen.lineWidth=2;
                         pen.strokeColor=new Color32(225,196,120,255);
                         pen.BeginPath();
-                        for(int j=0;j<prices.Length;j++) {
-                            var point=new Vector2(4+(chart.contentRect.width-8)*j/(prices.Length-1),top==bottom ? 46 : 85-76*(float)((prices[j]-bottom)/(top-bottom)));
+                        for(int j=0;j<readings.Length;j++) {
+                            var point=new Vector2(4+(chart.contentRect.width-8)*j/(readings.Length-1),top==bottom ? 46 : 85-76*(float)((readings[j]-bottom)/(top-bottom)));
                             if(j==0)pen.MoveTo(point);else pen.LineTo(point);
                         }
                         pen.Stroke();
@@ -1614,9 +1652,6 @@ namespace Ledger.Player
                             gauge.Add(fill);
                         }
                         Text(plots,crowd.HasValue?Math.Round(100*crowd.Value)+"%":"—",15).pickingMode=PickingMode.Ignore;
-                        var output=book["history"].Values<double>().Where(y=>y>0).ToArray();
-                        string delta=output.Length<2?"":"   ·   "+(output.Last()/output.First()-1).ToString("+0.#%;-0.#%;0%")+" over "+book["history"].Count()+" weeks";
-                        Text(body,"GDP per week"+delta,14,true);
                         Trend(body,book["history"]);
                         if(headsAvailable)Professions(body,currentHeads,"professions");
                         var staple=goods.FirstOrDefault(x=>Id(x)==(string)view["staple"]);
@@ -1778,11 +1813,18 @@ namespace Ledger.Player
                                         double? profit=(double?)site["profit"];
                                         bool awaitingReport=openingAccounts && revenue==0 && costs==0 && (profit??0)==0;
                                         double? per=awaitingReport?null:(double?)site["perWorker"];
-                                        var productivity=Figure(plate,per.HasValue?$"£ {per:N1}":"—",12,per>0?BarGreen:per<0?BarRed:Paper,17);
+                                        double magnitude=Math.Abs(per??0);
+                                        string sign=per<0?"−":per>0?"+":"";
+                                        string amount=!per.HasValue?"—":magnitude==0?"£0.00":
+                                            magnitude<.0001?sign+"(<£0.0001)":
+                                            sign+"£"+(magnitude<.1?magnitude.ToString("0.00##"):magnitude<100?magnitude.ToString("F2"):Qty(magnitude));
+                                        var productivity=Figure(plate,amount,amount.Length>8?10:12,per>0?BarGreen:per<0?BarRed:Paper,17);
                                         productivity.style.position=Position.Absolute;productivity.style.right=4;productivity.style.top=1;
+                                        productivity.AddToClassList("construction-side-hint");
                                         productivity.pickingMode=PickingMode.Position;
                                         productivity.tooltip=awaitingReport?"Profit per worker awaits the first weekly report.":
-                                            per.HasValue?$"Profit per worker £{per:N2}":"Profit per worker unavailable";
+                                            per.HasValue?"Weekly profit per worker "+sign+"£"+(magnitude>0 && magnitude<.000001?
+                                                magnitude.ToString("G6"):magnitude.ToString("#,0.00####")):"Profit per worker unavailable";
 
                                         var accounts=new VisualElement();
                                         accounts.style.height=40;
@@ -2203,7 +2245,7 @@ namespace Ledger.Player
             });
             Plate("g-"+Id(good),"in the "+country+" Market",goods.Select(Good).ToList(),goods.IndexOf(good),
                 i=>Navigate("good",Id(goods[i])),()=>Pin("good",Id(good),Good(good)));
-            Tabs(new[]{"World Market","Market","Local Prices","Applications"},layoutRoute switch {
+            Tabs(new[]{"World overview","Market","Local Prices","Applications"},layoutRoute switch {
                 "good-world"=>0,"good-local"=>2,"good-applications"=>3,_=>1},(body,tab)=>{
                 var world=good["world"];
                 double made=(double)world["made"], total=(double)world["total"];

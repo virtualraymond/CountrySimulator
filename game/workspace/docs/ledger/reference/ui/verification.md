@@ -166,6 +166,19 @@ Retain all 13 state gaps and the two absent states. The Port plural remains unre
 
 No full parity signoff. Matching higher-resolution references remain incomplete. The smaller map check supplies layout evidence only.
 
+## Validations 97–115 · Coordinator checks
+
+These private reviews do not establish parity or approval. The per-unit change reached master in `caa5c4a0`.
+
+- **97, 106 and 112** · Market rows, Goods, Trade and Freight passed at opening and on a week 13 copy without changes to orders, time or source bytes. The lower subpenny alternative still displayed incorrectly in 106. Pass 112 corrected it. [Opening review](file:///C:/Users/VIRTU~1.RAY/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation112/market-scope-review/check.log) · [Week 13](file:///C:/Users/VIRTU~1.RAY/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation112/market-scope-settled-review/check.log).
+- **98 and 104** · Population chart keyboard and pointer returns passed. Pass 104 checked all six sampled center pixels per restored chart and the small Servants legend entry through Workforce and Back. **110** failed on the assumption that opening political strength was unavailable. The separate [day 28 review](file:///C:/Users/VIRTU~1.RAY/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation110/population-strength-published-review/check.log) passed with 14 rows, six compact entries and a return from Workforce.
+- **99 and 109** · The week 13 State portrait hint cleared the panel and dismissed. Day-zero GDP tests injected one and zero readings and restored the opening report. The [actual week one report](file:///C:/Users/VIRTU~1.RAY/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation109/state-gdp-review/check.log) showed £58.59 then £204.52, up 249.1%, with no orders.
+- **100** · The [site comparison](file:///C:/Users/VIRTU~1.RAY/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation100/site-label-review/check.log) verified Grain 20.0 per unit, 5k jobs, scale fallbacks, full staffing, pin, unpin and close without orders. Whole-building results remain separate.
+- **101 and 108** · Map details and 23 Turmoil figures at 1024 × 768 passed. **102 and 105** completed the Hamilton routes, but the shared glyph rendered incorrectly in one of three cold starts and one of four prewarmed starts. Prewarming did not resolve the intermittent fault.
+- **103** · The [year review](file:///C:/Users/VIRTU~1.RAY/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation103/hud-year-review/check.log) reached a real alert in week 5 and prestige 36, rank 9 in week 52. Pass 108 stopped at the five-week cap with the situation popup reached. **111 and 115** passed paused HUD checks including rail, map and panel returns. Pass 111 also checked speed controls and hint dismissal with unchanged orders. Its alert list was empty.
+- **107 and 113** · The first negotiation action crossed the viewport edge in 107. The [inset retest](file:///C:/Users/VIRTU~1.RAY/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation113/check.log) measured 12.13 units below it. One Traditionalism enactment order advanced one USA week. Negotiations opened and closed, with no concession, cancellation or save.
+- **114** · The separate Trade review recorded 46 PNGs across [day zero](file:///C:/Users/VIRTU~1.RAY/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation114/trade-fresh/check.log) and [day 364](file:///C:/Users/VIRTU~1.RAY/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation114/trade-populated/check.log). Back during loading and reopening passed. One level 2 Sugar tariff remained pending after refresh. No settlement or renewed approval inferred.
+
 ## Validations 83–96 · Private checks
 
 **Method comparison decision.** Raymond chose estimated weekly profit per unit of capacity across methods. Show actual weekly profit for the whole building separately. Keep the estimate’s denominator visible.
@@ -179,6 +192,165 @@ No full parity signoff. Matching higher-resolution references remain incomplete.
 - **96** · The [week 13 Emigration links](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a295d8-527e-72c2-bcce-ed2e36451147/validation96/13-freight-hamilton-review/check.log) (`3fd1227b`) opened distinct Population views for Hamilton inland (`usa_15`) and coastal (`usa_19`). Both returned to Emigration without changing the clock, inbox, orders, slots or source bytes.
 
 These observations do not establish full visual or functional parity.
+
+## Validation 73b · Campaign HUD and map
+
+21 Dec 2026 · Unity revision `d56c967a` includes `312787ce`. Fresh paused Earth 1836, seed 1, week 0, day 0. All three runs explicitly set `LEDGER_UI_NATION=usa`. Day and order version stayed unchanged. No settlement was tested.
+
+Evidence lives under `%TEMP%/01a295d8-527e-72c2-bcce-ed2e36451147/validation73b/`. Each folder contains `check.log` and the corresponding PNGs.
+
+| Screen and control | Verified behavior | Evidence |
+|---|---|---|
+| Prestige unavailable at 3840 × 2160 | A synthetic click at the picked Prestige target opened Verdict. Clicking Back returned to the desk. | `hud-review/hud-verdict.png` and `hud-verdict-return.png` |
+| Literacy at 3840 × 2160 | A synthetic click at the picked Literacy target opened Population. Clicking Back returned to the desk. | `hud-review/hud-population.png` and `hud-population-return.png` |
+| Navigation rail at 3840 × 2160 | Synthetic pointer enter and leave events expanded and folded the captions. Physical pointer travel remains unverified. | `hud-review/hud-rail-expanded.png` and `hud-rail-folded.png` |
+| Map tools and Turmoil at 1024 × 768 | Picked button presses showed and hid tools, opened the dock menu and selected Turmoil. Tools cleared the outliner and the menu cleared the dock. The check counted 23 visible figures. Back returned through the menu to the desk and cleared the overlay. | `hud-map-small/hud-map-review-1024x768-*.png` |
+| Map tools and Turmoil at 3840 × 2160 | The same button and Back sequence passed both clearance checks and returned to the desk with the overlay cleared. The check counted 28 visible figures. | `hud-map-review/hud-map-review-3840x2160-*.png` |
+
+**Partial evidence only.** Scored Prestige, live clock controls, tooltips and alerts remain untested in these runs. Matching reference states are still missing. No visual parity or assignment signoff.
+
+## Validation 84 · Outliner and national figures
+
+Revision `7935c2d5` · Paused Earth 1836 USA, seed 1, day 0 · 3840 × 2160. Logs and PNGs under `%TEMP%/01a295d8-527e-72c2-bcce-ed2e36451147/validation84/`.
+
+| Screen and control | Verified behavior and open issues | Evidence |
+|---|---|---|
+| Markets and outliner links | Picked clicks folded and expanded Markets. Markets, Events and Construction each opened and Back returned to the desk. Day, orders and watches stayed unchanged. The synthetic pointer opened the market hint over the goods figures. Recheck placement left of the outliner. | `hud-outliner-review/check.log` and `hud-outliner-*.png` |
+| National figures and alerts | Treasury, GDP, Prestige and Literacy rich hints opened and dismissed. Treasury obscured lower figures. Recheck clearance below both rows. The run stopped because no actionable opening alert was found. Alert and clock checks remain open. | `hud-controls-review/check.log`, `hud-*-hint.png` and `hud-*-dismissed.png` |
+
+No settlement, visual parity or clock signoff.
+
+## Validation 92 · Clock and national hints
+
+Revision `6128c1ed` · Two independent Earth 1836 USA openings, seed 1, day 0 · 3840 × 2160. Logs and PNGs under `%TEMP%/01a295d8-527e-72c2-bcce-ed2e36451147/validation92/`.
+
+| Screen and control | Verified behavior and open issues | Evidence |
+|---|---|---|
+| Clock in both runs | Picked clicks selected speed II then I while paused, resumed play and paused again. Orders stayed unchanged. The running label used the wrong singular form. A later fix still needs a fresh capture. | `hud-clock-review/` and `hud-controls-review/` each contain `check.log`, `hud-gear-2-paused.png`, `hud-gear-1-paused.png` and `hud-running.png` |
+| National figures and alerts | Treasury, GDP, Prestige and Literacy hints opened and dismissed. Treasury cleared the lower figures. No opening alert was available, so alert navigation remains untested. | `hud-controls-review/hud-*-hint.png`, `hud-*-dismissed.png` and `hud-no-alerts.png` |
+
+## Validation 95 · Outliner clearance and running clock
+
+Revision `6ae82098` · Earth 1836, seed 1, day 0. Evidence under `%TEMP%/01a295d8-527e-72c2-bcce-ed2e36451147/validation95/`.
+
+| Screen and control | Verified behavior and open issues | Evidence |
+|---|---|---|
+| USA market hint and clock at 3840 × 2160 | The synthetic pointer opened the market hint left of the outliner, clear of the goods figures. The running clock displayed “1 week per second” after resuming at speed I. Orders stayed unchanged. | `hud-outliner-review/hud-outliner-market-hint.png`, `hud-clock-review/hud-running.png` and both logs |
+| Opening alerts | Argentina, Afghanistan and Denmark had no actionable alert on day zero. Alert navigation remains untested. | `arg-alert/check.log`, `afg-alert/check.log` and `dnk-alert/check.log` |
+
+## Validation 101 · Map figures and state selection
+
+Revision `24bcf467` · Paused Earth 1836 USA, seed 1, day 0. Evidence under `%TEMP%/01a295d8-527e-72c2-bcce-ed2e36451147/validation101/`.
+
+| Screen and control | Verified behavior and open issues | Evidence |
+|---|---|---|
+| Assisted map details at 3840 × 2160 | After camera setup, synthetic input selected Pennsylvania and returned, opened the active Map dock and Turmoil, showed and dismissed the lens card, switched modes and zoomed out via World. The price choice changed programmatically. Orders and day stayed unchanged. Turmoil figures obscured Pennsylvania, Connecticut and other printed names. Recheck clearance after repositioning. | `hud-map-details/check.log` and `hud-map-details/hud-map-details-hover.png` |
+| Map at 1024 × 768 | The picked tools, menu, Turmoil and Back sequence passed with 23 visible figures. This count does not prove clearance from printed names. Repeat at this size after the placement change. | `hud-map-small/check.log` and `hud-map-small/hud-map-review-1024x768-turmoil.png` |
+
+## Validation 103 · Opening year alerts and Prestige
+
+Revision `3ee8f197` · Earth 1836 USA, seed 1 · 3840 × 2160. Evidence under `%TEMP%/01a295d8-527e-72c2-bcce-ed2e36451147/validation103/hud-year-review/` with week and score checks in `check.log`.
+
+| Screen and control | Verified behavior and open issues | Evidence |
+|---|---|---|
+| Week 5 shortage forecast | Synthetic hover showed the shortage forecast hint. The alert opened Current Situation with three coming shortages. Back returned to the desk. The popup covered lower-row figures. Move it below both rows and recheck clearance. | `hud-alert-hint.png`, `hud-alert-situation.png`, `hud-alert-return.png` |
+| Week 52 scored Prestige | Four alerts fit in the strip. The Prestige hint showed 36 and world rank 9. The picked Prestige target opened Verdict and Back returned to the desk. | `hud-year-scored.png`, `hud-year-prestige-hint.png`, `hud-year-verdict.png`, `hud-year-return.png` |
+
+## Validation 108 · Alert and map clearance
+
+Revision `37520137` · Earth 1836 USA, seed 1. Logs and PNGs under `%TEMP%/01a295d8-527e-72c2-bcce-ed2e36451147/validation108/`.
+
+| Screen and control | Verified behavior and limits | Evidence |
+|---|---|---|
+| Week 5 shortage alert at 3840 × 2160 | With temporary save slots and `LEDGER_HUD_FIRST_ALERT_ONLY=1`, the picked alert opened Current Situation below both rows. Back returned to the desk. | `hud-year-review/hud-alert-situation.png` and `hud-alert-return.png` |
+| Turmoil figures | Assisted hover at 3840 × 2160 showed 0.6% above Pennsylvania, clear of its name. The 1024 × 768 tools, menu and Back sequence passed with 23 visible figures. The count alone does not establish clearance for every name. | `hud-map-details/hud-map-details-hover.png` and `hud-map-small/check.log` |
+
+## Validation 111 · National figures and controls
+
+Revision `da54e825` · Earth 1836 USA, seed 1 · 3840 × 2160. Both reviews passed under `%TEMP%/01a295d8-527e-72c2-bcce-ed2e36451147/validation111/`.
+
+| Screen and control | Verified behavior and limits | Evidence |
+|---|---|---|
+| Authority, Bureaucracy and Living | Picked targets opened the matching reports. Authority +600 matched 600 free. Bureaucracy −1.1k matched 168.5 produced less 1,289.8 used (−1,121.3). Living 17.3 matched Population. Back returned to the desk from each. | `hud-review/hud-authority.png`, `hud-bureaucracy.png`, `hud-living.png` and corresponding return captures |
+| Hints and clock | Hint display and dismissal, speed changes, resume and pause passed with unchanged orders. No opening alert was available. The credit inset still looks cramped. | `hud-controls-review/check.log` and `hud-review/main.png` |
+
+**Remaining national capacity gaps**
+
+- Influence has no published national capacity. Authority measures a different resource.
+- Convoys have no published national capacity. Local shipping figures do not establish one.
+
+No visual parity signoff.
+
+## Validation 115 · Bank rate inset
+
+Revision `8d1213cb` · The paused USA HUD review passed at 3840 × 2160. The 5.0% bank rate now clears the rim, resolving the inset concern from validation 111. See `%TEMP%/01a295d8-527e-72c2-bcce-ed2e36451147/validation115/hud-review/` for `main.png` and `check.log`. No visual parity signoff.
+
+## Validation 120 · Hover coverage
+
+Revision `f96073d6` · Paused USA at 3840 × 2160, `hud-controls-review` with `LEDGER_UI_HUD_HOVERS=1`. All 70 synthetic hover points passed, but the Authority hint obscured the second row and the day hint covered playback controls.
+
+## Validation 124 · Hover clearance
+
+Revision `2e16a67a` · The same 70 points passed with new placement assertions. The Authority hint now clears both rows and the day hint clears playback. Compare `hud-hover-authority.png` and `hud-hover-date.png` alongside `check.log` in `%TEMP%/01a295d8-527e-72c2-bcce-ed2e36451147/validation120/hud-controls-review/` and the corresponding `validation124/hud-controls-review/` folder.
+
+Each run saved 15 hover captures. All five speed sectors were probed, with one speed capture. Radicals and Loyalists share a hint. The month and playback status labels have no hints. The alert tray was empty, and Influence and Convoys have no controls. No visual parity signoff.
+
+## Validations 130 and 133 · Lower-left map trim
+
+The original `NavigatorCorner` in `Unity/Assets/Interface/CampaignFrame.cs` draws the compass and rail extension procedurally. Integrated at `03be7308`, with no standalone artwork. Compare `main.png` and `check.log` under `%TEMP%/01a295d8-527e-72c2-bcce-ed2e36451147/` in the folders below.
+
+| Validation | Result | Evidence folders |
+|---|---|---|
+| 130 · `5cf176cf` | Rejected the bronze wedge extending from the compass up the rail. | `validation130/hud-map-review/`, `validation130/hud-map-small/` |
+| 133 · `8abf3739` | The wedge was gone and Map tools cleared the compass at both sizes. The paused USA tools, menu, Turmoil and Back checks passed with 28 visible figures at 3840 × 2160 and 23 at 1024 × 768. | `validation133/hud-map-review/`, `validation133/hud-map-small/` |
+
+The reference `Victoria-3/24-usa-paused.jpg` shows North Carolina hovered, with different map treatment and outliner contents. No visual parity signoff. The national Influence and convoy capacity gaps remain separate from trim verification.
+
+## Validation 142 · Bottom lens hints
+
+Revision `70d71b50` · Paused USA with `LEDGER_UI_LENS_HOVERS=1`. At each resolution, 12 synthetic hits tested the center and inset rim of all six lenses. Hint titles, dock clearance and dismissal passed. Day and orders stayed unchanged. Each run saved six lens captures. Visual review confirmed National paths cleared the dock at both sizes. Only Map was clicked. The tools, menu, Turmoil and Back sequence passed with 28 figures at 3840 × 2160 and 23 at 1024 × 768.
+
+See `%TEMP%/01a295d8-527e-72c2-bcce-ed2e36451147/validation142/` under `hud-map-review/` and `hud-map-small/` for `check.log` and `hud-map-review-*-lens-national-paths.png`. Other lens destinations and visual parity remain open.
+
+## Validation 152 · Unavailable capacities and lens destinations
+
+Private revision `ef4a7fc1` · Paused USA. Evidence under `%TEMP%/01a295d8-527e-72c2-bcce-ed2e36451147/validation152/` with `check.log` in each route folder.
+
+| Screen and control | Verified behavior and limits | Evidence |
+|---|---|---|
+| Influence and Convoys | Supersedes the missing controls in validation 124. With `LEDGER_UI_HUD_HOVERS=1`, 76 synthetic hover points passed at each size. The disabled dove and ship showed explanatory hints without figures. Picked synthetic clicks left navigation, focus, orders and time unchanged. | `hud-controls-review/` at 3840 × 2160 and `hud-controls-small/` at 1024 × 768, both with `hud-hover-influence.png` and `hud-hover-convoys.png` |
+| Bottom lenses | Extends validation 142. With `LEDGER_UI_LENS_LINKS=1`, picked clicks opened Map, National paths, Construction, Politics, Diplomacy and Trade at 3840 × 2160. Picked Back returned from each without changing day or orders. Wide Laws and planner layouts may omit the dock. | `hud-map-review/hud-map-review-3840x2160-link-*.png` |
+
+The packaged icons matched `art/uiicons/ui-rail-diplomacy-96.webp` and `art/uiic/ui-ic-ship-64.webp` byte for byte. No artwork changed. National diplomatic Influence and a national convoy pool remain separate missing mechanics. No visual parity signoff.
+
+## Validations 116–133 and 136–137 · Coordinator checks
+
+Evidence folders below are relative to `%TEMP%/01a295d8-527e-72c2-bcce-ed2e36451147/`. Each pass has a `check.log` in the named folder or its individual route folders. PNG headers confirmed 3840 × 2160 except for the small map runs at 1024 × 768. Desktop reference capture remains paused. Matching references and visual parity remain unresolved. These observations do not confer signoff.
+
+The existing hover entries for 120 and 124 document the 70-point recheck. The lower-left map trim entry preserves the rejected bronze wedge from 130 and its correction in 133 at both resolutions.
+
+### Population and Census
+
+- **116 · `3d22885d`** · In `validation116/population-strength-review/`, the opening USA report supplied Political Strength. The keyboard legend opened Workforce for Cottagers and Back restored the expanded chart. Ten swatches retained their colors and eleven small positive shares showed `<0.1%`. In `validation116/13-population-strength-week13-review/`, the imported report lacked strength and displayed the unavailable message. Five swatches and three small positive shares passed. Both checks included the States chart and ended with zero orders.
+- **128 · `28ea72a3`** · `validation128/census-columns-review/` and `validation128/13-census-columns-review/` each compared 742 state–profession rows with the report and checked both sort directions for Radicals, Loyalists, living standards and Political Strength. The first three had 742 readings in both runs. Strength had 742 readings at opening and none after import. Missing cells showed a dash, distinct from measured zero. The opening Pennsylvania Laborers filter survived trips to Workforce and State and back. Both runs preserved time, inbox, orders and slots.
+- **137 · `cbdc00c7`** · Both `validation137/census-summary-review/` and `validation137/13-census-summary-review/` restored 742 rows after filtering. Pennsylvania narrowed each view to 14 rows. At opening the strength summary changed from 86.1k to 7.7k for Pennsylvania and 6.2k for one matching row. The imported day-91 strength summary stayed unavailable. Both runs preserved time, inbox, orders and slots.
+
+### Markets, Trade and Emigration
+
+- **118** · `validation118/trade-fresh/` passed on day zero with order version zero. In `validation118/trade-populated/`, the day-364 Sugar tariff check recorded exactly one pending order through Back and report refresh. It did not establish a settlement result.
+- **119 and 121** · Four cold checks in `validation119/cold1/` through `cold4/` stopped at the hidden National market selector. The follow-up expanded Goods filters before selecting the scope. Change `0b6d464b` drew Emigration counts and Market price direction independently of missing font triangles. Both cold runs in `validation121/cold1/` and `cold2/` completed the inland and coastal Hamilton links and returns, then National, Pennsylvania and reset price views with the source bytes and campaign unchanged. The arrow correction covers these views. Earlier prewarming alone had failed intermittently in 102 and 105.
+- **123** · Market rows, Goods, Trade and Freight passed in `validation123/market-scope-review/` and `validation123/market-scope-settled-review/`. Clock, inbox, orders and slots stayed unchanged on days zero and 91.
+
+### Registry, Site and State
+
+- **117 and 126** · The initial staffing hover, comparison, pin, unpin and close passed in `validation117/site-label-review/`. The consolidated `a60074c6` replay in `validation126/` completed nine opening routes and four imported day-91 routes, with 66 captures and no change to time, inbox, orders or slots. Registry covered 258 sites and 400 levels across 20 building types, folded filters, individual rows, expansion and return. Site checks repeated the staffing actions and verified nine ordered Construction method lines with Construction points, Fabric and Timber icons and hint dismissal. State checks included blocked construction, forecast navigation, Local Prices, Overview, Population and three occupation portraits. The portrait check saw one GDP reading. It did not establish a GDP time series.
+- **129 and 132** · `validation129/state-worker-review/` and `validation132/state-worker-review/` each checked 15 reported cards and two explicitly synthetic thresholds with no change to orders or version. In 132 the signed figures `+(<£0.0001)` and `−(<£0.0001)` retained the corresponding £0.00001 magnitude and sign in the hints. On the reported cards, Furniture showed +£0.0222 with +£0.022174 in the hint and Construction showed −£0.0011 with −£0.001057. Both hints began at 488.8, clear of the panel edge at 464.1. The live captures are separate from `synthetic-state-worker-thresholds.png`.
+- **136 · `24a47ef8`** · In three separate fresh USA sessions, the Site controls displayed a submission acknowledgement and left exactly one order pending on day zero. `validation136/guarantee/` requested a 5% return guarantee on the Grain farm `usa:farm`. `validation136/offer/` offered the same site for privatisation with zero state-owned levels, a standing instruction only. `validation136/paid/` requested paid nationalisation of one level at `usa_8:farm`. No settlement or save followed. No bank holding, active guarantee, voluntary listing or unpaid option appeared among 311 sites. Bank purchase and its outcome, stopping a guarantee, withdrawal from sale and uncompensated nationalisation remain unverified. The acknowledgement appears after submission. There is no separate confirmation dialog for these three commands.
+
+### Law negotiation
+
+- **122, 125 and 127** · The first attempt stopped with a null reference after the week-one offer. Pass 125 remounted the offers and completed the negotiation. In `validation127/check.log` the real USA Traditionalism run issued one enactment and one concession over two weeks without saving. The receipt remained attached to the active panel before and after capture, including reopening at order and visit version 2. The week-two settled view is separate from the pending receipt.
+- **131** · `validation131/check.log` found no eligible cabinet with two opposing groups and issued no orders. The single-opponent run cannot verify that a pending concession disables alternatives across multiple opponents. That check remains open.
 
 ## Verified controls
 
@@ -291,6 +463,8 @@ Run `Ledger.exe -ledgerLayoutCheck -screen-fullscreen 0 -screen-width 3840 -scre
 [U8 live response and image checks](../../runs/UI-latency/README.md#u8-live-hud-response-and-captures) · Budget was slower than Market in both live HUD samples. Settlement delay remains open. The three Capital images matched exactly. Of 34 first and repeat rail pairs, 33 matched exactly. The Laws pair differed by one red level at two pixels. Physical keyboard checks and matched reference review remain open.
 
 [Budget functional checks](../../runs/UI-latency/README.md#budget-candidate-functional-checks) · 020055c9 passed nine freshness comparisons, 15 navigation actions and the live drag, clock, treasury and Market checks. The same six suite failures remained. D3D12 reported an info queue warning and possible mid-frame upload flushes. Their latency impact remains open.
+
+[Treasury control visibility](../../runs/UI-latency/README.md#treasury-control-visibility) · In the private 4K Mono check, the restored button went from fully clipped to partially visible and then fully visible on `76c4f68e`. All six viewport and center checks passed. The changed and restored pending states were visible. Deliberate scrolling to 2020 persisted from week 2 to 3. All 40 states had log and capture evidence after an Extras retry. This check excludes later HUD changes on master. Artwork was unchanged. Approval and matched visual review remain open.
 
 ### Population and news
 
@@ -487,6 +661,7 @@ The USA Buildings Working Conditions picker measured 706 px wide at 2560 × 1440
 - **Shortcuts and grouped cancellation** · Disposable USA run `102ed8da` started 99 government sites in week one. Shift queued five construction levels, Ctrl+Alt placed ten ahead of them, two ordinary clicks added one each and Max filled all 82 Grain farm levels in Sandys Parish. [Cancel all 10 levels](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a29734-292d-7dd0-81b2-fdfdc54b56b1/settle-shortcuts-102ed8da/day-7-cancel-group.png) targeted Maryland and the District. Ctrl+Down moved the first survivor to last, then Alt+Up moved the new second project to first. [Week two](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a29734-292d-7dd0-81b2-fdfdc54b56b1/settle-shortcuts-102ed8da/day-14-before.json) accepted all three commands. All ten canceled sites were absent and all 89 surviving site IDs matched the expected order, including all 82 farms. The [run log](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a29734-292d-7dd0-81b2-fdfdc54b56b1/settle-shortcuts-102ed8da/check.log) confirms two weekly steps and no saved slots.
 - **Debug visibility** · Private IL2CPP Release `5656ef14` checked production `f611d3bb` in paused USA at 4K. The worldwide private construction ban was visible and clickable only on Private with [Debug enabled](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a29734-292d-7dd0-81b2-fdfdc54b56b1/debug-5656ef14/queue-debug-visibility/queue-debug-enabled.png) and on [return to Private](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a29734-292d-7dd0-81b2-fdfdc54b56b1/debug-5656ef14/queue-debug-visibility/queue-debug-private-again.png). It stayed hidden in [normal mode](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a29734-292d-7dd0-81b2-fdfdc54b56b1/debug-5656ef14/queue-debug-visibility/queue-debug-normal.png) and on [Government](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a29734-292d-7dd0-81b2-fdfdc54b56b1/debug-5656ef14/queue-debug-visibility/queue-debug-government.png). Turning Debug off hid it [immediately](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a29734-292d-7dd0-81b2-fdfdc54b56b1/debug-5656ef14/queue-debug-visibility/queue-debug-current-off.png), on [cached return](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a29734-292d-7dd0-81b2-fdfdc54b56b1/debug-5656ef14/queue-debug-visibility/queue-debug-cached-off.png) and after [reopening](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a29734-292d-7dd0-81b2-fdfdc54b56b1/debug-5656ef14/queue-debug-visibility/queue-debug-reopened-off.png). The [check](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a29734-292d-7dd0-81b2-fdfdc54b56b1/debug-5656ef14/queue-debug-visibility/check.log) restored the setting without issuing a policy order or changing the inbox.
 - **Group filter** · Private `df6a0e5f` checked production `51b417d5`. In a paused clone, [sorted page two with Rural and Grain farm selected](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a29734-292d-7dd0-81b2-fdfdc54b56b1/group-df6a0e5f/queue-group-review/queue-group-combined-page2.png) queued 12 farm cancellations. Rural alone then queued two mine cancellations. [Both batches stayed pending](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a29734-292d-7dd0-81b2-fdfdc54b56b1/group-df6a0e5f/queue-group-review/check.log), preserving active projects, private projects and construction sectors. In a fresh isolated USA run, [Clear filtered on Rural page two](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a29734-292d-7dd0-81b2-fdfdc54b56b1/settle-group-df6a0e5f-canonical/construction-group-settlement/day-7-filter-page2.png) targeted 53 farm orders on day 7. [Day 14](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a29734-292d-7dd0-81b2-fdfdc54b56b1/settle-group-df6a0e5f-canonical/construction-group-settlement/day-14-government.png) retained only the reordered sectors in Arkansas, Alabama and Colorado. The [settlement log](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a29734-292d-7dd0-81b2-fdfdc54b56b1/settle-group-df6a0e5f-canonical/construction-group-settlement/check.log) confirmed all 53 cancellations and no policy change during the clear. Works stayed paused.
+- **Treasury restart** · Private `8e876001` checked production `088bc2e3` using detached native snapshots. At [zero funds](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a29734-292d-7dd0-81b2-fdfdc54b56b1/treasury-8e876001/queue-treasury/queue-treasury-empty.png), clicking disabled Resume issued no command. [Restoring 10236.332889797](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a29734-292d-7dd0-81b2-fdfdc54b56b1/treasury-8e876001/queue-treasury/queue-treasury-restored.png) cleared only the automatic hold. A manual pause persisted with [zero](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a29734-292d-7dd0-81b2-fdfdc54b56b1/treasury-8e876001/queue-treasury/queue-treasury-manual-empty.png) and [restored funds](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a29734-292d-7dd0-81b2-fdfdc54b56b1/treasury-8e876001/queue-treasury/queue-treasury-manual-restored.png). In the original paused disposable USA session, enabling auto-pause queued [one order](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a29734-292d-7dd0-81b2-fdfdc54b56b1/treasury-8e876001/queue-treasury/queue-treasury-pending.png) (`set_works_autopause`, `on=true`). The [check](file:///C:/Users/virtu.RAYMONDPC/AppData/Local/Temp/01a29734-292d-7dd0-81b2-fdfdc54b56b1/treasury-8e876001/queue-treasury/check.log) advanced no time and saved nothing. Natural depletion and settlement remain unverified.
 - **History** · The restored week 13 private and goods checks at `4f1c4b26` preserved time, inbox and orders. The history check failed because the restored session lacked two recent balances. In the one authorized disposable `construction-two-week-charts` run at `4a8c02c2`, days 0, 7 and 14 plotted pool balances 79797.7734375, 79983.515625 and 80052.0859375 and weekly spending 0, 283.380554199219 and 365.363067626953 in pounds. Save slots stayed empty. Both balance endpoints read £80k. Paused replay `construction-panel-recorded` at `1b9f0e50` displayed £79,798 and £80,052 from those same samples without advancing time. Restored history and full visual parity remain open.
 
 ## Visual evidence only
@@ -585,3 +760,9 @@ Both returns left the order count at zero. All checks stayed paused. Settlement 
 [Owner checks and diagnostic timings](../../runs/UI-latency/README.md#inline-trade-goods-diagnostics) support the expanded 36-state assignment. The paused USA checks on `dce383c6` exercised grouped goods, inline expansion and collapse, filtered tables, empty rows, menus, button and submenu destinations, Back, tab retention, interrupted navigation and a queued Sugar import tariff. The [populated log](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/21/01a29970-c32f-79a2-8783-5c23b7be3939/Trade-inline/controls/VpopInline3.log) distinguishes 33 campaign destination returns from two UI-only links. Scrolling a 61-entry Other list also used a fixture. The [fresh log](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/21/01a29970-c32f-79a2-8783-5c23b7be3939/Trade-inline/controls/VfreshInline3.log) records day-zero guidance and navigation without orders. The owner verified the controls without advancing through settlement.
 
 Inline Trade reached master in `6236db3f`. After the shared button changes, the coordinator’s `ui-approve` and the owner’s `ui-verify` passed on `ed55b131` for [all 36 Ledger-specific states](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/21/01a29970-c32f-79a2-8783-5c23b7be3939/Trade-inline/validation90/ui-90.json). From Validation 79 to 90, 34 populated frames remained byte-identical and the two fresh frames were reviewed. The final [populated check](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/21/01a29970-c32f-79a2-8783-5c23b7be3939/Trade-inline/controls/VpopInline7.log) passed on day 364 with one pending order. The [fresh check](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/21/01a29970-c32f-79a2-8783-5c23b7be3939/Trade-inline/controls/VfreshInline7.log) passed on day 0 without orders.
+
+### B2 · Quantities and unmet demand
+
+In `45bafc64`, Foreign Trade shows averaged quantities first, including signed adjustments. Net equals exports minus imports. Estimates underneath use prices at the home endpoint. Domestic Trade divides summed regional shortfalls by demand across all owned states, including those fully supplied. Each shortage row shows the share of that state’s demand unmet and its local unit price. No cargo value is inferred.
+
+The [paused USA check](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/21/01a29970-c32f-79a2-8783-5c23b7be3939/Trade-B2/controls/VpopB2a.log) passed on day 364 across all 1,133 checked cells in 64 Foreign goods, 58 Domestic goods and the Furniture tables with 34 partner rows and 51 state rows.

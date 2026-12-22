@@ -58,18 +58,22 @@ namespace Ledger.Simulation
             {
                 if(RouteUnits.BulkClassOf((JObject)t["goods"][g])==RouteUnits.Local) continue;
                 ids[g]=(string)t["goods"][g]["id"];
-                domesticGoods.Add(new JObject { ["good"]=ids[g],["sent"]=sent[g],
-                    ["arrived"]=arrived[g],["transit"]=transit[g] });
-                if(supply==null||demand==null) continue;
-                for(int s=0;s<owners.Length;s++)
+                // Demand includes satisfied states, even when the shortage table is empty.
+                double totalDemand=0;
+                for(int s=0;demand!=null && s<owners.Length;s++)
                 {
                     if(!Own(s)) continue;
                     int i=s*width+g;
+                    totalDemand+=demand[i];
+                    if(supply==null) continue;
                     double surplus=supply[i]-demand[i];
                     if(surplus<=best[g] || surplus<=1e-9*System.Math.Max(1,supply[i])) continue;
                     best[g]=surplus;
                     source[g]=(string)t["states"][s]["id"];
                 }
+                domesticGoods.Add(new JObject { ["good"]=ids[g],["sent"]=sent[g],
+                    ["arrived"]=arrived[g],["transit"]=transit[g],
+                    ["demand"]=demand==null?(double?)null:totalDemand });
             }
             if(supply==null||demand==null) return rows;
             for(int s=0;s<owners.Length;s++)
@@ -82,6 +86,7 @@ namespace Ledger.Simulation
                     double cargo=dispatched[j]+held[j],shortfall=demand[i]-supply[i];
                     rows.Add(new JObject { ["state"]=(string)t["states"][s]["id"],["good"]=ids[g],
                         ["demand"]=demand[i],["available"]=supply[i],["shortfall"]=shortfall,
+                        ["price"]=price?[i],
                         ["shortfallValue"]=price==null?(double?)null:shortfall*price[i],
                         ["source"]=source[g],["surplus"]=source[g]==null?(double?)null:best[g],
                         ["freight"]=cargo>0?dispatched[j]/cargo:(double?)null,

@@ -460,7 +460,22 @@ namespace Ledger.Player
             }
             SyncBuildOrders((int)view["week"]);
             RememberBuildRoom(plan);
-            var pendingSubsidies=new HashSet<string>();
+            // Rebuilding the planner discards its controls. The most recent national
+            // request survives in PendingOrders until the session drains the inbox.
+            bool SubsidyQueued(string type,bool on)
+            {
+                var requests=session.PendingOrders;
+                for(int i=requests.Count-1;i>=0;i--)
+                {
+                    var command=requests[i];
+                    if((string)command["kind"]!="nudge" || (string)command["nation"]!=nation ||
+                        command["args"] is not JObject args || (string)args["kind"]!="subsidy" ||
+                        args["building"]!=null || args["cancel"]!=null || (string)args["type"]!=type ||
+                        args["on"]?.Type!=JTokenType.Boolean)continue;
+                    return (bool)args["on"]==on;
+                }
+                return false;
+            }
             var types=first.Select(x=>(string)x["type"]).ToArray();
             JObject Building(string id)=>setup.Tables.Find("buildings",id);
             string Name(string id)=>(string)Building(id)?["name"] ?? id;
@@ -1342,20 +1357,23 @@ namespace Ledger.Player
                     string type=selected;
                     bool active=sb["active"].Any(x=>(string)x["type"]==type && (string)x["kind"]=="subsidy");
                     var subsidy=WelcomeLine(list,"ui-ic-coin",22);
+                    bool queued=SubsidyQueued(type,!active);
+                    string receipt=Name(type)+" · "+(active?"End":"Start")+" nationwide subsidy queued.";
                     var toggle=ButtonAt(subsidy,active?"Stop subsidy":"Subsidise "+Name(type),()=>{
-                        if(session!=pickerSession || session.DisplayDay.Week!=pickerWeek || session.Ended)return;
+                        if(session!=pickerSession || session.DisplayDay.Week!=pickerWeek || session.Ended ||
+                            SubsidyQueued(type,!active))return;
                         try
                         {
                             session.Issue(JObject.FromObject(new {kind="nudge",nation,args=new {kind="subsidy",type,on=!active,buildingName=Name(type)}}));
-                            pendingSubsidies.Add(type);
-                            pending=status.text=Name(type)+" · "+(active?"End":"Start")+" nationwide subsidy queued.";
+                            pending=receipt;
                             PaintRows();
                         }
                         catch(Exception e){status.text=e.Message;}
                     });
                     string unavailable=active?null:(string)sb["reason"];
-                    toggle.tooltip=unavailable?.Replace('_',' ')??"The treasury covers this building type's weekly losses.";
-                    toggle.SetEnabled(!pendingSubsidies.Contains(type)&&!session.Ended&&unavailable==null);
+                    toggle.tooltip=queued?receipt:unavailable?.Replace('_',' ')??"The treasury covers this building type's weekly losses.";
+                    toggle.SetEnabled(!queued&&!session.Ended&&unavailable==null);
+                    if(queued)Text(list,receipt,13,true);
                     if((double?)sb["weekly"]>=.5)Text(subsidy,$"£{(double)sb["weekly"]:N1} losses /wk · {sb["eligible"]} sites",12);
                 }
                 if(plan["sold"]?.Values<string>().Contains(selected)==true)

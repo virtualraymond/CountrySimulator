@@ -93,6 +93,14 @@ namespace Ledger.Player
                 var b=root.WorldToLocal(bounds.max);
                 float w=box.layout.width,h=box.layout.height;
                 float x=depth==0?a.x:b.x+8,y=depth==0?b.y+6:a.y-6;
+                // The national frame and its two rows scale independently on narrow screens.
+                if(depth==0 && barMetrics?.parent is VisualElement frame && barMetrics.Contains(layer.anchor))
+                {
+                    float bottom=Mathf.Max(barMetrics.worldBound.yMax,frame.worldBound.yMax);
+                    y=Mathf.Max(y,root.WorldToLocal(new Vector2(bounds.xMin,bottom)).y+6);
+                }
+                else if(depth==0 && layer.anchor==barDay?.parent && barWheel?.parent is VisualElement clock)
+                    y=Mathf.Max(y,root.WorldToLocal(clock.worldBound.max).y+6);
                 // Keep directory controls and the first matching result visible during focus and hover.
                 if(depth==0 && layer.anchor.GetFirstAncestorOfType<ReportPanel>() is ReportPanel directory &&
                     directory.ClassListContains("building-directory"))
@@ -101,7 +109,14 @@ namespace Ledger.Player
                     if(right+w<=root.layout.width-4){x=right;y=a.y;}
                 }
                 if(depth>0 && x+w>root.layout.width-4)x=a.x-w-8;
-                if(depth==0 && y+h>root.layout.height-4 && a.y>h+6)y=a.y-h-6;
+                if(depth==0 && layer.anchor is Button && layer.anchor.parent?.ClassListContains("campaign-lens-dock")==true)
+                    y=root.WorldToLocal(layer.anchor.parent.worldBound.min).y-h-6;
+                else if(depth==0 && y+h>root.layout.height-4 && a.y>h+6)y=a.y-h-6;
+                if(depth==0 && outline!=null && outline.Contains(layer.anchor))
+                {
+                    float left=root.WorldToLocal(outline.worldBound.min).x-w-8;
+                    if(left>=4){x=left;y=a.y;}
+                }
                 if(depth==0)
                 {
                     // Keep warnings clear of the next slot and the directory beneath the campaign links.
@@ -241,8 +256,8 @@ namespace Ledger.Player
                     if(anchor.ClassListContains("technology-hint"))TechnologyHint(box,anchor,layer.plain);
                     else if(anchor.ClassListContains("construction-detail-hint"))ConstructionDetailHint(box,anchor,layer.plain);
                     else if(anchor.ClassListContains("registry-expanded-type"))RegistryTypeHint(box,anchor,layer.plain);
-                    else if(anchor.ClassListContains("site-method-tile"))SiteMethodHint(box,anchor,layer.plain);
-                    else HintLabel(box,layer.plain,14);
+                    else if(anchor.ClassListContains("site-method-tile"))SiteMethodHint(box,anchor,layer.plain,limit);
+                    else if(!StatusHint(box,anchor))HintLabel(box,layer.plain,14);
                 }
             }
             void Over(VisualElement node)
@@ -285,12 +300,86 @@ namespace Ledger.Player
             return label;
         }
 
-        static void SiteMethodHint(VisualElement box,VisualElement tile,string text)
+        bool StatusHint(VisualElement box,VisualElement anchor)
+        {
+            bool cash=anchor.ClassListContains("status-hint-ui-treasury");
+            bool gdp=anchor.ClassListContains("status-hint-ui-gdp");
+            bool literacy=anchor.ClassListContains("status-hint-ui-literacy");
+            if(!cash && !gdp && !literacy && !anchor.ClassListContains("status-hint-ui-ic-laurel"))return false;
+            var status=barView?["statusUI"];
+            var display=status?["display"];
+            if(display==null)return false;
+            string Figure(string key)=>(string)display[key]??"—";
+            Color Signed(double? value)=>value>0?BarGreen:value<0?BarRed:BarIvory;
+            box.style.width=310;
+            box.style.unityBackgroundImageTintColor=new Color(1,.83f,.84f,1);
+            var heading=BarBox(box,0,0);
+            heading.pickingMode=PickingMode.Ignore;
+            heading.style.paddingBottom=4;
+            heading.style.marginBottom=4;
+            heading.style.borderBottomWidth=1;
+            heading.style.borderBottomColor=Brass;
+            var icon=anchor.Q<Image>();
+            if(icon?.image!=null)
+            {
+                var art=new Image{image=icon.image,pickingMode=PickingMode.Ignore};
+                art.style.width=art.style.height=32;
+                art.style.marginRight=6;
+                heading.Add(art);
+            }
+            HintLabel(heading,cash?"Treasury":gdp?"Annual GDP":literacy?"Literacy":"Prestige",17,true).style.color=BarGold;
+            void Row(string name,string value,Color tint)
+            {
+                var row=BarBox(box,0,0);
+                row.pickingMode=PickingMode.Ignore;
+                HintLabel(row,name,14).style.flexGrow=1;
+                var number=HintLabel(row,value,14,true);
+                number.style.color=tint;
+                number.style.unityTextAlign=TextAnchor.MiddleRight;
+            }
+            if(cash)
+            {
+                Row("Cash",Figure("cash"),(double?)status["treasury"]["cash"]<0?BarRed:BarGold);
+                Row("Weekly balance",Figure("week"),Signed((double?)status["treasury"]["week"]));
+                HintLabel(box,"The bar compares cash with annual revenue.",13);
+            }
+            else if(gdp)
+            {
+                Row("Annual output",Figure("gdp"),BarIvory);
+                var growth=(double?)status["econ"]["gReal"];
+                if(growth.HasValue)Row("Real annual growth",Figure("growth"),Signed(growth));
+                else HintLabel(box,"Growth appears after a quarter.",13);
+                HintLabel(box,"The bar compares GDP with the largest economy.",13);
+            }
+            else if(literacy)
+            {
+                Row("Literacy rate",Figure("literacy"),BarIvory);
+                Row("Population",Figure("people"),BarIvory);
+            }
+            else if((double?)status["standing"]!=null)
+            {
+                Row("Prestige",Figure("standing"),BarGold);
+                if((int?)status["standingRank"] is int rank)Row("World rank","#"+rank,BarIvory);
+                HintLabel(box,"The bar compares prestige with the leading nation.",13);
+            }
+            else HintLabel(box,"First assessment at the end of the first year.",14);
+            var action=HintLabel(box,cash || gdp?"Open Budget":literacy?"Open Population":"Open the Verdict",13,true);
+            action.style.marginTop=5;
+            action.style.paddingTop=4;
+            action.style.borderTopWidth=1;
+            action.style.borderTopColor=Brass;
+            action.style.color=BarGold;
+            return true;
+        }
+
+        static void SiteMethodHint(VisualElement box,VisualElement tile,string text,float limit)
         {
             // ForecastTip supplies seven lines, followed by optional method news and the action.
             var lines=text.Split('\n');
             if(lines.Length<8 || lines.Length>9){HintLabel(box,text,14);return;}
-            box.style.width=370;
+            bool wideJobs=tile.userData is JObject method && method["staff"] is JObject staff && staff.Count>=3;
+            if(wideJobs)box.style.maxWidth=Mathf.Min(410,limit);
+            box.style.width=wideJobs?410:370;
             box.style.backgroundColor=(Color)new Color32(48,35,40,255);
             box.style.unityBackgroundImageTintColor=new Color(1.08f,.82f,.94f,1);
             var header=BarBox(box,0,0);
@@ -320,13 +409,46 @@ namespace Ledger.Player
             for(int i=3;i<lines.Length;i++)
             {
                 bool action=i==lines.Length-1;
-                var label=HintLabel(box,lines[i],i==7 && !action?13:14,action);
-                label.style.marginTop=action?6:3;
+                VisualElement row=null;
+                if(i<=5 && tile.userData is JObject card)
+                {
+                    var entries=card[i==3?"outputs":i==4?"inputs":"staff"];
+                    if(entries!=null && entries.HasValues)
+                    {
+                        row=BarBox(box,0,0);
+                        row.pickingMode=PickingMode.Ignore;
+                        foreach(var entry in entries)
+                        {
+                            string key;
+                            if(entry is JProperty job)key="pf-"+job.Name;
+                            else if(entry["good"]?.Value<string>() is string good)
+                                key="g-"+(good.StartsWith("service:",StringComparison.Ordinal)?good.Substring(8):good);
+                            else continue;
+                            var symbol=Art(row,key,18,18);
+                            if(symbol.image==null && !VectorGood(key))
+                            {
+                                symbol.RemoveFromHierarchy();
+                                continue;
+                            }
+                            symbol.style.marginRight=4;
+                            if(row.childCount==3)break;
+                        }
+                    }
+                }
+                var label=HintLabel(row??box,lines[i],i==7 && !action?13:14,action);
+                if(row!=null)
+                {
+                    label.style.minWidth=0;
+                    label.style.flexGrow=1;
+                    label.style.flexBasis=0;
+                }
+                var line=row??label;
+                line.style.marginTop=action?6:3;
                 if(i==3 || i==6 || action)
                 {
-                    label.style.paddingTop=4;
-                    label.style.borderTopWidth=1;
-                    label.style.borderTopColor=action?Brass:(Color)new Color32(112,88,73,255);
+                    line.style.paddingTop=4;
+                    line.style.borderTopWidth=1;
+                    line.style.borderTopColor=action?Brass:(Color)new Color32(112,88,73,255);
                 }
                 if(action)label.style.color=(Color)new Color32(135,220,200,255);
                 else if(i==7)label.style.color=(Color)new Color32(201,183,159,255);
@@ -338,7 +460,7 @@ namespace Ledger.Player
         {
             var lines=text.Split('\n');
             int separator=lines[0].IndexOf(" · ",StringComparison.Ordinal);
-            if(lines.Length!=6 || separator<0){HintLabel(box,text,14);return;}
+            if((lines.Length!=6 && lines.Length!=7) || separator<0){HintLabel(box,text,14);return;}
             box.style.width=264;
             box.style.backgroundColor=(Color)new Color32(48,35,40,255);
             box.style.unityBackgroundImageTintColor=new Color(1.08f,.82f,.94f,1);
@@ -367,8 +489,10 @@ namespace Ledger.Player
             HintLabel(title,lines[0].Substring(0,separator),17,true).style.color=BarIvory;
             HintLabel(title,lines[0].Substring(separator+3),12).style.color=BarGold;
             HintLabel(box,lines[1],13);
-            HintLabel(box,lines[2],14,true).style.color=BarGold;
-            for(int i=3;i<lines.Length;i++)
+            int cash=lines.Length-4;
+            if(cash==3)HintLabel(box,lines[2],13);
+            HintLabel(box,lines[cash],14,true).style.color=BarGold;
+            for(int i=cash+1;i<lines.Length;i++)
             {
                 var section=BarBox(box,0,0);
                 section.pickingMode=PickingMode.Ignore;
@@ -378,12 +502,29 @@ namespace Ledger.Player
                 section.style.borderTopColor=(Color)new Color32(112,88,73,255);
                 int split=lines[i].IndexOf("   ",StringComparison.Ordinal);
                 if(split<0){HintLabel(section,lines[i],13);continue;}
-                var label=HintLabel(section,lines[i].Substring(0,split),13);
-                label.style.width=72;
-                label.style.flexShrink=0;
-                label.style.color=BarGold;
+                var caption=BarBox(section,72,0,false);
+                caption.pickingMode=PickingMode.Ignore;
+                HintLabel(caption,lines[i].Substring(0,split),13).style.color=BarGold;
+                int side=i-cash-1;
+                if(side<2 && anchor.userData is string[][] ids && side<ids.Length && ids[side].Length>0)
+                {
+                    var icons=BarBox(caption,0,0);
+                    icons.pickingMode=PickingMode.Ignore;
+                    foreach(string id in ids[side])
+                    {
+                        string key="g-"+id;
+                        var symbol=Art(icons,key,18,18);
+                        if(symbol.image==null && !VectorGood(key))
+                        {
+                            symbol.RemoveFromHierarchy();
+                            continue;
+                        }
+                        symbol.style.marginRight=3;
+                        if(icons.childCount==3)break;
+                    }
+                }
                 var value=HintLabel(section,lines[i].Substring(split+3),13,true);
-                value.style.flexBasis=0;
+                value.style.flexBasis=value.style.minWidth=0;
                 value.style.flexGrow=1;
             }
         }

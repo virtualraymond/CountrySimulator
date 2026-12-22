@@ -9,7 +9,7 @@ import {checkMap} from './map-check.mjs';
 export const guides = [
   ['economy-audit','economy-audit.mjs'],['money-audit','money-audit.mjs'],['supply-chain','supply-chain.mjs'],['context','context.mjs'],['coordination','coordinate.mjs'],['test','verify.mjs'],
   ['data-check','verify.mjs'],['ui-check','verify.mjs'],['profile','profile-tick.mjs'],
-  ['close-out','coverage.mjs'],['scenario','scenario.js'],['start-balance','start-balance.mjs'],
+  ['close-out','coverage.mjs'],['scenario','scenario.js'],['start-balance','seed-balance/cli.mjs'],
   ['victoria','v3-reference.mjs'],['audit','observe.mjs'],['economics','explain.mjs'],
   ['convergence','convergence.mjs'],['review','compare.mjs'],['reform','invariants.mjs']
 ];
