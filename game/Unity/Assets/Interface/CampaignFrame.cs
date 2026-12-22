@@ -11,12 +11,12 @@ namespace Ledger.Player
     public sealed partial class CampaignScreen
     {
         static readonly (string route,string title,string icon)[] RailItems={
-            ("laws","Politics","laws"),("state","State","state"),("buildings","Buildings","building"),
-            ("markets","Market","market"),("freight","Freight","freight"),("overseas","Overseas","overseas"),
-            ("budget","Budget","money"),("workforce","Workforce","workforce"),("population","Population","population"),
-            ("radicals","Radicals and Loyalists","radicals"),("research","Technology","techtree"),
-            ("verdict","Verdict","verdict"),("log","Log","log"),("gazette","Gazette","gazette"),
-            ("saves","Saves","saves"),("setup","New game · Discard unsaved progress.","setup"),("menu","Settings","settings")
+            ("laws","Politics","hud-government"),("state","State","ui-nav-state"),("buildings","Buildings","hud-industry"),
+            ("markets","Market","hud-market"),("freight","Freight","ui-nav-freight"),("overseas","Overseas","hud-globe"),
+            ("budget","Budget","hud-budget"),("workforce","Workforce","hud-briefcase"),("population","Population","hud-population"),
+            ("radicals","Radicals and Loyalists","hud-radicals"),("research","Technology","hud-research"),
+            ("verdict","Verdict","hud-prestige"),("log","Log","hud-journal"),("gazette","Gazette","ui-nav-gazette"),
+            ("saves","Saves","ui-nav-saves"),("setup","New game · Discard unsaved progress.","ui-nav-setup"),("menu","Settings","ui-nav-settings")
         };
         string openPanel;
         VisualElement outline;
@@ -120,7 +120,33 @@ namespace Ledger.Player
             s.left=left;s.top=top;s.width=width;s.height=height;
         }
 
-        static Button Seal(VisualElement root,string key,string title,int diameter,Action action,bool selected=false,bool lawHeader=false)
+        // Keep the rim separate from the symbol. Changing state must never resize the
+        // button or replace its first child, which is used by compact rail layout.
+        const float RailGlyphScale=.62f;
+        static void PaintNavigationSeal(Button button,bool hover)
+        {
+            bool selected=button.ClassListContains("current-seal");
+            string frame=!button.enabledInHierarchy?"hud-disabled":selected?"hud-selected":hover?"hud-hover":
+                button.ClassListContains("lens-seal")?"hud-lens":"hud-idle";
+            button.style.backgroundImage=Painting(frame,true)??Medallion(selected);
+        }
+
+        static Button NavigationSeal(VisualElement parent,string key,string title,int diameter,Action action,bool selected,bool lens=false)
+        {
+            var button=SealButton(parent,title,diameter,action,selected);
+            // The selected pointer and the lens crest extend past a circular mask.
+            Edge(button,Color.clear,0,0);
+            if(lens)button.AddToClassList("lens-seal");
+            PaintNavigationSeal(button,false);
+            button.RegisterCallback<PointerEnterEvent>(e=>PaintNavigationSeal((Button)e.currentTarget,true));
+            button.RegisterCallback<PointerLeaveEvent>(e=>PaintNavigationSeal((Button)e.currentTarget,false));
+            int size=Mathf.FloorToInt(diameter*RailGlyphScale);
+            var icon=Art(button,key,size,size);
+            if(icon.image==null)button.text=title.Substring(0,1);
+            return button;
+        }
+
+        static Button SealButton(VisualElement root,string title,int diameter,Action action,bool selected)
         {
             var b=new Button(action){tooltip=title};
             root.Add(b);
@@ -133,9 +159,16 @@ namespace Ledger.Player
             s.justifyContent=Justify.Center;
             s.width=s.height=diameter;
             s.overflow=Overflow.Hidden;
-            Edge(b,Color.clear,0,diameter/2f);
             s.backgroundColor=Color.clear;
             if(selected)b.AddToClassList("current-seal");
+            return b;
+        }
+
+        static Button Seal(VisualElement root,string key,string title,int diameter,Action action,bool selected=false,bool lawHeader=false)
+        {
+            var b=SealButton(root,title,diameter,action,selected);
+            var s=b.style;
+            Edge(b,Color.clear,0,diameter/2f);
             // Preserve the enamel disc's engraved detail above 48 physical pixels at 4K.
             if(key.StartsWith("action-",StringComparison.Ordinal) && Painting(key,diameter>=25) is Texture2D disc)
             {
@@ -548,7 +581,7 @@ namespace Ledger.Player
         {
             var heading=Band(box,80);
             heading.name="construction-heading";
-            heading.style.backgroundImage=frame;
+            QueueFrameArt(heading,frame);
             var title=Inscription(heading,"<size=26>C</size>ONSTRUCTION",19);
             title.name="construction-title";
             title.pickingMode=PickingMode.Ignore;
@@ -565,7 +598,20 @@ namespace Ledger.Player
             title.style.textShadow=new TextShadow{offset=new Vector2(0,1),blurRadius=1,color=Color.black};
             void ActionSeal(string key,string tip,Action action,float left)
             {
-                var button=Seal(heading,key,tip,42,action);
+                var face=QueueLayer("cq-header-button-base-01");
+                var glyph=QueueLayer(key=="ui-ic-back"?"cq-header-back-glyph-01":"cq-header-close-glyph-01");
+                bool painted=face!=null && glyph!=null;
+                // The original Seal draws its own back/close glyph via generateVisualContent.
+                var button=Seal(heading,painted?"ui-ic-coin":key,tip,42,action);
+                if(painted)
+                {
+                    button.Clear();
+                    button.text="";
+                    button.style.backgroundImage=face;
+                    int side=key=="ui-ic-back"?21:17;
+                    button.Add(new Image{image=glyph,scaleMode=ScaleMode.ScaleToFit,pickingMode=PickingMode.Ignore,
+                        style={width=side,height=side}});
+                }
                 PlaceBox(button,left,23,42,42);
                 button.RegisterCallback<PointerEnterEvent>(_=>button.style.scale=new Scale(new Vector3(1.05f,1.05f,1)));
                 button.RegisterCallback<PointerLeaveEvent>(_=>button.style.scale=StyleKeyword.Null);
@@ -690,7 +736,7 @@ namespace Ledger.Player
                     button.style.width=button.style.height=diameter;
                     if(i==0)button.style.fontSize=Mathf.Min(16,diameter*.48f);
                     if(button.childCount>0 && button[0] is Image icon)
-                        icon.style.width=icon.style.height=Mathf.Floor(diameter*.73f);
+                        icon.style.width=icon.style.height=Mathf.Floor(diameter*RailGlyphScale);
                 }
             });
             var rank=new Button(()=>Go("verdict")){tooltip="Your rank among the nations · Verdict"};
@@ -699,14 +745,17 @@ namespace Ledger.Player
             rank.style.flexShrink=0;
             rank.style.marginTop=rank.style.marginBottom=0;
             rank.style.paddingLeft=rank.style.paddingRight=0;
-            rank.style.backgroundImage=Medallion(false);
-            Edge(rank,Color.clear,0,19);
+            rank.style.backgroundColor=Color.clear;
+            rank.style.backgroundImage=Painting("hud-rank",true)??Medallion(false);
+            rank.style.paddingTop=0;
+            rank.style.paddingBottom=3;
+            Edge(rank,Color.clear,0,0);
             rank.style.fontSize=16;
             int place=(int?)session.View["statusUI"]?["rank"]??0;
             rank.text=place>0?place.ToString():"–";
             foreach(var entry in RailItems)
             {
-                var button=Seal(rail,entry.icon=="laws"?"ui-rail-laws":"ui-nav-"+entry.icon,entry.title,plans==null?34:28,()=>{
+                var button=NavigationSeal(rail,entry.icon,entry.title,plans==null?34:28,()=>{
                     if(entry.route=="laws")Open("laws","overview");
                     else Go(entry.route);
                 },route==entry.route);
@@ -1084,12 +1133,12 @@ namespace Ledger.Player
                     }
                 }
             };
-            Seal(dock,"ui-ic-flag","Map",45,MapMenu,openPanel is "map" or "lens").name="map-menu";
-            Seal(dock,"ui-nav-paths","National paths",34,()=>Open("paths"),openPanel=="paths");
-            Seal(dock,"ui-dock-construction","Construction",51,()=>Plan(null),openPanel is "planner" or "construction").name="dock-construction";
-            Seal(dock,"ui-dock-laws","Politics",51,()=>Open("laws","overview"),openPanel=="laws");
-            Seal(dock,"ui-dock-diplomacy","Diplomacy",51,()=>Open("diplomacy"),openPanel=="diplomacy");
-            Seal(dock,"ui-dock-trade","Trade",51,()=>Open("trade"),openPanel=="trade");
+            NavigationSeal(dock,"hud-map-globe","Map",45,MapMenu,openPanel is "map" or "lens").name="map-menu";
+            NavigationSeal(dock,"hud-map-sign","National paths",34,()=>Open("paths"),openPanel=="paths");
+            NavigationSeal(dock,"hud-production-lens","Construction",51,()=>Plan(null),openPanel is "planner" or "construction",true).name="dock-construction";
+            NavigationSeal(dock,"hud-justice-lens","Politics",51,()=>Open("laws","overview"),openPanel=="laws",true);
+            NavigationSeal(dock,"hud-diplomacy-lens","Diplomacy",51,()=>Open("diplomacy"),openPanel=="diplomacy",true);
+            NavigationSeal(dock,"ui-dock-trade","Trade",51,()=>Open("trade"),openPanel=="trade",true);
             return dock;
         }
     }
