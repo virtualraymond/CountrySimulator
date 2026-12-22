@@ -8,3 +8,5 @@ Check [coordination](../ledger-coordination/SKILL.md) before launches. For UI sc
 Prefer [Real Earth](../../../docs/ledger/SETUP.md#test-map-selection) for representative tests where supported. Preserve explicit choices, required fixtures, mandatory suites and matched benchmark conditions. Existing permissions still apply.
 
 Follow the [native checks and failure comparison procedure](../../../docs/ledger/workflows/ledger-test.md).
+
+For staple shortages, political participation and legacy saves, use [the paired food balance and migration checks](../../../docs/ledger/runs/Famine-removal/README.md#reuse). Compare every requested week and reject partial runs. Keep actual staple purchases separate from historical emergency flags.
