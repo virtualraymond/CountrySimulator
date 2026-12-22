@@ -1,0 +1,134 @@
+diff --git a/game/Unity/Assets/Player/CampaignDesk.cs b/game/Unity/Assets/Player/CampaignDesk.cs
+index 10dccde0..4521d146 100644
+--- a/game/Unity/Assets/Player/CampaignDesk.cs
++++ b/game/Unity/Assets/Player/CampaignDesk.cs
+@@ -210,6 +210,13 @@ namespace Ledger.Player
+             Desk();
+             // A load from the isolated menu test returns to the waiting runner.
+             if(isolatedEarthSlots && (!fresh || Environment.GetEnvironmentVariable("LEDGER_EARTH_RESUME")=="1")) return;
++            string probeMode=Environment.GetEnvironmentVariable("LEDGER_QUEUE_PROBE");
++            if(isolatedEarthSlots && probeMode is "open" or "closed" or "manual")
++            {
++                manualProbe=probeMode=="manual";
++                await QueueProbe(probeMode!="closed");
++                return;
++            }
+             if(isolatedEarthSlots && (Environment.GetEnvironmentVariable("LEDGER_UI_ROUTE") is "press-earth" or "press-controls"))
+             {
+                 try
+@@ -999,8 +1006,77 @@ namespace Ledger.Player
+             }
+         }
+
++        double probeFrame;
++        bool manualProbe;
++        async Task QueueProbe(bool open)
++        {
++            if(nation!="usa" || setup.Map!="earth1836") throw new InvalidOperationException("Expected USA Earth");
++            session.AutosaveEnabled=false;
++            var start=session.DisplayDay.Week;
++            var q=session.Inspect("construction")["construction"];
++            var orders=(from s in q["states"].OfType<JObject>()
++                        from b in s["choices"].OfType<JObject>()
++                        where (string)b["type"]=="government_offices" && (string)b["reason"]==null &&
++                              (double?)b["cost"]!=null && ((double?)b["room"]??1)>=1
++                        select new {state=(string)s["state"],type=(string)b["type"],size=1}).Take(6).ToArray();
++            foreach(var args in orders) session.Issue(JObject.FromObject(new {kind="state_build",nation,args}));
++            Debug.Log($"Probe open={open} pending={session.PendingOrders.Count} orders={JArray.FromObject(orders).ToString(Newtonsoft.Json.Formatting.None)}");
++            if(orders.Length!=6 || session.PendingOrders.Count!=orders.Length) throw new InvalidOperationException("Missing orders");
++            double timeout=Time.realtimeSinceStartupAsDouble+180;
++            void CheckTime()
++            {
++                if(!manualProbe && Time.realtimeSinceStartupAsDouble>timeout) throw new TimeoutException("Queue probe timed out");
++            }
++            async Task WaitForReport()
++            {
++                for(int i=0;i<12 || busy || NeedsReport();i++)
++                {
++                    CheckTime();
++                    await Task.Yield();
++                }
++                if(open && (activeVisit?.route!="construction" || activeVisit.content?.panel==null ||
++                    activeVisit.week!=session.DisplayDay.Week || activeVisit.orders!=session.OrderVersion))
++                    throw new InvalidOperationException("Construction queue missing or stale");
++                Debug.Log($"Probe mounted={activeVisit?.route} reportWeek={activeVisit?.week} week={session.DisplayDay.Week}");
++            }
++            if(open) Go("construction");
++            await WaitForReport();
++            probeFrame=Time.realtimeSinceStartupAsDouble;
++            if(manualProbe)
++            {
++                Pause();
++                Debug.Log("Probe manual ready");
++                return;
++            }
++            speed=double.PositiveInfinity;
++            Refresh();
++            while(session.DisplayDay.Week<start+2)
++            {
++                CheckTime();
++                await Task.Yield();
++                if(speed==0 && session.DisplayDay.Week<start+2) throw new InvalidOperationException("Unexpected pause");
++            }
++            Pause();
++            await WaitForReport();
++            probeFrame=0;
++            q=session.Inspect("construction")["construction"];
++            var settled=q["queue"].Concat(q["sites"]).ToArray();
++            int matched=orders.Count(o=>settled.Any(x=>(string)x["state"]==o.state && (string)x["type"]==o.type));
++            Debug.Log($"Probe settled week={session.DisplayDay.Week} pending={session.PendingOrders.Count} queue={q["queue"].Count()} sites={q["sites"].Count()} matched={matched}");
++            if(matched!=orders.Length || session.PendingOrders.Count!=0 || session.DisplayDay.Week!=start+2)
++                throw new InvalidOperationException("Unsettled orders");
++            Application.Quit(0);
++        }
++
+         void Update()
+         {
++            if(probeFrame>0 && session!=null)
++            {
++                double now=Time.realtimeSinceStartupAsDouble;
++                if(!manualProbe || now-probeFrame>.1)
++                    Debug.Log($"Probe frame={Time.frameCount} gapMs={(now-probeFrame)*1000:F2} week={session.DisplayDay.Week} busy={busy} pending={session.PendingOrders.Count}");
++                probeFrame=now;
++            }
+             DrawAtlas();
+             if (session == null) return;
+             TryShowEarlyReport();
+@@ -1029,6 +1105,7 @@ namespace Ledger.Player
+             stepping = true;
+             stopPlayback = false;
+             bool settled=false;
++            double resumed=0;
+             try
+             {
+                 var active = session;
+@@ -1039,7 +1116,10 @@ namespace Ledger.Player
+                 stepPending=active.PendingOrders.Count;
+                 activeStep = active.StartStep(week, automaticDays, () => stopPlayback);
+                 try { await activeStep; }
+-                finally { if (this != null && active == session) active.AcceptStep(); }
++                finally {
++                    if(probeFrame>0) resumed=Time.realtimeSinceStartupAsDouble;
++                    if (this != null && active == session) active.AcceptStep();
++                }
+                 if (this == null || active != session) return;
+                 if (active.Clock.Next.Week != openingWeek)
+                 {
+@@ -1066,6 +1146,7 @@ namespace Ledger.Player
+                 activeStep = Task.CompletedTask;
+                 Ready();
+                 if (this != null && settled) RefreshLesson();
++                if(resumed>0) Debug.Log($"Probe frame={Time.frameCount} continuationMs={(Time.realtimeSinceStartupAsDouble-resumed)*1000:F2} settled={settled}");
+             }
+         }
+
+@@ -1203,7 +1284,9 @@ namespace Ledger.Player
+                 if(name=="workforce" && state?.StartsWith("profession:")==true)view["selectedProfession"]=state.Substring(11);
+                 else if (state != null) view["selectedState"] = state;
+                 LessonEvent("open",new {screen=name=="budget"?"money":name});
++                double beforeRender=Time.realtimeSinceStartupAsDouble;
+                 Render(name, view, state);
++                if(probeFrame>0) Debug.Log($"Probe frame={Time.frameCount} render={name} renderMs={(Time.realtimeSinceStartupAsDouble-beforeRender)*1000:F2}");
+             },readOnlyReport:readOnlyReport,
+                 omitHouseholds:name=="population" && state==null && refreshVisit==null);
+         }

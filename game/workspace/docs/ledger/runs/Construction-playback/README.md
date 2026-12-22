@@ -39,3 +39,20 @@ See [Codex profiling](../../../../.agents/skills/ledger-profile/SKILL.md) and [C
 - Verification — Subtract adjacent QP start values in open/player.log and closed/player.log. The first and last timestamps give 9093.663 and 4988.978 ms. Check deep/methods.csv against manifest.json and the week-zero totals in hotspots.csv.
 - Limits — These are individual diagnostic runs. The players invoke the same handlers as the controls programmatically. They do not test pointer input, saved campaigns or other countries. Exclude rejected attempts and keep traced and untraced timings separate.
 - Maintenance — The [performance index](../../reference/performance.md#ui-responsiveness) distinguishes live report waits from settlement. The existing paired profiling skills link to it. The stock Earth driver does not exercise report refresh, so the local capture adapts its measurement boundaries without changing game or shared profiler sources.
+
+## Queued USA frame check
+
+This independent check used a clean IL2CPP Release stage from `28e4d371` with [temporary frame logging](queued-usa/probe.txt). The verified seed matched the simulation fingerprint of `b4b44465`. After staging rejected that fingerprint on the test revision, we copied the installed `c74e745a` StreamingAssets into the private diagnostic stage. These runs do not certify opening balance. Each fresh Real Earth USA campaign queued one level of `government_offices` in each state from `usa` through `usa_5`. Both automated runs settled all six orders by week 2, with six matching projects, two existing sites and no pending orders.
+
+To reproduce with the instrumented player, set `LEDGER_EARTH_BUTTONS=1`, `LEDGER_UI_NATION=usa` and `LEDGER_QUEUE_PROBE` to `closed`, `open` or `manual`. Launch each run with `-ledgerLayoutCheck -ledgerEarthCheck -screen-fullscreen 0 -force-d3d11 -screen-width 1440 -screen-height 900 -logFile <unique-path>`.
+
+Each condition ran once at Max, requesting windowed D3D11 at 1440 × 900. Elapsed estimates sum rounded Update gaps through the first Update reporting week 2.
+
+| Report | Approximate elapsed | Largest Update gap |
+| --- | ---: | ---: |
+| [Closed](queued-usa/closed.txt) | 1.751 s | 529.69 ms |
+| [National Queue](queued-usa/open.txt) | 2.994 s | 189.68 ms |
+
+The two open report render calls took 8.75 and 8.19 ms. In a [separate visible manual run](queued-usa/manual.txt), the game displayed five weeks per second. The operator played into March, expanded a sector, scrolled, opened Order construction and paused. With concurrent compiles, the gaps above 100 ms after initialization were 477.66 and 142.12 ms.
+
+No measured Update gap reached ten seconds. These individual runs cannot establish a speed difference or measure GPU presentation or input latency.
