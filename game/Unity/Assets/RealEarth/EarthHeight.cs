@@ -14,13 +14,13 @@ namespace Ledger.RealEarth
 
         internal readonly string Fallback;
 
-        public EarthHeight(string folder,bool highResolution)
+        public EarthHeight(string folder,bool highResolution,System.Threading.CancellationToken token=default)
         {
             if(highResolution && Directory.Exists(Path.Combine(folder,"heights")))
             {
                 try
                 {
-                    cells=Decode(folder);
+                    cells=Decode(folder,token);
                     Width=16384;
                     Height=7736;
                     return;
@@ -30,16 +30,17 @@ namespace Ledger.RealEarth
                     Fallback=error.GetBaseException().Message;
                 }
             }
+            token.ThrowIfCancellationRequested();
             Width=4096;
             Height=1934;
             cells=EarthImages.Decode(Path.Combine(folder,"relief.png"),Width,Height,true);
         }
 
-        static byte[] Decode(string folder)
+        static byte[] Decode(string folder,System.Threading.CancellationToken token)
         {
             const int cols=16, rows=8, w=1024, h=967, width=cols*w;
             var cells=new byte[width*rows*h];
-            var options=new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism=4 };
+            var options=new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism=4,CancellationToken=token };
             System.Threading.Tasks.Parallel.For(0,cols*rows,options,index=>
             {
                 int i=index%cols,j=index/cols;
@@ -51,15 +52,8 @@ namespace Ledger.RealEarth
             return cells;
         }
 
-        public Texture2D Upload()
-        {
-            var texture=new Texture2D(Width,Height,TextureFormat.R8,true,true);
-            texture.SetPixelData(cells,0);
-            texture.wrapModeV=TextureWrapMode.Clamp;
-            texture.filterMode=FilterMode.Trilinear;
-            texture.Apply(true,true);
-            return texture;
-        }
+        public Texture2D Upload() =>
+            EarthImages.Upload(Width,Height,TextureFormat.R8,cells,true,true,true,FilterMode.Trilinear);
 
         public double HeightAt(double x,double south)
         {

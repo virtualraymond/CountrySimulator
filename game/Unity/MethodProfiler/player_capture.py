@@ -47,8 +47,11 @@ def apply(project):
     for index, timer in enumerate(timers):
         if timer:
             name, signature = timer
+            injection = f"\n            using var captureElapsed = global::ExperienceCapture.Measure({index});"
+            if signature == "internal static byte[] Decode":
+                injection += "\n            global::ExperienceCapture.DecodeEvent(path);"
             patch(name, r"^        " + re.escape(signature) + r"\([^\n]*\)\s*\{",
-                  r"\g<0>" + f"\n            using var captureElapsed = global::ExperienceCapture.Measure({index});")
+                  r"\g<0>" + injection)
 
     def mark(name, anchor, event, after=False):
         statement = f"global::ExperienceCapture.{event};"
@@ -74,6 +77,14 @@ def apply(project):
                       f'global::ExperienceCapture.Route("mount-end-",{source});'])
         patch(desk, r"^( *)" + re.escape(call) + "$", lambda m: m[1] + ("\n" + m[1]).join(lines))
 
-    changes[target] = (HERE / "player_capture.cs.txt").read_text(encoding="utf8")
+    recorder = (HERE / "player_capture.cs.txt").read_text(encoding="utf8")
+    measure = "    public static SpanTimer Measure(int i)=>Thread.CurrentThread.ManagedThreadId==owner?new SpanTimer(i):default;"
+    if recorder.count(measure) != 1:
+        raise ValueError("Expected one recorder main-thread check")
+    changes[target] = recorder.replace(measure, """    static bool MainThread=>Thread.CurrentThread.ManagedThreadId==owner;
+    public static SpanTimer Measure(int i)=>MainThread?new SpanTimer(i):default;
+    public static void DecodeEvent(string path){
+        if(MainThread)Event("decode-"+Path.GetFileName(path));
+    }""")
     for path, source in changes.items():
         path.write_text(source, encoding="utf8")

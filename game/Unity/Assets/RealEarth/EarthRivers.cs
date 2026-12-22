@@ -18,7 +18,7 @@ namespace Ledger.RealEarth
         readonly List<Vector2> coordinates=new();
         readonly List<Vector2> bands=new List<Vector2>();
         readonly List<int> indices=new List<int>();
-        public readonly Mesh Mesh=new Mesh { name="Earth rivers",indexFormat=IndexFormat.UInt32 };
+        public Mesh Mesh { get; private set; }
 
         readonly bool preview;
         public EarthRivers(JArray water,bool preview=false)
@@ -31,6 +31,11 @@ namespace Ledger.RealEarth
                     var ring=new EarthGeography.Ring(-1,row[2]);
                     paths.Add((ring,rank,preview && rank<=4?Bends(ring.Vertices):null));
                 }
+        }
+
+        internal void CreateMesh()
+        {
+            Mesh=new Mesh { name="Earth rivers",indexFormat=IndexFormat.UInt32 };
             Mesh.MarkDynamic();
         }
 

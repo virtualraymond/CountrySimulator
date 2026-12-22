@@ -34,13 +34,83 @@ namespace Ledger.RealEarth
         delegate int Copy(IntPtr source,IntPtr rect,uint stride,
             uint length,[Out] byte[] data);
 #endif
-        internal static Texture2D Surface(byte[] pixels)
+        internal static void Release(Texture2D texture)
         {
-            var tex=new Texture2D(4096,1934,TextureFormat.RGBA32,true,true);
-            tex.SetPixelData(pixels,0);
-            tex.wrapModeV=TextureWrapMode.Clamp;
-            tex.Apply(true,true);
-            return tex;
+            if(!texture)return;
+            if(Application.isPlaying)UnityEngine.Object.Destroy(texture);
+            else UnityEngine.Object.DestroyImmediate(texture);
+        }
+
+        internal static Texture2D Upload<T>(int width,int height,TextureFormat format,
+            T[] pixels,bool mipmaps,bool linear,bool clampV,FilterMode filter) where T:struct
+        {
+            // The createUninitialized overload skips initialization and the initial upload.
+            var texture=new Texture2D(width,height,format,mipmaps?-1:1,linear,true);
+            try
+            {
+                texture.SetPixelData(pixels,0);
+                texture.filterMode=filter;
+                if(clampV)texture.wrapModeV=TextureWrapMode.Clamp;
+                texture.Apply(mipmaps,true);
+                return texture;
+            }
+            catch
+            {
+                Release(texture);
+                throw;
+            }
+        }
+
+        internal static Texture2D Surface(byte[] pixels) =>
+            Upload(4096,1934,TextureFormat.RGBA32,pixels,true,true,true,FilterMode.Bilinear);
+
+        internal sealed class StreetImage
+        {
+            internal readonly int Width,Height;
+            internal readonly byte[] Pixels;
+
+            internal StreetImage(int width,int height,byte[] pixels)
+            {
+                Width=width;
+                Height=height;
+                Pixels=pixels;
+            }
+
+            internal Texture2D Upload() =>
+                EarthImages.Upload(Width,Height,TextureFormat.RGBA32,Pixels,true,false,false,FilterMode.Bilinear);
+        }
+
+        internal static StreetImage ReadStreet(string path)
+        {
+            var header=new byte[24];
+            using(var stream=File.OpenRead(path))
+            {
+                int offset=0;
+                while(offset<header.Length)
+                {
+                    int count=stream.Read(header,offset,header.Length-offset);
+                    if(count==0)throw new InvalidDataException(path);
+                    offset+=count;
+                }
+            }
+            int BigEndian(int p)=>(header[p]<<24)|(header[p+1]<<16)|(header[p+2]<<8)|header[p+3];
+            if(BigEndian(0)!=unchecked((int)0x89504e47) || BigEndian(4)!=0x0d0a1a0a ||
+                BigEndian(8)!=13 || BigEndian(12)!=0x49484452)
+                throw new InvalidDataException(path);
+            int width=BigEndian(16),height=BigEndian(20);
+            if(width<=0 || height<=0 || (long)width*height>int.MaxValue/4)
+                throw new InvalidDataException(path);
+            var pixels=Decode(path,width,height);
+            int stride=width*4;
+            var row=new byte[stride];
+            for(int y=0;y<height/2;y++)
+            {
+                int top=y*stride,bottom=(height-1-y)*stride;
+                Buffer.BlockCopy(pixels,top,row,0,stride);
+                Buffer.BlockCopy(pixels,bottom,pixels,top,stride);
+                Buffer.BlockCopy(row,0,pixels,bottom,stride);
+            }
+            return new StreetImage(width,height,pixels);
         }
 
         // WIC can decode both formats on workers. Keep Unity API calls and
