@@ -54,7 +54,8 @@ namespace Ledger.Player
             public int tab=-1,buildingSort;
             public bool reverse,orders;
             public string good,filter="";
-            public int priceSort;
+            public int priceSort,localSort;
+            public bool localDescending;
         }
 
         void RegistryTable(VisualElement parent, List<JObject> sites, HashSet<JObject> selected, Action changed, VisualElement batch, JObject view, Action<JObject> saleOrder, Func<JObject,string,bool?> pendingIntent)
@@ -1319,13 +1320,31 @@ namespace Ledger.Player
                     header.style.backgroundColor=Color.clear;
                     header.style.paddingTop=header.style.paddingBottom=0;
                     header.style.paddingLeft=header.style.paddingRight=1;
-                    void Heading(string title,int width,bool left=false)
+                    void Heading(string title,int width,int ascending,bool left=false)
                     {
                         var label=Cell(header,title,width,true);
                         Column(label,width,left);
                         label.style.marginTop=label.style.marginBottom=0;
                         label.style.height=25;
                         label.style.fontSize=12;
+                        if(ascending>=7)
+                        {
+                            label.style.paddingLeft=label.style.paddingRight=1;
+                            label.style.fontSize=11;
+                            label.style.unityTextAlign=TextAnchor.MiddleCenter;
+                        }
+                        if(sorter.index==ascending||sorter.index==ascending+1)
+                            label.text+=sorter.index==ascending?"↑":"↓";
+                        label.pickingMode=PickingMode.Position;
+                        label.AddToClassList(PressSurface);
+                        label.tooltip="Sort by "+title+". Click again to reverse, then restore default order.";
+                        label.RegisterCallback<ClickEvent>(evt=>{
+                            if(evt.button!=0)return;
+                            evt.StopPropagation();
+                            int first=ascending==1?ascending:ascending+1;
+                            int second=ascending==1?ascending+1:ascending;
+                            sorter.index=sorter.index==first?second:sorter.index==second?0:first;
+                        });
                         if(bronze==null)IndustryInset(label,new Color32(54,46,38,255));
                         else
                         {
@@ -1335,10 +1354,11 @@ namespace Ledger.Player
                             label.style.unitySliceScale=25f/52f;
                         }
                     }
-                    Heading("Good",0,true);
-                    Heading("Price",priceWidth,true);
-                    Heading("Offered / wanted",volumeWidth);
-                    Heading("Stock",stockWidth);
+                    Heading("Good",0,1,true);
+                    Heading("Price",priceWidth,3,true);
+                    Heading("Offered",volumeWidth/2,7);
+                    Heading("Wanted",volumeWidth-volumeWidth/2,9);
+                    Heading("Stock",stockWidth,5);
                     retained.filter=search.value??"";
                     retained.priceSort=sorter.index;
                     string query=retained.filter.Trim();
@@ -1697,16 +1717,25 @@ namespace Ledger.Player
                         else foreach(string id in view["short"].Values<string>())Small(glance,"Short here  ·  "+Name("goods",id),()=>Navigate("good",id+"|"+sid));
                         var largest=Fold(body,"Largest markets here");
                         if(!view["top"].HasValues)Text(largest,"No trade here yet.",13);
+                        var marketState=ReportOrder(panel,"largest-markets");
+                        var marketOrder=new SortRows<(string id,JToken local)>(
+                            (x,k)=>Name("goods",x.id),
+                            (x,k)=>k=="change"?((double?)x.local["last"]>0?(double)x.local["price"]/(double)x.local["last"]-1:
+                                marketState.Descending?double.NegativeInfinity:double.PositiveInfinity):(double)x.local[k],
+                            marketState);
+                        if(view["top"].Count()>1)marketOrder.Strip(largest,("name","Good",false),("price","Price",true),("change","Change",true),("supply","Offered",true),("demand","Wanted",true));
                         foreach(string id in view["top"].Values<string>()){
                             var x=goods.FirstOrDefault(item=>Id(item)==id)?["local"]?[sid];
                             if(x==null)continue;
                             var line=Strip(largest);
+                            marketOrder.Add((id,x),line);
                             Art(line,"g-"+id,22,22);
                             Small(line,Name("goods",id),()=>Navigate("good",id+"|"+sid)).style.flexGrow=1;
                             double price=(double)x["price"],last=(double?)x["last"]??0;
                             Readout(line,$"£{price:N2} "+(last>0?(price/last-1).ToString("+0.#%;-0.#%;0%"):""));
                             Cell(line,Qty((double)x["supply"])+" / "+Qty((double)x["demand"]),104).tooltip="Offered / wanted";
                         }
+                        marketOrder.Restore();
                         if(foreign)
                         {
                             if((double?)view["land"]["relations"] is double relations)
@@ -2276,11 +2305,11 @@ namespace Ledger.Player
                     var sortBar=Strip(body);
                     var keys=new[]{"Default","State","Made","Imports","Used","Exports","Balance","Local price","Levels"};
                     var fields=new[]{"","","made","imp","used","exp","balance","price","levels"};
-                    var sort=new DropdownField(keys.ToList(),0);
+                    var sort=new DropdownField(keys.ToList(),retained.localSort);
                     sort.style.flexGrow=1;
                     sort.style.minWidth=0;
                     sortBar.Add(sort);
-                    bool desc=false;
+                    bool desc=retained.localDescending;
                     var order=Small(sortBar,"Ascending",()=>{});
                     order.name="good-local-reverse";
                     order.style.width=85;
@@ -2303,16 +2332,31 @@ namespace Ledger.Player
                         return label;
                     }
                     const int placeWidth=104,flowWidth=46,balanceWidth=58,priceWidth=93,levelsWidth=68;
-                    Column(headings,"State",placeWidth);
-                    Column(headings,"Made",flowWidth);
-                    Column(headings,"Used",flowWidth);
-                    Column(headings,"Balance",balanceWidth);
-                    Column(headings,"Local price",priceWidth);
-                    Column(headings,"Levels",levelsWidth);
+                    void LocalHeading(int index,int width)
+                    {
+                        var heading=Column(headings,keys[index],width);
+                        heading.AddToClassList(PressSurface);
+                        heading.tooltip="Sort by "+keys[index]+". Click again to reverse, then restore default order.";
+                        heading.RegisterCallback<ClickEvent>(evt=>{
+                            if(evt.button!=0)return;
+                            evt.StopPropagation();
+                            if(sort.index!=index)sort.index=index;
+                            else if(desc==(index>1)){desc=!desc;DrawLocal();}
+                            else sort.index=0;
+                        });
+                    }
                     var list=new VisualElement{name="good-local-rows"};
                     body.Add(list);
+                    LocalHeading(1,placeWidth);
+                    LocalHeading(2,flowWidth);
+                    LocalHeading(4,flowWidth);
+                    LocalHeading(6,balanceWidth);
+                    LocalHeading(7,priceWidth);
+                    LocalHeading(8,levelsWidth);
                     void DrawLocal(){
                         list.Clear();
+                        retained.localSort=sort.index;
+                        retained.localDescending=desc;
                         order.text=desc?"Descending":"Ascending";
                         order.SetEnabled(sort.index!=0);
                         disclosure.text=(showTrade?"▼ ":"› ")+"Imports / Exports";

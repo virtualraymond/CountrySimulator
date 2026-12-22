@@ -1616,7 +1616,10 @@ namespace Ledger.Player
                     int Stance(JToken x)=>(int?)x["stances"]?[(string)group["id"]]??0;
                     var positions=model["groups"].Select(g=>new{
                         law=g,now=g["steps"].First(x=>(bool)x["active"]),best=g["steps"].OrderByDescending(Stance).First()}).ToList();
-                    foreach(var x in positions){
+                    var positionOrder=new ListSort(ReportOrder(panel,"law-positions"));
+                    positionOrder.Strip(stances,()=>Draw(key,selected),("law","Law",false),("best","Preferred",false),("stance","Stance",true));
+                    stances[stances.childCount-1].style.flexWrap=Wrap.Wrap;
+                    foreach(var x in positionOrder.Apply(positions,(p,k)=>(string)(k=="law"?p.law:p.best)["name"],(p,k)=>Stance(p.now))){
                         var row=ReportLine(stances,51);row.style.backgroundImage=Binding("row");
                         Art(row,LawIcon(x.now),35,35);
                         var text=new VisualElement();row.Add(text);text.style.flexGrow=1;text.style.flexBasis=0;

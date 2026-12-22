@@ -25,12 +25,15 @@ namespace Ledger.Player
             internal ListSort(State state=null) => this.state = state ?? new State();
             internal string Key => state.Key;
             internal bool Descending => state.Descending;
-            readonly Dictionary<string,(Label label,string title,EventCallback<ClickEvent> click)> headers = new Dictionary<string,(Label,string,EventCallback<ClickEvent>)>();
+            readonly Dictionary<string,(Label label,string title,EventCallback<ClickEvent> click,EventCallback<NavigationSubmitEvent> submit)> headers = new();
 
             internal void Bind(Label header, string key, bool numeric, Action refresh)
             {
                 if (headers.TryGetValue(key, out var old))
+                {
                     old.label.UnregisterCallback(old.click);
+                    old.label.UnregisterCallback(old.submit);
+                }
                 string title = old.label == header ? old.title : header.text;
                 if (old.label != header)
                 {
@@ -38,19 +41,31 @@ namespace Ledger.Player
                     header.tooltip = string.IsNullOrEmpty(header.tooltip) ? hint : header.tooltip + "\n" + hint;
                 }
                 header.pickingMode = PickingMode.Position;
+                header.focusable = true;
                 void ClickHeader(ClickEvent evt)
                 {
                     if (evt.button != 0) return;
                     evt.StopPropagation();
+                    Cycle();
+                }
+                void SubmitHeader(NavigationSubmitEvent evt)
+                {
+                    if (evt.target != header) return;
+                    evt.StopPropagation();
+                    Cycle();
+                }
+                void Cycle()
+                {
                     if (Key != key) { state.Key = key; state.Numeric = numeric; state.Descending = numeric; }
                     else if (Descending == numeric) state.Descending = !Descending;
                     else { state.Key = null; state.Descending = false; }
                     foreach (string field in headers.Keys) Mark(field);
                     refresh();
                 }
-                headers[key] = (header,title,ClickHeader);
+                headers[key] = (header,title,ClickHeader,SubmitHeader);
                 header.AddToClassList(CampaignScreen.PressSurface);
                 header.RegisterCallback<ClickEvent>(ClickHeader);
+                header.RegisterCallback<NavigationSubmitEvent>(SubmitHeader);
                 Mark(key);
             }
 

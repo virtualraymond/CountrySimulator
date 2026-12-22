@@ -184,25 +184,28 @@ namespace Ledger.Player
                     {
                         var hit=BarBox(heading,width,25);
                         hit.style.justifyContent=key=="Nation"?Justify.FlexStart:Justify.Center;
-                        var title=BarText(hit,key+(sort==key?(reverse?" ▼":" ▲"):""),11,sort==key?BarGold:dim);
+                        bool highFirst=key!="Nation"&&key!="Rank";
+                        if(key=="Rank")Art(hit,"ui-ic-crown",16,16);
+                        var title=BarText(hit,(key=="Rank"?"":key)+(sort==key?(reverse?" ▼":" ▲"):""),11,sort==key?BarGold:dim);
                         if(key=="Nation")title.style.marginLeft=8;
-                        BarAction(hit,"Sort by "+key,()=>{
-                            if(sort!=key){sort=key;reverse=key!="Nation";}
-                            else if(reverse==(key!="Nation"))reverse=!reverse;
+                        BarAction(hit,key=="Rank"?"Sort by continental output rank":"Sort by "+key,()=>{
+                            if(sort!=key){sort=key;reverse=highFirst;}
+                            else if(reverse==highFirst)reverse=!reverse;
                             else sort=null;
                             Draw();
                         });
                     }
-                    var rankHeading=BarBox(heading,32,25);
-                    rankHeading.style.justifyContent=Justify.Center;
-                    Art(rankHeading,"ui-ic-crown",16,16);
-                    rankHeading.tooltip="Continental output rank";
-                    Head("Nation",186);Head("Relation",75);Head("Pacts",57);Head("Credit",72);
+                    Head("Rank",32);Head("Nation",186);Head("Relation",75);Head("Pacts",57);Head("Credit",72);
                     string term=query.Trim();
                     var matches=Enumerable.Range(0,countries.Length).Where(i=>
                         ((string)countries[i]["name"]).IndexOf(term,StringComparison.OrdinalIgnoreCase)>=0 ||
                         string.Equals((string)countries[i]["id"],term,StringComparison.OrdinalIgnoreCase));
-                    if(sort!=null){
+                    if(sort=="Rank"){
+                        int? Rank(int i)=>(int?)countries[i]["rank"];
+                        var ranked=matches.OrderBy(i=>!Rank(i).HasValue);
+                        matches=reverse?ranked.ThenByDescending(Rank):ranked.ThenBy(Rank);
+                    }
+                    else if(sort!=null){
                         object Key(int i)=>sort switch{"Nation"=>(string)countries[i]["name"],"Relation"=>(double)countries[i]["relations"],
                             "Pacts"=>Pacts(countries[i]),_=>(int)countries[i]["phaseOrder"]};
                         matches=reverse?matches.OrderByDescending(Key):matches.OrderBy(Key);
@@ -474,9 +477,13 @@ namespace Ledger.Player
                 void DrawTies()
                 {
                     Copy(relationsPanel,"Their relations",18,true);
-                    foreach(var other in countries.Append(data["home"]).Where(x=>(int)x["i"]!=i).OrderBy(x=>(int)x["i"]))
+                    var ties=new ListSort(ReportOrder(panel,"country-ties"));
+                    ties.Strip(relationsPanel,Country,("name","Nation",false),("relation","Relation",true));
+                    var others=countries.Append(data["home"]).Where(x=>(int)x["i"]!=i).OrderBy(x=>(int)x["i"]);
+                    double Relation(JToken other)=>(double)c["ties"][(int)other["i"]];
+                    foreach(var other in ties.Apply(others,(x,k)=>(string)x[k],(x,k)=>Relation(x)))
                     {
-                        double r=(double)c["ties"][(int)other["i"]];
+                        double r=Relation(other);
                         var line=BarBox(relationsPanel,420,0);
                         line.style.minHeight=27;line.style.borderBottomWidth=1;line.style.borderBottomColor=rim;
                         Flag(line,(string)other["id"],23,16);

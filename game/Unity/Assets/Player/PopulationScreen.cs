@@ -229,7 +229,7 @@ namespace Ledger.Player
             public double? Radicals,Loyalists,Living,Strength;
             public double? Value(string field)=>field switch{
                 "radicals"=>Radicals,"loyalists"=>Loyalists,"living"=>Living,"strength"=>Strength,
-                "share"=>Share,_=>Heads
+                "share"=>Share,"purchases"=>Buys?.Total,_=>Heads
             };
         }
 
@@ -555,6 +555,15 @@ namespace Ledger.Player
                 list.RefreshItems();
                 if(visible.Count>0)list.ScrollToItem(0);
             }
+            void ChooseOrder(string field)
+            {
+                bool first=field!="profession"&&field!="state";
+                if(memory.sort!=field){memory.sort=field;memory.descending=first;}
+                else if(memory.descending==first)memory.descending=!first;
+                else {memory.sort="population";memory.descending=true;}
+                SortRows();
+                UpdateReset();
+            }
             foreach(var (field,title,width) in columns)
             {
                 var cell=ReportLine(headers,36);
@@ -563,17 +572,16 @@ namespace Ledger.Player
                 var heading=ReportCopy(cell,title,12,true);
                 heading.style.color=BarGold;heading.style.flexShrink=1;heading.style.minWidth=0;
                 headingCells.Add((cell,field,title));
-                Activate(cell,field=="share"?"Occupation as a share of everyone in that state":field=="strength"?strengthTip:"Sort by "+title,()=>{
-                    memory.descending=memory.sort==field?!memory.descending:field!="profession"&&field!="state";
-                    memory.sort=field;
-                    SortRows();
-                });
+                Activate(cell,field=="share"?"Occupation as a share of everyone in that state":field=="strength"?strengthTip:"Sort by "+title,()=>ChooseOrder(field));
             }
-            var purchaseHeading=ReportCopy(headers,"Weekly goods purchases",13,true);
+            var purchaseHeading=ReportLine(headers,36);
+            ReportCopy(purchaseHeading,"Weekly goods purchases",13,true).style.color=BarGold;
             purchaseHeading.name="census-purchases-heading";purchaseHeading.tooltip=purchaseTip;
             purchaseHeading.pickingMode=PickingMode.Position;purchaseHeading.style.color=BarGold;
             purchaseHeading.style.width=Length.Percent(43);purchaseHeading.style.height=36;
             purchaseHeading.style.backgroundImage=Painting("bn-directory-sort-normal");
+            headingCells.Add((purchaseHeading,"purchases","Weekly goods purchases"));
+            Activate(purchaseHeading,purchaseTip+" Sort by weekly spending.",()=>ChooseOrder("purchases"));
             void ShowColumns()
             {
                 toggle.text=memory.needs?"‹ Overview":"Needs ›";
@@ -582,8 +590,10 @@ namespace Ledger.Player
                 for(int i=4;i<columns.Length;i++)headingCells[i].cell.style.display=overview;
                 radicalTotal.style.display=loyalistTotal.style.display=livingMean.style.display=strengthTotal.style.display=overview;
                 purchaseHeading.style.display=purchaseTotal.style.display=memory.needs?DisplayStyle.Flex:DisplayStyle.None;
-                reset.SetEnabled(memory.needs||memory.search.Length>0||memory.professions.Count!=professions.Count||memory.states.Count!=states.Count);
+                UpdateReset();
             }
+            void UpdateReset()=>reset.SetEnabled(memory.sort!="population"||!memory.descending||memory.needs||
+                memory.search.Length>0||memory.professions.Count!=professions.Count||memory.states.Count!=states.Count);
             toggle.clicked+=()=>{memory.needs=!memory.needs;ShowColumns();list.RefreshItems();};
             var buttons=new System.Collections.Generic.List<(Button tile,Label count,string key,bool job,double unfiltered)>();
             var choices=new System.Collections.Generic.List<(Button all,Button none,bool job)>();
@@ -718,6 +728,7 @@ namespace Ledger.Player
             Grid(true);Grid(false);
             reset.clicked+=()=>{
                 memory.needs=false;
+                memory.sort="population";memory.descending=true;
                 memory.search="";
                 search.SetValueWithoutNotify("");
                 memory.allProfessions=memory.allStates=true;

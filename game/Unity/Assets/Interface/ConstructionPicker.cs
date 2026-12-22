@@ -534,7 +534,7 @@ namespace Ledger.Player
 
         sealed class ConstructionVisit
         {
-            public string type,group,sort="gdp",ranking="Balance";
+            public string type,group,sort="gdp",ranking;
             public bool reverse;
             public int levels=1;
             public bool availableOnly,descending=true;
@@ -1213,7 +1213,12 @@ namespace Ledger.Player
                 header.style.backgroundImage=Lacquer(true);
                 void Column(string name,string caption,int width,string tooltip)
                 {
-                    var button=ButtonAt(header,caption,()=>{visit.reverse=reverse=sort==name&&!reverse;visit.ranking=sort=name;PaintRows();},sort==name);
+                    var button=ButtonAt(header,caption,()=>{
+                        bool reset=sort==name&&reverse;
+                        visit.reverse=reverse=sort==name&&!reverse;
+                        visit.ranking=sort=reset?null:name;
+                        PaintRows();
+                    },sort==name);
                     Strip(button,sort==name);
                     button.style.height=22;
                     button.style.marginLeft=button.style.marginRight=0;
@@ -1238,6 +1243,7 @@ namespace Ledger.Player
                     "Levels"=>entries.OrderByDescending(x=>x.built+x.queued),
                     "Workers"=>entries.OrderByDescending(x=>x.workers),
                     "Output"=>entries.OrderByDescending(x=>x.productivity),
+                    "Balance"=>entries.OrderByDescending(x=>x.earn),
                     _=>ranking
                 };
                 Label Cell(VisualElement line,string caption,int width)

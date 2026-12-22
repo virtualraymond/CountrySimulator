@@ -62,27 +62,31 @@ namespace Ledger.Player
                 line.tooltip=tip??title;
             }
             string nation=(string)view["nation"];
-            void Book(JToken[] rows,string[] keys,string[] titles,Action<VisualElement,JToken> draw)
+            void Book(string id,JToken[] rows,string[] keys,string[] titles,Action<VisualElement,JToken> draw)
             {
                 if(rows.Length==0)return;
                 var bar=Line(content);
                 var table=new VisualElement();content.Add(table);
                 table.style.flexShrink=0;
-                int column=-1;
-                bool reverse=false;
-                void Sort(int i)
+                var order=new ListSort(ReportOrder(panel,id));
+                void Show()
                 {
-                    reverse=i==column&&!reverse;
-                    column=i;
                     table.Clear();
-                    var sorted=reverse?rows.OrderByDescending(x=>(JValue)x[keys[i]]):rows.OrderBy(x=>(JValue)x[keys[i]]);
-                    foreach(var r in sorted)draw(table,r);
-                    for(int k=0;k<keys.Length;k++)
-                        ((Button)bar[k]).text=titles[k]+(k==column?(reverse?" ▼":" ▲"):"");
+                    foreach(var row in order.Apply(rows,(x,k)=>(string)x[k],(x,k)=>(double?)x[k]??double.NaN))
+                        draw(table,row);
                 }
-                foreach(int i in Enumerable.Range(0,keys.Length))
-                    ReportLink(bar,titles[i],()=>Sort(i)).tooltip="Sort by "+titles[i];
-                foreach(var r in rows)draw(table,r);
+                for(int i=0;i<keys.Length;i++)
+                {
+                    var label=ReportCopy(bar,titles[i],13,true);
+                    label.style.marginRight=8;label.style.minHeight=24;
+                    label.style.flexShrink=0;label.style.color=BarGold;
+                    bool numeric=keys[i] switch {
+                        "kind" or "issuer" or "holder" or "nation" or "health" or "phase" or "standard"=>false,
+                        _=>true
+                    };
+                    order.Bind(label,keys[i],numeric,Show);
+                }
+                Show();
             }
             var stack=content;
             panel.Add(stack);
@@ -323,8 +327,9 @@ namespace Ledger.Player
                     if(rows.Length==0){Copy(content,"No bonds out");continue;}
                     int count=issued?40:20;
                     if(rows.Length>count)Copy(content,$"{count} largest of {rows.Length}");
-                    Book(rows.Take(count).ToArray(),new[]{"kind","face","rate","start","term","holder"},
-                        new[]{"Bond","Face","Rate","Issued","Term","Held by"},(parent,b)=>{
+                    Book(issued?"issued-bonds":"held-bonds",rows.Take(count).ToArray(),
+                        new[]{"kind","issuer","face","rate","start","term","holder"},
+                        new[]{"Bond","Issuer","Face","Rate","Issued","Term","Held by"},(parent,b)=>{
                         var row=new VisualElement();parent.Add(row);row.style.backgroundImage=Binding("inset");
                         row.style.paddingLeft=6;row.style.marginTop=2;
                         string kind=(string)b["kind"]=="perpetual"?"Perpetual":((string)b["kind"])?.Replace("y"," years");
@@ -560,7 +565,7 @@ namespace Ledger.Player
                     }
                 }
                 Copy(content,"Health is assessed monthly. The other figures are weekly.",13);
-                Book(d["banks"].ToArray(),new[]{"nation","health","deposits","loans","capital","ratio","conf","phase","failures","timers"},
+                Book("banks",d["banks"].ToArray(),new[]{"nation","health","deposits","loans","capital","ratio","conf","phase","failures","timers"},
                     new[]{"Nation","Health","Deposits","Loans","Capital","Capital ÷ loans","Confidence","Cycle","Failures","Weeks left"},(parent,b)=>{
                     var block=new VisualElement();parent.Add(block);
                     block.style.backgroundImage=Binding("inset");block.style.marginTop=3;block.style.paddingLeft=6;
@@ -620,7 +625,7 @@ namespace Ledger.Player
                 Section("Exchange","coin",true);
                 Copy(content,"One of ours buys the amount shown after fees. Select a rate for its parts.",13);
                 if(!d["exchange"].Any())Copy(content,"No other nations");
-                Book(d["exchange"].ToArray(),new[]{"nation","standard","rate"},new[]{"Nation","Standard","One of ours buys"},(parent,x)=>{
+                Book("exchange",d["exchange"].ToArray(),new[]{"nation","standard","rate"},new[]{"Nation","Standard","One of ours buys"},(parent,x)=>{
                     var row=ReportLine(parent);
                     Copy(row,$"{x["nation"]} · {x["standard"]}").style.flexGrow=1;
                     var rate=Readout(row,$"{(double)x["rate"]:N4}");
