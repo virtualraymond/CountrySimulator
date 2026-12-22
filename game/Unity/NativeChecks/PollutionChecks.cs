@@ -61,7 +61,6 @@ internal static class PollutionChecks
         Console.WriteLine("law,week,E,weightedHarm,weightedSol,population,yearOutput,treasury");
         Transactions Start()
         {
-            NativeRoutes.EnableTable(w);
             NativeMigration.EnableOrigins(w);
             w.EnableAccountRows();
             return new Transactions(w, world=>NativeWeek.Run(world,new JArray()),reuseColumns:true);

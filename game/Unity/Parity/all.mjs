@@ -22,7 +22,7 @@ try {
     '../ExperienceChecks/check.mjs','../RankChecks/check.mjs','../BreadChecks/check.mjs','../DeskRecordChecks/check.mjs','../LeadershipChecks/check.mjs','../ResearchPointChecks/check.mjs','../LicenceChecks/check.mjs',
     '../ResearchCostChecks/check.mjs','../CloutChecks/check.mjs','../ApprovalChecks/check.mjs','../DemandChecks/check.mjs','../CentralDeskChecks/check.mjs','../PoliticalWindowChecks/check.mjs','../TradeDeskChecks/check.mjs',
     '../CrisisDeskChecks/check.mjs','../BlocDeskChecks/check.mjs','../CivicDeskChecks/check.mjs',
-    'weekly-ledger.mjs','production.mjs','staffing.mjs','floors.mjs','capacity.mjs',
+    'weekly-ledger.mjs','production.mjs','staffing.mjs','floors.mjs',
     '../DecisionChecks/check.mjs','../SignalChecks/check.mjs','../ExpectationChecks/check.mjs','../SeparationChecks/check.mjs',
     '../MatchingChecks/check.mjs','../PlotChecks/check.mjs','../GroupChecks/check.mjs','../PaymentChecks/check.mjs','../WageChecks/check.mjs',
     '../TariffChecks/check.mjs','../OverseasChecks/check.mjs','../TransitChecks/check.mjs',

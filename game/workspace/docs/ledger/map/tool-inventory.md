@@ -274,7 +274,6 @@ Reader leads show up to two same-root filename mentions in source or configurati
 | G | `Unity/Parity/campaign-week.mjs` | --network, --reload, --legacy | `Unity/Parity/all.mjs` |
 | G | `Unity/Parity/campaigns.mjs` | context | `Unity/Parity/all.mjs` |
 | G | `Unity/Parity/candidates.mjs` | candidates | `Unity/Parity/all.mjs` |
-| G | `Unity/Parity/capacity.mjs` | capacity | `Unity/Parity/all.mjs` |
 | G | `Unity/Parity/check.mjs` | emit, dotnet | `Unity/Parity/all.mjs`, `Unity/Parity/native-all.mjs` |
 | G | `Unity/Parity/content.mjs` | --simulation-only, --interface-check | `Unity/Parity/all.mjs`, `Unity/Parity/native-all.mjs` |
 | G | `Unity/Parity/currency-orders.mjs` | add | `Unity/Parity/all.mjs` |

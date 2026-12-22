@@ -5,9 +5,7 @@
     <LangVersion>9.0</LangVersion>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../Assets/Simulation/Freight/Tariffs.cs" />
-    <Compile Include="../Assets/Simulation/GameTables.cs" />
-    <Compile Include="../Assets/Simulation/SaveNumbers.cs" />
+    <Compile Include="../Assets/Simulation/**/*.cs" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
   </ItemGroup>
 </Project>

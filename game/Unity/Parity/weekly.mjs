@@ -34,7 +34,7 @@ async function check(root, network) {
   for (let week = 0; week < 13; week++) {
     if (week === 3) {
       const { sim: probe } = openEnvelope(JSON.parse(snapshot(sim)), { tables, tablesHash });
-      const order = (on, seq) => ({ kind: 'debug_free_freight', nation, args: { on, receiptId: 'desktop-' + seq }, seq });
+      const order = (on, seq) => ({ kind: 'set_private_ban', nation, args: { on, receiptId: 'desktop-' + seq }, seq });
       probe.inbox.push(order(true, 0));
       probe.openingCount = probe.inbox.length;
       for (let d = 0; d < 6; d++) {

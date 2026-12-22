@@ -13,7 +13,6 @@ var setup = new CampaignSetup(content, catalog.OfType<JObject>().Single(x => (st
 string nation = (string)setup.Nations.First()["id"];
 var save = SaveEnvelope.NewGame(content, setup, nation, "1", "standard", false);
 var world = new NativeWorld(save, NativeData.Load(content, setup));
-NativeRoutes.EnableTable(world);
 NativeMigration.EnableOrigins(world);
 world.EnableAccountRows();
 using var tx = new Transactions(world, w => NativeWeek.Run(w, new JArray()), reuseColumns:true);
