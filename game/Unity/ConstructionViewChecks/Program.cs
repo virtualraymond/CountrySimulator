@@ -35,6 +35,8 @@ void CheckInPlace()
     if(legacy && w.State["legs"]["railOwn"] is JObject) throw new Exception("Legacy rail check");
     for(int s=0;legacy && !NativeConstruction.RailReady(w) && s<tables["states"].Count;s++) NativeConstruction.LegsAt(w,tables,s);
     if(!NativeConstruction.RailReady(w)) throw new Exception("Rail columns missing");
+    // The fixture sites omit the nation that campaign sites always carry.
+    foreach(var site in w.State["sites"] as JArray ?? new JArray()) site["nation"]??=0;
     var ready=w.Capture().Serialize();
     var notes=System.Linq.Enumerable.ToArray(w.State.Annotations<object>());
     string Report(NativeWorld world,string panel)
