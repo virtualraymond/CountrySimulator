@@ -1,8 +1,10 @@
 # Trace a simulation slowdown
 
-Only Raymond initiates and batches performance tests, profiling, traces and performance comparisons. Never start them automatically, including during delegated work or close-out. Use saved evidence and label unmeasured effects as estimates.
+Raymond owns playtesting. Run simulations (including balancing), full UI captures, comparison tests, performance tests, profiling and traces only in batches Raymond directly requests. Never launch them automatically, including for debugging, review or close-out. Default to static analysis and saved evidence. Label estimates clearly.
 
 ## Whole player workflow
+
+For Raymond’s free play use [Play and Profile](../runs/Play-and-profile/README.md). The desktop shortcut records both campaign maps in manual mode and opens a searchable local report after normal exit. Use its bundled reader to retain the method explorer on regeneration. At `4db9b584` use the linked staging adapter for the changed construction callback. The Release commands below describe the original scheduled capture workflow.
 
 Start with the [annotated USA tour](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Documents/ChatGPT/Perf/captures/player-experience-96ced879/USA-1836-full-profile.html#findings) or [capture notes](../runs/Method-profiling/README.md#whole-player-capture). In the private game folder, follow `Unity/MethodProfiler/PLAYER.md` for prerequisites, preview creation, build flags and the short player copy. Use PowerShell 7. The commands below name the entry points for each phase.
 

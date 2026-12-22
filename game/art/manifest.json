@@ -51,8 +51,7 @@
    96,
    192
   ],
-  "registryScene": [
-   192,
+  "registryPanorama": [
    384
   ],
   "nativeProfession": [
@@ -115,9 +114,9 @@
   ]
  },
  "totals": {
-  "images": 1014,
-  "files": 2718,
-  "bytes": 41660962,
+  "images": 1070,
+  "files": 2769,
+  "bytes": 41670866,
   "firstScreenBytes": 6287200
  },
  "images": [
@@ -32495,166 +32494,6 @@
    ]
   },
   {
-   "id": "action-reg-vignettes-fishing",
-   "category": "registry",
-   "alpha": true,
-   "source": "_original/building-registry/vignettes/fishing.png",
-   "sourceSize": [
-    418,
-    418
-   ],
-   "sourceHash": "041e342fb5fb122e19a2a65f63131ff66651b3efafb7488450fc88ec28cb7475",
-   "settings": "89db639c72b306f0-registry-trim8-centered",
-   "files": [
-    {
-     "use": "registryScene",
-     "scale": 1,
-     "width": 192,
-     "height": 121,
-     "file": "registry/action-reg-vignettes-fishing-192.webp",
-     "bytes": 39702,
-     "hash": "b84593d19d3fa5e084d34730a6d93b836a8c386efc040909d501a0665a78fada"
-    },
-    {
-     "use": "registryScene",
-     "scale": 2,
-     "width": 384,
-     "height": 243,
-     "file": "registry/action-reg-vignettes-fishing-384.webp",
-     "bytes": 146554,
-     "hash": "9fdd507fdaccbc1603692356946716fd7ea3e3bc765486e069aa4b9edb68526f"
-    }
-   ]
-  },
-  {
-   "id": "action-reg-vignettes-food",
-   "category": "registry",
-   "alpha": true,
-   "source": "_original/building-registry/vignettes/food.png",
-   "sourceSize": [
-    418,
-    418
-   ],
-   "sourceHash": "2e0b0d37ea4806933d134f057eeb85af2360a795aaf1234d4e79df52c8cddd0a",
-   "settings": "89db639c72b306f0-registry-trim8-centered",
-   "files": [
-    {
-     "use": "registryScene",
-     "scale": 1,
-     "width": 192,
-     "height": 120,
-     "file": "registry/action-reg-vignettes-food-192.webp",
-     "bytes": 38378,
-     "hash": "f45c3bed4053c787d77a7b8c3d6a15c780184f53f8e7d229213c64342a727a9d"
-    },
-    {
-     "use": "registryScene",
-     "scale": 2,
-     "width": 384,
-     "height": 239,
-     "file": "registry/action-reg-vignettes-food-384.webp",
-     "bytes": 142636,
-     "hash": "07692e8c15cedd44defb7b43a4e903f9fb91dd713cf9d12a93388a2519af1850"
-    }
-   ]
-  },
-  {
-   "id": "action-reg-vignettes-shipyard",
-   "category": "registry",
-   "alpha": true,
-   "source": "_original/building-registry/vignettes/shipyard.png",
-   "sourceSize": [
-    418,
-    418
-   ],
-   "sourceHash": "3d4c5f8c25b34c6684ca6d8efa6a629031a5ea41c7066825eb60a335df6a845f",
-   "settings": "89db639c72b306f0-registry-trim8-centered",
-   "files": [
-    {
-     "use": "registryScene",
-     "scale": 1,
-     "width": 192,
-     "height": 124,
-     "file": "registry/action-reg-vignettes-shipyard-192.webp",
-     "bytes": 41166,
-     "hash": "9c72ae8a3897b446560555748d7544664e988a9a19016abf0426f3bc205cc08a"
-    },
-    {
-     "use": "registryScene",
-     "scale": 2,
-     "width": 384,
-     "height": 248,
-     "file": "registry/action-reg-vignettes-shipyard-384.webp",
-     "bytes": 149806,
-     "hash": "2abc7c183c76e05364cf98ee0f9e953991947fcd190fa0b1c004c343b49a9604"
-    }
-   ]
-  },
-  {
-   "id": "action-reg-vignettes-subsistence",
-   "category": "registry",
-   "alpha": true,
-   "source": "_original/building-registry/vignettes/subsistence.png",
-   "sourceSize": [
-    418,
-    418
-   ],
-   "sourceHash": "29099ed3bde694c0748967bbecbbca801cd727aa186e1232f274d5b3f6738047",
-   "settings": "89db639c72b306f0-registry-trim8-centered",
-   "files": [
-    {
-     "use": "registryScene",
-     "scale": 1,
-     "width": 192,
-     "height": 122,
-     "file": "registry/action-reg-vignettes-subsistence-192.webp",
-     "bytes": 40658,
-     "hash": "1b6706f8bb363fc43dbc5b960f22f6c8a23baf7cd98d7c7b49d047bcdb0adf3a"
-    },
-    {
-     "use": "registryScene",
-     "scale": 2,
-     "width": 384,
-     "height": 245,
-     "file": "registry/action-reg-vignettes-subsistence-384.webp",
-     "bytes": 151468,
-     "hash": "f9b17e04bbea6594b6da582814188b3d4919042b94796e16e0a0c6c4ac13534e"
-    }
-   ]
-  },
-  {
-   "id": "action-reg-vignettes-wheat",
-   "category": "registry",
-   "alpha": true,
-   "source": "_original/building-registry/vignettes/wheat.png",
-   "sourceSize": [
-    418,
-    418
-   ],
-   "sourceHash": "ce95633aa1cd3a315583ec4a81afec020903dc04dc4f6454b00522eb59055946",
-   "settings": "89db639c72b306f0-registry-trim8-centered",
-   "files": [
-    {
-     "use": "registryScene",
-     "scale": 1,
-     "width": 192,
-     "height": 121,
-     "file": "registry/action-reg-vignettes-wheat-192.webp",
-     "bytes": 40550,
-     "hash": "14e5308762938282a2c9eca900f7099c34fb0c77137fa8a1336e48787f022b2c"
-    },
-    {
-     "use": "registryScene",
-     "scale": 2,
-     "width": 384,
-     "height": 243,
-     "file": "registry/action-reg-vignettes-wheat-384.webp",
-     "bytes": 150652,
-     "hash": "35da72e5c0b333c8ac019215d51e9149ac8f45078d609dca6d19280e39af0aad"
-    }
-   ]
-  },
-  {
    "id": "ru-cascoren",
    "category": "rulers",
    "alpha": false,
@@ -39534,6 +39373,1409 @@
      "file": "construction/queue-ui-balance-96.webp",
      "bytes": 13940,
      "hash": "0b45d8586b89e79418e0783aec8f6207e5fb96356fd3e53c2ca310234d587a09"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-vignettes-pan-armory",
+   "category": "registry",
+   "alpha": false,
+   "source": "_original/building-registry/vignettes/pan-armory.png",
+   "sourceSize": [
+    840,
+    210
+   ],
+   "sourceHash": "7cfa55a2dfe8f041bae43ede3abc2bbce8197ecfed20b4bc36865bbb69f13f93",
+   "settings": "5c99e005d8eae918-panorama-q84",
+   "files": [
+    {
+     "use": "registryPanorama",
+     "scale": 1,
+     "width": 384,
+     "height": 96,
+     "file": "registry/action-reg-vignettes-pan-armory-384.webp",
+     "bytes": 14948,
+     "hash": "0e5b43daa4ee9598f7b465ba2d4b746a813a6b7f18085f363abbe2946fd460a7"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-vignettes-pan-arts_academy",
+   "category": "registry",
+   "alpha": false,
+   "source": "_original/building-registry/vignettes/pan-arts_academy.png",
+   "sourceSize": [
+    840,
+    210
+   ],
+   "sourceHash": "43e04bfa7134ed27502371bf4526943b85ca52a2163708d1ead131017559252b",
+   "settings": "5c99e005d8eae918-panorama-q84",
+   "files": [
+    {
+     "use": "registryPanorama",
+     "scale": 1,
+     "width": 384,
+     "height": 96,
+     "file": "registry/action-reg-vignettes-pan-arts_academy-384.webp",
+     "bytes": 13224,
+     "hash": "856cb690fa4dcab8098bf6f6e1a68f4172d584c8d475d2c9e7ae6e4654262bf2"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-vignettes-pan-brewery",
+   "category": "registry",
+   "alpha": false,
+   "source": "_original/building-registry/vignettes/pan-brewery.png",
+   "sourceSize": [
+    840,
+    210
+   ],
+   "sourceHash": "08dc23d12656cb9495aade35fa1918470ec3e639823f77e267082f75c0edb749",
+   "settings": "5c99e005d8eae918-panorama-q84",
+   "files": [
+    {
+     "use": "registryPanorama",
+     "scale": 1,
+     "width": 384,
+     "height": 96,
+     "file": "registry/action-reg-vignettes-pan-brewery-384.webp",
+     "bytes": 14174,
+     "hash": "358be07ded2e7c57c4ca42564cca54f621bb6f0bc5e9da2c22193f3d4f47c623"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-vignettes-pan-cable_station",
+   "category": "registry",
+   "alpha": false,
+   "source": "_original/building-registry/vignettes/pan-cable_station.png",
+   "sourceSize": [
+    840,
+    210
+   ],
+   "sourceHash": "4116a7c339d4d2007dbbdace7d571b68c7756a22ff361ac32cc885c599d97196",
+   "settings": "5c99e005d8eae918-panorama-q84",
+   "files": [
+    {
+     "use": "registryPanorama",
+     "scale": 1,
+     "width": 384,
+     "height": 96,
+     "file": "registry/action-reg-vignettes-pan-cable_station-384.webp",
+     "bytes": 13780,
+     "hash": "f438f444238863bcd32c07a03a7260954a973d59fda5784c418929bea7e45c42"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-vignettes-pan-cannery",
+   "category": "registry",
+   "alpha": false,
+   "source": "_original/building-registry/vignettes/pan-cannery.png",
+   "sourceSize": [
+    840,
+    210
+   ],
+   "sourceHash": "be3c12b7ab30bfeda6132b640f2d1de6a658778738533a2684b2187fb49641c1",
+   "settings": "5c99e005d8eae918-panorama-q84",
+   "files": [
+    {
+     "use": "registryPanorama",
+     "scale": 1,
+     "width": 384,
+     "height": 96,
+     "file": "registry/action-reg-vignettes-pan-cannery-384.webp",
+     "bytes": 16056,
+     "hash": "ed94fbec9840f2a34d1295c67dd3cdb7543fede41d507ce4755430097b5fea34"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-vignettes-pan-chemworks",
+   "category": "registry",
+   "alpha": false,
+   "source": "_original/building-registry/vignettes/pan-chemworks.png",
+   "sourceSize": [
+    840,
+    210
+   ],
+   "sourceHash": "5c1a2f0c168e1220ca519a92dd059d6ee0ba3a2179c2a375f15385621a602de4",
+   "settings": "5c99e005d8eae918-panorama-q84",
+   "files": [
+    {
+     "use": "registryPanorama",
+     "scale": 1,
+     "width": 384,
+     "height": 96,
+     "file": "registry/action-reg-vignettes-pan-chemworks-384.webp",
+     "bytes": 15292,
+     "hash": "a69272e8d4dd908e19834d74d42dd8f1fbf1b6cbbecf63b944c2bcc57792794a"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-vignettes-pan-coalmine",
+   "category": "registry",
+   "alpha": false,
+   "source": "_original/building-registry/vignettes/pan-coalmine.png",
+   "sourceSize": [
+    840,
+    210
+   ],
+   "sourceHash": "488785277c4af3601cdd7f6b82a0818afc001a5f93f3fd8996e7cbea3a2890fa",
+   "settings": "5c99e005d8eae918-panorama-q84",
+   "files": [
+    {
+     "use": "registryPanorama",
+     "scale": 1,
+     "width": 384,
+     "height": 96,
+     "file": "registry/action-reg-vignettes-pan-coalmine-384.webp",
+     "bytes": 12282,
+     "hash": "f931390ad78e4016b19112867507f2f6cac62bbcb35b5c5e6ce88265a426b23f"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-vignettes-pan-coffeep",
+   "category": "registry",
+   "alpha": false,
+   "source": "_original/building-registry/vignettes/pan-coffeep.png",
+   "sourceSize": [
+    840,
+    210
+   ],
+   "sourceHash": "b00ab0b774af99a11b195fe156edf483c54a085f103802b7af5bc5b187251862",
+   "settings": "5c99e005d8eae918-panorama-q84",
+   "files": [
+    {
+     "use": "registryPanorama",
+     "scale": 1,
+     "width": 384,
+     "height": 96,
+     "file": "registry/action-reg-vignettes-pan-coffeep-384.webp",
+     "bytes": 17964,
+     "hash": "92dde8d94768f883fe9b54109eb706310bd593e85253d61b37a4a3d98f9e0188"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-vignettes-pan-construction",
+   "category": "registry",
+   "alpha": false,
+   "source": "_original/building-registry/vignettes/pan-construction.png",
+   "sourceSize": [
+    840,
+    210
+   ],
+   "sourceHash": "3b52fd1c4b61e8dd1029eedd4e3cd0fd24c6de8dcabd942755dcdbbecbfe19ff",
+   "settings": "5c99e005d8eae918-panorama-q84",
+   "files": [
+    {
+     "use": "registryPanorama",
+     "scale": 1,
+     "width": 384,
+     "height": 96,
+     "file": "registry/action-reg-vignettes-pan-construction-384.webp",
+     "bytes": 16680,
+     "hash": "2274b5d82e925518e53cd10a67eb6bc795d52f45c8632ca2c6de01529f17cf92"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-vignettes-pan-coppermine",
+   "category": "registry",
+   "alpha": false,
+   "source": "_original/building-registry/vignettes/pan-coppermine.png",
+   "sourceSize": [
+    840,
+    210
+   ],
+   "sourceHash": "7e0404485f1d85cdddcfbc23cd9488dc4aeddeb9d574e4a16da203e005187cdd",
+   "settings": "5c99e005d8eae918-panorama-q84",
+   "files": [
+    {
+     "use": "registryPanorama",
+     "scale": 1,
+     "width": 384,
+     "height": 96,
+     "file": "registry/action-reg-vignettes-pan-coppermine-384.webp",
+     "bytes": 16012,
+     "hash": "c6842f09c89524ffcd06a090d6795cf746be15a023c091fac84ba94858d45fc2"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-vignettes-pan-cottonp",
+   "category": "registry",
+   "alpha": false,
+   "source": "_original/building-registry/vignettes/pan-cottonp.png",
+   "sourceSize": [
+    840,
+    210
+   ],
+   "sourceHash": "8f0671e1508673215e48d007b6f74b64a3dfb8b79e9728b0cc1743dd549e0e6e",
+   "settings": "5c99e005d8eae918-panorama-q84",
+   "files": [
+    {
+     "use": "registryPanorama",
+     "scale": 1,
+     "width": 384,
+     "height": 96,
+     "file": "registry/action-reg-vignettes-pan-cottonp-384.webp",
+     "bytes": 18270,
+     "hash": "b00b6b69050b013f05da9fc5d64d2e7cffd603870d91264941c7666e82ffebcb"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-vignettes-pan-derrick",
+   "category": "registry",
+   "alpha": false,
+   "source": "_original/building-registry/vignettes/pan-derrick.png",
+   "sourceSize": [
+    840,
+    210
+   ],
+   "sourceHash": "586de03122125c25c33b9f927e66e729908baebcd1be69b7fe541085e036dd1e",
+   "settings": "5c99e005d8eae918-panorama-q84",
+   "files": [
+    {
+     "use": "registryPanorama",
+     "scale": 1,
+     "width": 384,
+     "height": 96,
+     "file": "registry/action-reg-vignettes-pan-derrick-384.webp",
+     "bytes": 15638,
+     "hash": "00a1e0d8e6b2b2caf6ca76160fa5bdb48eaa852c15a62e1562dc8ed67585f3bc"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-vignettes-pan-electrical",
+   "category": "registry",
+   "alpha": false,
+   "source": "_original/building-registry/vignettes/pan-electrical.png",
+   "sourceSize": [
+    840,
+    210
+   ],
+   "sourceHash": "a4537663967b7c3f9a7291e9c6a154440506559ffebacd3fa3e0bfd112e99936",
+   "settings": "5c99e005d8eae918-panorama-q84",
+   "files": [
+    {
+     "use": "registryPanorama",
+     "scale": 1,
+     "width": 384,
+     "height": 96,
+     "file": "registry/action-reg-vignettes-pan-electrical-384.webp",
+     "bytes": 16554,
+     "hash": "2c3b0bb9478231b49fee320726b73b4543e113b9c600c1c6e0881990a8a217d6"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-vignettes-pan-explosives",
+   "category": "registry",
+   "alpha": false,
+   "source": "_original/building-registry/vignettes/pan-explosives.png",
+   "sourceSize": [
+    840,
+    210
+   ],
+   "sourceHash": "fa0a7056aaa71362236378b93069ee9fbf50c59b0d92ebeb971a59568ae0d58e",
+   "settings": "5c99e005d8eae918-panorama-q84",
+   "files": [
+    {
+     "use": "registryPanorama",
+     "scale": 1,
+     "width": 384,
+     "height": 96,
+     "file": "registry/action-reg-vignettes-pan-explosives-384.webp",
+     "bytes": 15692,
+     "hash": "cdf9f8e72333173ef4c773876f3f002dfb393ccb77b1515240975fb76efa7057"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-vignettes-pan-farm",
+   "category": "registry",
+   "alpha": false,
+   "source": "_original/building-registry/vignettes/pan-farm.png",
+   "sourceSize": [
+    840,
+    210
+   ],
+   "sourceHash": "dd2d456fdf7f6bbef4644c75dbc1fdd9aa70e95345c6226d4160852c894e1e41",
+   "settings": "5c99e005d8eae918-panorama-q84",
+   "files": [
+    {
+     "use": "registryPanorama",
+     "scale": 1,
+     "width": 384,
+     "height": 96,
+     "file": "registry/action-reg-vignettes-pan-farm-384.webp",
+     "bytes": 16194,
+     "hash": "37225ff796df0f13932a6826253b57803a5a9740c546f6580c77ffe50eb901fa"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-vignettes-pan-fishery",
+   "category": "registry",
+   "alpha": false,
+   "source": "_original/building-registry/vignettes/pan-fishery.png",
+   "sourceSize": [
+    840,
+    210
+   ],
+   "sourceHash": "abf1154ae7e2794690dd7f8b231222244dfcd1a3022ae46b55f399c6df2ca121",
+   "settings": "5c99e005d8eae918-panorama-q84",
+   "files": [
+    {
+     "use": "registryPanorama",
+     "scale": 1,
+     "width": 384,
+     "height": 96,
+     "file": "registry/action-reg-vignettes-pan-fishery-384.webp",
+     "bytes": 14498,
+     "hash": "4dfa33dde1f342781664fb63d05efc22b8d7d06f053f2c2b0ced0fa42e71bf78"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-vignettes-pan-furniture",
+   "category": "registry",
+   "alpha": false,
+   "source": "_original/building-registry/vignettes/pan-furniture.png",
+   "sourceSize": [
+    840,
+    210
+   ],
+   "sourceHash": "e3874f6531ae3378856f1304198f778fbc19d5d57e2692eaecc69e247c03d9e1",
+   "settings": "5c99e005d8eae918-panorama-q84",
+   "files": [
+    {
+     "use": "registryPanorama",
+     "scale": 1,
+     "width": 384,
+     "height": 96,
+     "file": "registry/action-reg-vignettes-pan-furniture-384.webp",
+     "bytes": 15102,
+     "hash": "ecfa6a627710a16bc6b4a8a6abfe8f073188df46993c1dac9d080fd6e21dd72f"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-vignettes-pan-garment",
+   "category": "registry",
+   "alpha": false,
+   "source": "_original/building-registry/vignettes/pan-garment.png",
+   "sourceSize": [
+    840,
+    210
+   ],
+   "sourceHash": "79773e40998ad231e55b6ae2ca2ec087c76841e9f9396c0dbed1f42fc686edd1",
+   "settings": "5c99e005d8eae918-panorama-q84",
+   "files": [
+    {
+     "use": "registryPanorama",
+     "scale": 1,
+     "width": 384,
+     "height": 96,
+     "file": "registry/action-reg-vignettes-pan-garment-384.webp",
+     "bytes": 14282,
+     "hash": "98719d2c091393e74edbdbc7e3ba36e6e91ecc41c57e832cf51f9ca6f01b5d51"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-vignettes-pan-glasshouse",
+   "category": "registry",
+   "alpha": false,
+   "source": "_original/building-registry/vignettes/pan-glasshouse.png",
+   "sourceSize": [
+    840,
+    210
+   ],
+   "sourceHash": "841f4e878555bd93ed3f58fd409eae5582233fce07ccfed7e3372923f478bde1",
+   "settings": "5c99e005d8eae918-panorama-q84",
+   "files": [
+    {
+     "use": "registryPanorama",
+     "scale": 1,
+     "width": 384,
+     "height": 96,
+     "file": "registry/action-reg-vignettes-pan-glasshouse-384.webp",
+     "bytes": 13548,
+     "hash": "94ce101911bf5c019529383dbea50665fd9a9ffaf348a5e7af9422e2f29b8b30"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-vignettes-pan-goldmine",
+   "category": "registry",
+   "alpha": false,
+   "source": "_original/building-registry/vignettes/pan-goldmine.png",
+   "sourceSize": [
+    840,
+    210
+   ],
+   "sourceHash": "dd3e7ecb20c11cd0b4ce62c2ac4d0324aba3626fdc43b2318ff8710d22f027c2",
+   "settings": "5c99e005d8eae918-panorama-q84",
+   "files": [
+    {
+     "use": "registryPanorama",
+     "scale": 1,
+     "width": 384,
+     "height": 96,
+     "file": "registry/action-reg-vignettes-pan-goldmine-384.webp",
+     "bytes": 16618,
+     "hash": "5072cb152a91856496018a0715c2ab863fee4c446757f30504b8300ded9d4457"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-vignettes-pan-government_offices",
+   "category": "registry",
+   "alpha": false,
+   "source": "_original/building-registry/vignettes/pan-government_offices.png",
+   "sourceSize": [
+    840,
+    210
+   ],
+   "sourceHash": "01e0024be392f0a47e8097a1af6ac86f982d4ae14928d776ce07b7bb3c7731c6",
+   "settings": "5c99e005d8eae918-panorama-q84",
+   "files": [
+    {
+     "use": "registryPanorama",
+     "scale": 1,
+     "width": 384,
+     "height": 96,
+     "file": "registry/action-reg-vignettes-pan-government_offices-384.webp",
+     "bytes": 15622,
+     "hash": "5e4b4c3a735febafb2036491b5ccab1e85d4e0779b31aa6499bcef936fbe9649"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-vignettes-pan-grain_elevator",
+   "category": "registry",
+   "alpha": false,
+   "source": "_original/building-registry/vignettes/pan-grain_elevator.png",
+   "sourceSize": [
+    840,
+    210
+   ],
+   "sourceHash": "e0e7355149fac5857ac95807dc4a04ba9010d7a79ca9ab78d08865f125036243",
+   "settings": "5c99e005d8eae918-panorama-q84",
+   "files": [
+    {
+     "use": "registryPanorama",
+     "scale": 1,
+     "width": 384,
+     "height": 96,
+     "file": "registry/action-reg-vignettes-pan-grain_elevator-384.webp",
+     "bytes": 13576,
+     "hash": "860263adf24fabdfccfce8aa7019e3f91c0da614556cb4a6c5bf9c81b045ba11"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-vignettes-pan-hospital",
+   "category": "registry",
+   "alpha": false,
+   "source": "_original/building-registry/vignettes/pan-hospital.png",
+   "sourceSize": [
+    840,
+    210
+   ],
+   "sourceHash": "aded0fbf31fe614b55aa42413575c68166f30436367d4964dea97088694b1617",
+   "settings": "5c99e005d8eae918-panorama-q84",
+   "files": [
+    {
+     "use": "registryPanorama",
+     "scale": 1,
+     "width": 384,
+     "height": 96,
+     "file": "registry/action-reg-vignettes-pan-hospital-384.webp",
+     "bytes": 13234,
+     "hash": "4447089c5f5b3c304a8054e4211ecd73c121be70dfc1514512cd67a2c8a57a3c"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-vignettes-pan-ironmine",
+   "category": "registry",
+   "alpha": false,
+   "source": "_original/building-registry/vignettes/pan-ironmine.png",
+   "sourceSize": [
+    840,
+    210
+   ],
+   "sourceHash": "478b6038dfd235aa2682a3f43db388290158facbd9fa83fab93d9d5cd7450dd1",
+   "settings": "5c99e005d8eae918-panorama-q84",
+   "files": [
+    {
+     "use": "registryPanorama",
+     "scale": 1,
+     "width": 384,
+     "height": 96,
+     "file": "registry/action-reg-vignettes-pan-ironmine-384.webp",
+     "bytes": 15738,
+     "hash": "e05d7e3e4dd104a03c289063a1ccb40fe2fb4dc8c1ee2a3170db074929592b90"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-vignettes-pan-machineworks",
+   "category": "registry",
+   "alpha": false,
+   "source": "_original/building-registry/vignettes/pan-machineworks.png",
+   "sourceSize": [
+    840,
+    210
+   ],
+   "sourceHash": "09acaea75d501e41e019fdcd5057a24dc5b245dbea0b1e5e408b4210e3cb0b5c",
+   "settings": "5c99e005d8eae918-panorama-q84",
+   "files": [
+    {
+     "use": "registryPanorama",
+     "scale": 1,
+     "width": 384,
+     "height": 96,
+     "file": "registry/action-reg-vignettes-pan-machineworks-384.webp",
+     "bytes": 16178,
+     "hash": "a36bcde771b1b17ec60507a52290e165c76bd18e1547c9e0e444c1ca04a2efb5"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-vignettes-pan-motorworks",
+   "category": "registry",
+   "alpha": false,
+   "source": "_original/building-registry/vignettes/pan-motorworks.png",
+   "sourceSize": [
+    840,
+    210
+   ],
+   "sourceHash": "254cca81c429d76d8da6ced30b4d0f95ff64fb15fcb0a02bf723c8d8ce99313a",
+   "settings": "5c99e005d8eae918-panorama-q84",
+   "files": [
+    {
+     "use": "registryPanorama",
+     "scale": 1,
+     "width": 384,
+     "height": 96,
+     "file": "registry/action-reg-vignettes-pan-motorworks-384.webp",
+     "bytes": 16742,
+     "hash": "aaab2da8b7e791726a8a723a492c0125fc1503f053a61e88cca67c53ef9f6f07"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-vignettes-pan-opiump",
+   "category": "registry",
+   "alpha": false,
+   "source": "_original/building-registry/vignettes/pan-opiump.png",
+   "sourceSize": [
+    840,
+    210
+   ],
+   "sourceHash": "1fc53a5c7e183004e678f0d9791e8e7fea54b063cef181620edfd9fcaf3304e2",
+   "settings": "5c99e005d8eae918-panorama-q84",
+   "files": [
+    {
+     "use": "registryPanorama",
+     "scale": 1,
+     "width": 384,
+     "height": 96,
+     "file": "registry/action-reg-vignettes-pan-opiump-384.webp",
+     "bytes": 15468,
+     "hash": "cc38c581279edc1e34fb2de8610f51f0a0fcd6c62af910cdb22f70457b2a0351"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-vignettes-pan-orchard",
+   "category": "registry",
+   "alpha": false,
+   "source": "_original/building-registry/vignettes/pan-orchard.png",
+   "sourceSize": [
+    840,
+    210
+   ],
+   "sourceHash": "9499e89616e297cffd7a7e1756162c5c962dacf834cbec88ede561f612c4ba29",
+   "settings": "5c99e005d8eae918-panorama-q84",
+   "files": [
+    {
+     "use": "registryPanorama",
+     "scale": 1,
+     "width": 384,
+     "height": 96,
+     "file": "registry/action-reg-vignettes-pan-orchard-384.webp",
+     "bytes": 18780,
+     "hash": "0e8ec1fe133c89976040cd1be18aafad5b7ff80d5277d5d290123bafbabc83bb"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-vignettes-pan-papermill",
+   "category": "registry",
+   "alpha": false,
+   "source": "_original/building-registry/vignettes/pan-papermill.png",
+   "sourceSize": [
+    840,
+    210
+   ],
+   "sourceHash": "407f1b63fb1fff8f763508b8778a098d4e14e3bceb46a23f471e8775e8e9c8c9",
+   "settings": "5c99e005d8eae918-panorama-q84",
+   "files": [
+    {
+     "use": "registryPanorama",
+     "scale": 1,
+     "width": 384,
+     "height": 96,
+     "file": "registry/action-reg-vignettes-pan-papermill-384.webp",
+     "bytes": 13022,
+     "hash": "4ec6c25398dad9722deee42730b738f0250cd0b0287fcbf805434678ee06dece"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-vignettes-pan-plots",
+   "category": "registry",
+   "alpha": false,
+   "source": "_original/building-registry/vignettes/pan-plots.png",
+   "sourceSize": [
+    840,
+    210
+   ],
+   "sourceHash": "29d395889bd5956bdeb5e412c8892f955db8d1c61641afa9b7bba37dbe522ca9",
+   "settings": "5c99e005d8eae918-panorama-q84",
+   "files": [
+    {
+     "use": "registryPanorama",
+     "scale": 1,
+     "width": 384,
+     "height": 96,
+     "file": "registry/action-reg-vignettes-pan-plots-384.webp",
+     "bytes": 19098,
+     "hash": "8fbff4dd8408251770d943afe5e2607dd6f8e97482e07e3da78d0f9aaa01a481"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-vignettes-pan-port",
+   "category": "registry",
+   "alpha": false,
+   "source": "_original/building-registry/vignettes/pan-port.png",
+   "sourceSize": [
+    840,
+    210
+   ],
+   "sourceHash": "18c19539eb32411e9b689cd9e16242df079163d02f948b50077ee744d5d24204",
+   "settings": "5c99e005d8eae918-panorama-q84",
+   "files": [
+    {
+     "use": "registryPanorama",
+     "scale": 1,
+     "width": 384,
+     "height": 96,
+     "file": "registry/action-reg-vignettes-pan-port-384.webp",
+     "bytes": 15984,
+     "hash": "3f0c6c9000088b83a3ed18e60e7396eaee1d8c78e09a083f13985c8127ea4107"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-vignettes-pan-pottery",
+   "category": "registry",
+   "alpha": false,
+   "source": "_original/building-registry/vignettes/pan-pottery.png",
+   "sourceSize": [
+    840,
+    210
+   ],
+   "sourceHash": "73485b541c8d54022f41a379d8a19c15beb1fac2f157e1ca3881cf69fda93838",
+   "settings": "5c99e005d8eae918-panorama-q84",
+   "files": [
+    {
+     "use": "registryPanorama",
+     "scale": 1,
+     "width": 384,
+     "height": 96,
+     "file": "registry/action-reg-vignettes-pan-pottery-384.webp",
+     "bytes": 15028,
+     "hash": "d9315d48aae4c842f05dc98f365f150baa8a32a88734621599e1aad00f29d528"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-vignettes-pan-powerstation",
+   "category": "registry",
+   "alpha": false,
+   "source": "_original/building-registry/vignettes/pan-powerstation.png",
+   "sourceSize": [
+    840,
+    210
+   ],
+   "sourceHash": "1fc2666fb456d75356f476ec4220d40e3c84c9bb4eebd367f204e72fcd55cab6",
+   "settings": "5c99e005d8eae918-panorama-q84",
+   "files": [
+    {
+     "use": "registryPanorama",
+     "scale": 1,
+     "width": 384,
+     "height": 96,
+     "file": "registry/action-reg-vignettes-pan-powerstation-384.webp",
+     "bytes": 15160,
+     "hash": "526e6d4406d7c22d8eca86310c15d1323035ec5d03e95e81da696b31e77307d0"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-vignettes-pan-railway",
+   "category": "registry",
+   "alpha": false,
+   "source": "_original/building-registry/vignettes/pan-railway.png",
+   "sourceSize": [
+    840,
+    210
+   ],
+   "sourceHash": "d281335096fe5e0695dd9fc1d1ee9d4c56f665904c2efc02f2fdf4e3bdc7565f",
+   "settings": "5c99e005d8eae918-panorama-q84",
+   "files": [
+    {
+     "use": "registryPanorama",
+     "scale": 1,
+     "width": 384,
+     "height": 96,
+     "file": "registry/action-reg-vignettes-pan-railway-384.webp",
+     "bytes": 14918,
+     "hash": "de910eaf6a8fdd6b1846e17c6d884b47004c331454abe00554ea168eabf69c2d"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-vignettes-pan-research_laboratory",
+   "category": "registry",
+   "alpha": false,
+   "source": "_original/building-registry/vignettes/pan-research_laboratory.png",
+   "sourceSize": [
+    840,
+    210
+   ],
+   "sourceHash": "7189709a382b8e8db92b1e1b4e96f3ae5b36793688f818605aa9ac65ee7a7095",
+   "settings": "5c99e005d8eae918-panorama-q84",
+   "files": [
+    {
+     "use": "registryPanorama",
+     "scale": 1,
+     "width": 384,
+     "height": 96,
+     "file": "registry/action-reg-vignettes-pan-research_laboratory-384.webp",
+     "bytes": 13988,
+     "hash": "7f3e8a6afe633dba0b6a679d4bed17c7720f3a7015582f46e838fe43d1cc6ef2"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-vignettes-pan-rubberp",
+   "category": "registry",
+   "alpha": false,
+   "source": "_original/building-registry/vignettes/pan-rubberp.png",
+   "sourceSize": [
+    840,
+    210
+   ],
+   "sourceHash": "ee667502341a1d80f8f76c3b555a1e92be2d9f25ab24d9eb80a65b8d78246bec",
+   "settings": "5c99e005d8eae918-panorama-q84",
+   "files": [
+    {
+     "use": "registryPanorama",
+     "scale": 1,
+     "width": 384,
+     "height": 96,
+     "file": "registry/action-reg-vignettes-pan-rubberp-384.webp",
+     "bytes": 17164,
+     "hash": "8771b34d1aad8aef797686e27328ac7143518f8f44ab5603db952c1fff583f6e"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-vignettes-pan-sanitation_works",
+   "category": "registry",
+   "alpha": false,
+   "source": "_original/building-registry/vignettes/pan-sanitation_works.png",
+   "sourceSize": [
+    840,
+    210
+   ],
+   "sourceHash": "7d67c737ac0c439e2834f5a78885428b5b8c68a6af28f14a7d2ca1c82a20873b",
+   "settings": "5c99e005d8eae918-panorama-q84",
+   "files": [
+    {
+     "use": "registryPanorama",
+     "scale": 1,
+     "width": 384,
+     "height": 96,
+     "file": "registry/action-reg-vignettes-pan-sanitation_works-384.webp",
+     "bytes": 15992,
+     "hash": "6bbef19fdf0bffd5396bf6450fdc6836dc493f074ac7dfc3bdc2f0029d61e771"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-vignettes-pan-school",
+   "category": "registry",
+   "alpha": false,
+   "source": "_original/building-registry/vignettes/pan-school.png",
+   "sourceSize": [
+    840,
+    210
+   ],
+   "sourceHash": "e6095954788136d9a5415043cd5312cd21bb6a10dca6d9127894a05fd5215777",
+   "settings": "5c99e005d8eae918-panorama-q84",
+   "files": [
+    {
+     "use": "registryPanorama",
+     "scale": 1,
+     "width": 384,
+     "height": 96,
+     "file": "registry/action-reg-vignettes-pan-school-384.webp",
+     "bytes": 17356,
+     "hash": "216827c49acc6af0c8e6856aa8c114e41c65116e8517e711f3555bc43f319ce4"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-vignettes-pan-shipyard",
+   "category": "registry",
+   "alpha": false,
+   "source": "_original/building-registry/vignettes/pan-shipyard.png",
+   "sourceSize": [
+    840,
+    210
+   ],
+   "sourceHash": "c8c43c95fae4129506bb3591008bceb86f8bb3cb60da6043d8b60ce3aa515b5c",
+   "settings": "5c99e005d8eae918-panorama-q84",
+   "files": [
+    {
+     "use": "registryPanorama",
+     "scale": 1,
+     "width": 384,
+     "height": 96,
+     "file": "registry/action-reg-vignettes-pan-shipyard-384.webp",
+     "bytes": 17418,
+     "hash": "7ae6831d55e035f29a28288d6797299d653d65e4f5faa9e97a51b4b27797e467"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-vignettes-pan-silkp",
+   "category": "registry",
+   "alpha": false,
+   "source": "_original/building-registry/vignettes/pan-silkp.png",
+   "sourceSize": [
+    840,
+    210
+   ],
+   "sourceHash": "6ac657ac1247fd5b3c2ec10040a4ea6e6ae70b1609cd7c934d43544cc68769c5",
+   "settings": "5c99e005d8eae918-panorama-q84",
+   "files": [
+    {
+     "use": "registryPanorama",
+     "scale": 1,
+     "width": 384,
+     "height": 96,
+     "file": "registry/action-reg-vignettes-pan-silkp-384.webp",
+     "bytes": 15976,
+     "hash": "39163bdce7ecd24e0d25eb6113b93126c85fb14133cce116c69ad69c1dcd8e9a"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-vignettes-pan-silvermine",
+   "category": "registry",
+   "alpha": false,
+   "source": "_original/building-registry/vignettes/pan-silvermine.png",
+   "sourceSize": [
+    840,
+    210
+   ],
+   "sourceHash": "33ec142b983a949a1209c7f52272fec372675f0c01054f71525d1c960f42af41",
+   "settings": "5c99e005d8eae918-panorama-q84",
+   "files": [
+    {
+     "use": "registryPanorama",
+     "scale": 1,
+     "width": 384,
+     "height": 96,
+     "file": "registry/action-reg-vignettes-pan-silvermine-384.webp",
+     "bytes": 15382,
+     "hash": "0384d28cb88214a72a3a220978be5533e7a8f1156700071ccd40c3a4a519bd38"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-vignettes-pan-steelworks",
+   "category": "registry",
+   "alpha": false,
+   "source": "_original/building-registry/vignettes/pan-steelworks.png",
+   "sourceSize": [
+    840,
+    210
+   ],
+   "sourceHash": "f16b59efe9d8fbabb2b466a22c46505acb7de2ed909d0e8263736f19cb578c3a",
+   "settings": "5c99e005d8eae918-panorama-q84",
+   "files": [
+    {
+     "use": "registryPanorama",
+     "scale": 1,
+     "width": 384,
+     "height": 96,
+     "file": "registry/action-reg-vignettes-pan-steelworks-384.webp",
+     "bytes": 12580,
+     "hash": "4173391998be21276503cfb8c1821b8a5786b8a94a91bab8e6a76138164333bd"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-vignettes-pan-stock",
+   "category": "registry",
+   "alpha": false,
+   "source": "_original/building-registry/vignettes/pan-stock.png",
+   "sourceSize": [
+    840,
+    210
+   ],
+   "sourceHash": "ea2b1dade064d7f6441fa93aaedba4aa81ffc23d689f2451d7cbeafc420ebd93",
+   "settings": "5c99e005d8eae918-panorama-q84",
+   "files": [
+    {
+     "use": "registryPanorama",
+     "scale": 1,
+     "width": 384,
+     "height": 96,
+     "file": "registry/action-reg-vignettes-pan-stock-384.webp",
+     "bytes": 16228,
+     "hash": "632e7f1a8d98b560aaf5662f355cc1574fa6dab0f3d0927da679f3fc0e3a0a9d"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-vignettes-pan-stock_exchange",
+   "category": "registry",
+   "alpha": false,
+   "source": "_original/building-registry/vignettes/pan-stock_exchange.png",
+   "sourceSize": [
+    840,
+    210
+   ],
+   "sourceHash": "4208af27c9df747100d75c393aec8da20bc2cb848f9fb503034566df7e7b058e",
+   "settings": "5c99e005d8eae918-panorama-q84",
+   "files": [
+    {
+     "use": "registryPanorama",
+     "scale": 1,
+     "width": 384,
+     "height": 96,
+     "file": "registry/action-reg-vignettes-pan-stock_exchange-384.webp",
+     "bytes": 14474,
+     "hash": "fde75684269fa617c89bfdac2d7ac4352039950ad1566ca2427741b7d4af77f1"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-vignettes-pan-sugarp",
+   "category": "registry",
+   "alpha": false,
+   "source": "_original/building-registry/vignettes/pan-sugarp.png",
+   "sourceSize": [
+    840,
+    210
+   ],
+   "sourceHash": "2286824fa86bd0b26b2f266fe962414533714a15e9786cda9bfa58d1168c8b2f",
+   "settings": "5c99e005d8eae918-panorama-q84",
+   "files": [
+    {
+     "use": "registryPanorama",
+     "scale": 1,
+     "width": 384,
+     "height": 96,
+     "file": "registry/action-reg-vignettes-pan-sugarp-384.webp",
+     "bytes": 17592,
+     "hash": "da9e322a49403f95e71032b377bbf62f3de414ac65ad3f7a47173d8a36bbf0d6"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-vignettes-pan-sulfurpit",
+   "category": "registry",
+   "alpha": false,
+   "source": "_original/building-registry/vignettes/pan-sulfurpit.png",
+   "sourceSize": [
+    840,
+    210
+   ],
+   "sourceHash": "dfc9df78fb6a1d7aae90b9714ad182065b0cee18dca65b92fede3bf520c140cb",
+   "settings": "5c99e005d8eae918-panorama-q84",
+   "files": [
+    {
+     "use": "registryPanorama",
+     "scale": 1,
+     "width": 384,
+     "height": 96,
+     "file": "registry/action-reg-vignettes-pan-sulfurpit-384.webp",
+     "bytes": 14170,
+     "hash": "dc40511524e5ed1c3527b16e2b1d61cc761d94080de13295e790b66a265e4b77"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-vignettes-pan-tax_offices",
+   "category": "registry",
+   "alpha": false,
+   "source": "_original/building-registry/vignettes/pan-tax_offices.png",
+   "sourceSize": [
+    840,
+    210
+   ],
+   "sourceHash": "9f07c3c2456b5dea5b693c9c48cb9dff73118367edac44aa1856bd45bfa5b1fa",
+   "settings": "5c99e005d8eae918-panorama-q84",
+   "files": [
+    {
+     "use": "registryPanorama",
+     "scale": 1,
+     "width": 384,
+     "height": 96,
+     "file": "registry/action-reg-vignettes-pan-tax_offices-384.webp",
+     "bytes": 12210,
+     "hash": "09ffe375ab19825810b39f7622528f8f61cdcf2750eeaa375d70d96fb7a283ab"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-vignettes-pan-teap",
+   "category": "registry",
+   "alpha": false,
+   "source": "_original/building-registry/vignettes/pan-teap.png",
+   "sourceSize": [
+    840,
+    210
+   ],
+   "sourceHash": "c4fdae752b16538b271970c46e38b11bffc597b45c978fd986437765647ca110",
+   "settings": "5c99e005d8eae918-panorama-q84",
+   "files": [
+    {
+     "use": "registryPanorama",
+     "scale": 1,
+     "width": 384,
+     "height": 96,
+     "file": "registry/action-reg-vignettes-pan-teap-384.webp",
+     "bytes": 16230,
+     "hash": "51d1535869b8f54b12963313d68da8dc269789e5585b051ec3c6e4749709a4c0"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-vignettes-pan-telegraph_office",
+   "category": "registry",
+   "alpha": false,
+   "source": "_original/building-registry/vignettes/pan-telegraph_office.png",
+   "sourceSize": [
+    840,
+    210
+   ],
+   "sourceHash": "2b543970384f91cdffd9fff51dbbe92d715e4d5373ebb2e91ef0b57908ac4921",
+   "settings": "5c99e005d8eae918-panorama-q84",
+   "files": [
+    {
+     "use": "registryPanorama",
+     "scale": 1,
+     "width": 384,
+     "height": 96,
+     "file": "registry/action-reg-vignettes-pan-telegraph_office-384.webp",
+     "bytes": 12950,
+     "hash": "c8164b8d85fd8a3e20964f98ae7c03c4120f9150c0c995ab30cf3c5e8889bbb8"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-vignettes-pan-telephone_exchange",
+   "category": "registry",
+   "alpha": false,
+   "source": "_original/building-registry/vignettes/pan-telephone_exchange.png",
+   "sourceSize": [
+    840,
+    210
+   ],
+   "sourceHash": "88e54fd452aa46a23d1947998fc38f61232467277ca2b1469dfa2969dc8842c9",
+   "settings": "5c99e005d8eae918-panorama-q84",
+   "files": [
+    {
+     "use": "registryPanorama",
+     "scale": 1,
+     "width": 384,
+     "height": 96,
+     "file": "registry/action-reg-vignettes-pan-telephone_exchange-384.webp",
+     "bytes": 16488,
+     "hash": "a602d687c5d4d5a4fd70a40485b26f49a1bec75e649629885626ea06e231ca98"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-vignettes-pan-tenements",
+   "category": "registry",
+   "alpha": false,
+   "source": "_original/building-registry/vignettes/pan-tenements.png",
+   "sourceSize": [
+    840,
+    210
+   ],
+   "sourceHash": "8f17c311a2f35b43124b914f037c6674c2d3052365a9fe3d4b7bc0457782663a",
+   "settings": "5c99e005d8eae918-panorama-q84",
+   "files": [
+    {
+     "use": "registryPanorama",
+     "scale": 1,
+     "width": 384,
+     "height": 96,
+     "file": "registry/action-reg-vignettes-pan-tenements-384.webp",
+     "bytes": 16358,
+     "hash": "06bf08992b515b6a99dc6133b04e1969776619b7c9c5250387d4bdba7b069eaf"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-vignettes-pan-timbercamp",
+   "category": "registry",
+   "alpha": false,
+   "source": "_original/building-registry/vignettes/pan-timbercamp.png",
+   "sourceSize": [
+    840,
+    210
+   ],
+   "sourceHash": "6764001f43efcb33d9a117712456aca35d25a14125dc30545a0bbbb2c5c9df33",
+   "settings": "5c99e005d8eae918-panorama-q84",
+   "files": [
+    {
+     "use": "registryPanorama",
+     "scale": 1,
+     "width": 384,
+     "height": 96,
+     "file": "registry/action-reg-vignettes-pan-timbercamp-384.webp",
+     "bytes": 16902,
+     "hash": "b5abc90d8ec19b16405edb029e6fa271431b5494e185058d0994b622b1342882"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-vignettes-pan-tobaccop",
+   "category": "registry",
+   "alpha": false,
+   "source": "_original/building-registry/vignettes/pan-tobaccop.png",
+   "sourceSize": [
+    840,
+    210
+   ],
+   "sourceHash": "4187c5fc49bdf1d5d239973381254297af3217309264d4271197d0efe992fdc7",
+   "settings": "5c99e005d8eae918-panorama-q84",
+   "files": [
+    {
+     "use": "registryPanorama",
+     "scale": 1,
+     "width": 384,
+     "height": 96,
+     "file": "registry/action-reg-vignettes-pan-tobaccop-384.webp",
+     "bytes": 17792,
+     "hash": "a49a2fc3dc2d547e1bed01391f492dde3dfb0ea05ebc0a50a7a23e7c6bb4a2b2"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-vignettes-pan-toolworks",
+   "category": "registry",
+   "alpha": false,
+   "source": "_original/building-registry/vignettes/pan-toolworks.png",
+   "sourceSize": [
+    840,
+    210
+   ],
+   "sourceHash": "da3741b425c7a0a013f384a254b8af8a2167c3f09bb52932ba323a424c625591",
+   "settings": "5c99e005d8eae918-panorama-q84",
+   "files": [
+    {
+     "use": "registryPanorama",
+     "scale": 1,
+     "width": 384,
+     "height": 96,
+     "file": "registry/action-reg-vignettes-pan-toolworks-384.webp",
+     "bytes": 12662,
+     "hash": "0a85f29a7bae5dadb531aa215ca174a53577ebfda78e474502c04aa88bd22ca9"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-vignettes-pan-trade_centre",
+   "category": "registry",
+   "alpha": false,
+   "source": "_original/building-registry/vignettes/pan-trade_centre.png",
+   "sourceSize": [
+    840,
+    210
+   ],
+   "sourceHash": "26eafe85fc35ba7e01b48fe13b6fdc3828f4772065158a3ba2e7c057016cb1b9",
+   "settings": "5c99e005d8eae918-panorama-q84",
+   "files": [
+    {
+     "use": "registryPanorama",
+     "scale": 1,
+     "width": 384,
+     "height": 96,
+     "file": "registry/action-reg-vignettes-pan-trade_centre-384.webp",
+     "bytes": 17466,
+     "hash": "e3369252359dfc4328ec3ada06bd14ee0918b0d2c039e67e4cad33898b208e78"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-vignettes-pan-trade_school",
+   "category": "registry",
+   "alpha": false,
+   "source": "_original/building-registry/vignettes/pan-trade_school.png",
+   "sourceSize": [
+    840,
+    210
+   ],
+   "sourceHash": "b2771fcd85eafedaf6e7bdb90bbd0165f4e89804a8861e1b7d9cf92d378dd2c8",
+   "settings": "5c99e005d8eae918-panorama-q84",
+   "files": [
+    {
+     "use": "registryPanorama",
+     "scale": 1,
+     "width": 384,
+     "height": 96,
+     "file": "registry/action-reg-vignettes-pan-trade_school-384.webp",
+     "bytes": 14676,
+     "hash": "be7d497f2ef5feb8e7abb43a041bb04b57d60d948f4245c2812f5e252d3b51d2"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-vignettes-pan-tramway",
+   "category": "registry",
+   "alpha": false,
+   "source": "_original/building-registry/vignettes/pan-tramway.png",
+   "sourceSize": [
+    840,
+    210
+   ],
+   "sourceHash": "360206a655a253ad084b496cfbb69f0b2e1ddaf5b94c3a66f3759de10f853fc7",
+   "settings": "5c99e005d8eae918-panorama-q84",
+   "files": [
+    {
+     "use": "registryPanorama",
+     "scale": 1,
+     "width": 384,
+     "height": 96,
+     "file": "registry/action-reg-vignettes-pan-tramway-384.webp",
+     "bytes": 17182,
+     "hash": "729ccd0119f54900c83882952b305fdc97d1191004e077a02cf620a688f3d574"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-vignettes-pan-university",
+   "category": "registry",
+   "alpha": false,
+   "source": "_original/building-registry/vignettes/pan-university.png",
+   "sourceSize": [
+    840,
+    210
+   ],
+   "sourceHash": "843ab48cfac3b66937153d59d05cbef15187d0a75507cd0f2dd603684df8c04e",
+   "settings": "5c99e005d8eae918-panorama-q84",
+   "files": [
+    {
+     "use": "registryPanorama",
+     "scale": 1,
+     "width": 384,
+     "height": 96,
+     "file": "registry/action-reg-vignettes-pan-university-384.webp",
+     "bytes": 16334,
+     "hash": "a81c0c88f5ffcd7c24ad7beafc4176859e7172f9d6d11e4a2960d1d984e01116"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-vignettes-pan-urban_centre",
+   "category": "registry",
+   "alpha": false,
+   "source": "_original/building-registry/vignettes/pan-urban_centre.png",
+   "sourceSize": [
+    840,
+    210
+   ],
+   "sourceHash": "12bc82aa00c5f7e709d6d32e4ce681e0d4efd0537d7866519495127d65850d3c",
+   "settings": "5c99e005d8eae918-panorama-q84",
+   "files": [
+    {
+     "use": "registryPanorama",
+     "scale": 1,
+     "width": 384,
+     "height": 96,
+     "file": "registry/action-reg-vignettes-pan-urban_centre-384.webp",
+     "bytes": 16706,
+     "hash": "80096f906bbbe289a4ff8cfc05c7bd644c3f5ff6a004f60784ec88351a9a2018"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-vignettes-pan-vineyard",
+   "category": "registry",
+   "alpha": false,
+   "source": "_original/building-registry/vignettes/pan-vineyard.png",
+   "sourceSize": [
+    840,
+    210
+   ],
+   "sourceHash": "01f758d33caf3bb0b27f320edb537dd8ab9673714c734a1946f5a6171f9d2828",
+   "settings": "5c99e005d8eae918-panorama-q84",
+   "files": [
+    {
+     "use": "registryPanorama",
+     "scale": 1,
+     "width": 384,
+     "height": 96,
+     "file": "registry/action-reg-vignettes-pan-vineyard-384.webp",
+     "bytes": 17612,
+     "hash": "49c820258d1b61cf0b493bae690b2c3959fb7873604b81a43a80b28cf3bae680"
+    }
+   ]
+  },
+  {
+   "id": "action-reg-vignettes-pan-wagonyard",
+   "category": "registry",
+   "alpha": false,
+   "source": "_original/building-registry/vignettes/pan-wagonyard.png",
+   "sourceSize": [
+    840,
+    210
+   ],
+   "sourceHash": "bccf5cb7b4b30ba7d7ca7cd4d08d96c0fad984f553ed917bf7e79c7dc956aacf",
+   "settings": "5c99e005d8eae918-panorama-q84",
+   "files": [
+    {
+     "use": "registryPanorama",
+     "scale": 1,
+     "width": 384,
+     "height": 96,
+     "file": "registry/action-reg-vignettes-pan-wagonyard-384.webp",
+     "bytes": 16230,
+     "hash": "47649eddb5229ae4d075551e78ff7353219d908d0b4f8b24ab39c1267f8d6eaa"
     }
    ]
   }

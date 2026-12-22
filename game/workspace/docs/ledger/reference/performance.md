@@ -1,10 +1,20 @@
 # Measuring simulation performance
 
+Raymond owns playtesting. Only Raymond initiates and batches comparison and performance tests, benchmarks, traces, profiling and runtime comparisons. All measurement instructions below apply only within his explicitly requested batch. Never delegate or launch them automatically for debugging, review, submission or close-out. Reuse existing evidence and default to static analysis and labeled estimates.
+
 [Goods report reuse](../runs/Goods-reuse/README.md) covers 40 Real Earth USA Windows IL2CPP Master launches and 53-week session checks. Median return and reopen times fell. First-open and tail benefits remain unproven, and the UI has yet to consume the early Max handoff.
 
 [Legacy disease saves](../runs/Disease-removal/README.md) covers retired orders, population columns and clean reloads.
 
+[Play and Profile](../runs/Play-and-profile/README.md) records Raymond’s own Windows campaign, with frame and input timings and searchable methods after normal exit.
+
 [Food shortages and famine retirement](../runs/Famine-removal/README.md) tracks household outcomes, political participation and campaign migration across matched Earth openings.
+
+[Coffee and household demand 07C](../runs/Simulation07C/README.md) compares hiring, stock and shortages when households choose substitutes by price.
+
+[Industrial pollution 09A](../runs/Simulation09A/README.md) compares factory laws on Real Earth and checks health relief at equal output.
+
+The [Aurelith freight and stock study](../runs/Simulation03-native/README.md) includes 104 weeks of native C# observations, two private purchase omissions and an offline check. The 81 slow opening positions took a median 0.031 ms per week inside trader sell posting on the diagnostic host.
 
 For live stalls, open the [complete interactive report](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Documents/ChatGPT/Perf/captures/player-experience-96ced879/USA-1836-full-profile.html#findings) or follow the [capture and method search instructions](../workflows/unity-tick-trace.md#whole-player-workflow) for the [whole player profiler](../runs/Method-profiling/README.md#whole-player-capture). Its [USA timeline and opportunities](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Documents/ChatGPT/Perf/captures/player-experience-96ced879/README.md) separate simulation, navigation, frame, image decode and memory costs.
 
@@ -14,11 +24,11 @@ Use the [profiling skill](../../../.agents/skills/ledger-profile/SKILL.md) for f
 
 For backend selection follow [Unity backends](../SETUP.md#unity-backends). Keep historical Mono results separate from IL2CPP comparisons.
 
-The [private Earth 104-week trial](../runs/Earth-104-20pct/README.md) measured 30.85% less elapsed time for v6 against 7b649559 across six pairs (95% CI 29.39–32.28% less). Median times were 61.171 s and 89.1325 s respectively. These timings apply to candidate `12524770`. Guarded delivery was verified on master/v2 at `0a2c3ed5`. The integrated revision remains unbenchmarked and output parity remains unverified.
+The [private Earth 104-week trial](../runs/Earth-104-20pct/README.md) measured 30.85% less elapsed time for v6 against 7b649559 across six pairs (95% CI 29.39–32.28% less). Median times were 61.171 s and 89.1325 s respectively. These timings apply to candidate `12524770`. Git delivery was verified on master/v2 at `0a2c3ed5`. The integrated revision remains unbenchmarked and output parity remains unverified.
 
 ## UI responsiveness
 
-[Startup and first-visit loading](../runs/Startup-loading/README.md) explains the long frames at map ready, session ready and first page visits. Map data and small icons now load on workers during the loading screen. Checked maps and pages are pixel-identical. The speed gain is unmeasured.
+[Startup and first-visit loading](../runs/Startup-loading/README.md) explains the long frames at map ready, session ready and first page visits. Map data loads on workers during the loading screen. Interface pictures now come from a [GPU-ready pack](../runs/Startup-loading/README.md#picture-pack) baked in the player build, so opening a page no longer decodes WebP. In the 21 December trace decoding took 351 ms of the first Buildings mount. The gain from the pack is an estimate and has not been measured.
 
 [Construction playback](../runs/Construction-playback/README.md) explains why eight projects triggered 3,074 placement checks per weekly refresh in the USA opening. It traces report waits, capacity checks and navigation, with separate evidence for calendar progress and input responsiveness.
 
@@ -54,11 +64,13 @@ The settlement team used the [Unity Deep report](../runs/Method-profiling/deep16
 
 ## Freight and trade
 
+Use the [temporary trade and freight toggle](../runs/Trade-toggle/README.md) to compare free play with and without trade and freight calculations. Method probes are absent. Once imports stop, later economic workloads diverge.
+
 [Why settlement slowed as trade grew](../runs/Settlement-columns/README.md) traces the week 8 peak to taxed shipments. Dispatch and merchant sales now reuse account columns with identical weekly saves. The gain in game speed is unmeasured.
 
 The [current trade rules](trade.md#results-on-real-earth) took 63.3 and 62.9 seconds for two years on Real Earth in clean IL2CPP Master players, against 93.6 to 96.0 seconds in three launches of the rules before and 111.8 in a fourth. The gain comes mostly from fewer trade routes and nothing stuck. The timed build predates the final accounting fixes. [Race logs and weekly rows](../runs/trade-model/README.md)
 
-A profile of the first weeks showed a gain for a version that later proved 18% slower over two years. Profile late weeks as well.
+A profile of the first weeks showed a gain for a version that later proved 18% slower over two years. Early weeks alone cannot establish late-game gains.
 
 **Method probes exaggerate freight planning about twentyfold.** In the [same Release player with the same orders](file:///C:/Users/virtu.RAYMONDPC/OneDrive/Documents/ChatGPT/Perf/captures/construction-28e4d371/attribution/README.md), `p.Book` took a median 41 ms a week with stage timers and 1,113 ms with method probes. One launch each. Route search read 4.6 times higher and book settlement 4.3 times. Check stage timers or an unprobed replay before ranking methods that are called millions of times.
 
@@ -90,7 +102,7 @@ The faster timed revision failed opening save comparison. Keep timing and correc
 
 ## How to identify expensive work
 
-| Observation | Test to run | Useful response if confirmed |
+| Observation | Possible check in a requested batch | Useful response if confirmed |
 |---|---|---|
 | Time grows with entity count | Count visited rows, distinct keys, touched cells and bytes copied at two world sizes. Check inner loops for repeated scans. | Index the smaller active set. Preserve tie order and measure index construction and maintenance. |
 | The same formulas have different costs | Compare calls, time per call, temporary allocations and conversions at equivalent boundaries. | Resolve stable identifiers once. Bind typed columns and reuse buffers where lifetime and aliasing allow. Keep serialization at input and output boundaries. |
@@ -109,7 +121,7 @@ Estimate total cost from invocation frequency × visits per invocation × cost p
 
 For a reusable cache identify the owner, key, mutable inputs, invalidation event and memory limit. Test cold and warm states, mutation mid-tick, restored saves and the next period. A cache of a mutable result needs explicit ownership. A fast lookup cannot rescue a loop that asks the wrong question millions of times.
 
-Keep one uninstrumented control and one diagnostic copy. Report the build, window, call counts, missing counterparts, dispersion, and any deferred correctness checks. Never infer whole-game speed from an isolated lookup benchmark or add overlapping method savings.
+For requested measurements keep one uninstrumented control and one diagnostic copy. Report the build, window, call counts, missing counterparts, dispersion, and any deferred correctness checks. Never infer whole-game speed from an isolated lookup benchmark or add overlapping method savings.
 
 ## Migration travel parallelism on Earth
 
@@ -128,3 +140,7 @@ Use the [UI counterpart review](../runs/UI-counterpart-review/README.md) for evi
 Use the [Documentation audit](../runs/Documentation-audit/README.md) to check reachability from both instruction trees.
 
 [Codex Unity integration handoff and discovery check](../runs/Unity-integrator/README.md)
+
+[Day-one Earth balance](../runs/Seed-balance/README.md) records opening market coverage, limits, timings and a portable check.
+
+[Git delivery and rollback verification](../runs/Git-delivery/README.md) covers worktree isolation and merge reversal.

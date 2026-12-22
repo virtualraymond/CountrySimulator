@@ -37,6 +37,10 @@ function python() {
 test('art manifest matches the files on disk', { skip: !existsSync(join(ART, 'manifest.json')) && 'art/ not generated (run python tools/art/make_web.py)' }, () => {
   const man = JSON.parse(readFileSync(join(ART, 'manifest.json'), 'utf8'));
   assert.equal(man.format, 'lon-art');
+  const buildings = JSON.parse(readFileSync(join(GAME, 'data/tables/buildings.json'), 'utf8'));
+  const panoramas = new Set([...buildings.rows.map(row => row.id), 'plots']
+    .map(type => 'action-reg-vignettes-pan-' + type));
+  assert.deepEqual(man.uses.registryPanorama, [384]);
   const ids = new Set();
   let bytes = 0;
   for (const img of man.images) {
@@ -54,6 +58,14 @@ test('art manifest matches the files on disk', { skip: !existsSync(join(ART, 'ma
       bytes += f.bytes;
     }
     for (const [use, s] of Object.entries(byUse)) {
+      if (use === 'registryPanorama') {
+        assert.ok(panoramas.delete(img.id), 'unexpected Registry panorama ' + img.id);
+        assert.equal(img.category, 'registry');
+        assert.equal(img.files.length, 1);
+        assert.equal(s[1].file, `registry/${img.id}-384.webp`);
+        assert.deepEqual([s[1].width, s[1].height], [384, 96]);
+        continue;
+      }
       if (use === 'nativeAction') {
         assert.equal(img.category, 'buildingactions');
         assert.equal(img.alpha, true, img.id + ' transparent corners');
@@ -71,6 +83,7 @@ test('art manifest matches the files on disk', { skip: !existsSync(join(ART, 'ma
       assert.ok(s[1] && s[2], `${img.id} ${use} needs 1x and 2x`);
     }
   }
+  assert.deepEqual([...panoramas], [], 'missing Registry panoramas');
   assert.equal(bytes, man.totals.bytes);
   assert.ok(man.totals.bytes < 40 * 1048576, 'all art under 40 MB');
   assert.ok(man.totals.firstScreenBytes < 6 * 1048576, 'all icon and emblem art under 6 MB');

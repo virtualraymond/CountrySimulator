@@ -15,10 +15,28 @@ Explains the long frames at map ready, session ready and first page visits in th
 ## Change
 
 - `EarthPackage` reads and shapes the map on workers from the moment a campaign is chosen, then uploads one texture per frame. Leaving or restarting cancels it and frees its textures.
-- `ArtWarmup` decodes the title picture and every small icon on two workers. At most 16 decoded pictures wait at once. Uploads take 2 ms per frame, or 6 ms while the title waits. A single picture may exceed that.
+- `ArtWarmup` loads the title picture and every small icon during the loading screen. Uploads take 2 ms per frame, or 6 ms while the title waits. A single picture may exceed that. It originally decoded WebP on two workers. The [picture pack](#picture-pack) replaced that.
 - Construction and Market prepare their larger pictures before opening.
 - The campaign session compacts the shared state outlines in place, so the map finishes reading them before the session is created. Keep that order.
 - The player profiler records `decode-<file>` events for decodes left on the main thread.
+
+## Picture pack
+
+Victoria 3 ships its interface art as textures the graphics card can read directly, mostly uncompressed and with smaller sizes already made. The game now does the same.
+
+- `Assets/Editor/PaintingBake.cs` runs inside every player build. It applies the same decode, centring, tint, flip and mips as before, then writes `paintings.pack` and `paintings.json` beside the pictures. An unchanged source hash skips the bake. The build then removes the WebP copies from the player only.
+- `Assets/Interface/Pack/PaintingPack.cs` reads each picture straight into texture memory in the background. A picture needed sooner is read at once.
+- Pictures of 512 × 512 pixels or more use BC7 only at 45 dB or better with an alpha error of at most 2. Set `UseBC7` to false in the baker to keep every picture uncompressed.
+- Raise `PaintingPack.Version` when the pixel processing changes. Test existence with `HasPainting`, which loads nothing.
+- The editor's play mode has no pack unless one was baked. It decodes the WebP files when first shown.
+
+`PaintingBake.Check` compares every entry with the old path and loads all of them through the player's loader. On 22 Dec 2026, 1,558 of 1,563 entries were byte-identical over all mips and five used BC7, the lowest at 49.18 dB. The pack is 579 MB, against about 39 MB of WebP. Most large pictures stay uncompressed because a side is not a multiple of four or they fail the gate.
+
+Run it on a staged project without `-nographics`, or the graphics check is skipped. Add `-force-d3d11` to match the game. Expect the entry counts in the log and one line per large picture in `Logs/paintings-report.txt`.
+
+```powershell
+& 'C:/6000.7.1f1/Editor/Unity.exe' -batchmode -quit -force-d3d11 -projectPath $project -executeMethod Ledger.Editor.PaintingBake.Check -logFile "$project/paintings.log"
+```
 
 ## Map check
 
