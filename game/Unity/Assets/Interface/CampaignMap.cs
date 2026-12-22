@@ -629,6 +629,12 @@ namespace Ledger.Player
                 var menu=page.Q<Button>("map-unrest").GetFirstAncestorOfType<ScrollView>();
                 ClearOf(menu,page.Q("map-menu").parent,"menu and dock");
                 await Save("menu");
+                if(page.Q("map-famine")!=null)throw new InvalidDataException("Retired map mode");
+                await Click(page.Q<Button>("map-living"));
+                await Ready(()=>page.Q("map-card-living")!=null && lensValues!=null,"Standard of Living");
+                await Save("living");
+                Back();
+                await Ready(()=>openPanel=="map" && lensValues==null && page.Q("map-unrest")!=null,"return from living standards");
                 await Click(page.Q<Button>("map-unrest"));
                 await Ready(()=>page.Q("map-card-unrest")!=null && lensValues!=null,"Turmoil");
                 await Save("turmoil");
