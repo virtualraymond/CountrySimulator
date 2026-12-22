@@ -934,10 +934,11 @@ namespace Ledger.Player
         }
 
         // Construction waits for its smaller queue report.
+        // An early report extends the running step, so expensive reports such as diplomacy stay out.
         static readonly System.Collections.Generic.HashSet<string> EarlyReports = new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal) {
             "budget-overview","market-panel","buildings","trade-summary","trade-policy",
             "workforce","population","laws","research","ui/freight","ui/overseas",
-            "ui/radicals","ui/log","ui/gazette","verdict","history","debt","diplomacy"
+            "ui/radicals","ui/log","ui/gazette","verdict","history","debt"
         };
 
         static bool EarlyReport(string source)

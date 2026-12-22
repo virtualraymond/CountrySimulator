@@ -396,7 +396,6 @@ partial class NavigationDesk
             StartTab("population");
             StartTab("workforce");
             StartTab("research");
-            StartTab("diplomacy");
             Switch();
             Replace(other,false);
             Replace(other,true);
