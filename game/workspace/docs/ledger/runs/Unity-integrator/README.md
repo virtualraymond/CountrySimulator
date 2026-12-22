@@ -6,4 +6,4 @@ Follow [Unity integration](../../SETUP.md#unity-integration) and the paired [Cod
 
 ## Installation and verification
 
-Preserve unrelated instructions when installing the [routing excerpt](routing.md) in the personal Codex AGENTS.md and the [agent](unity_integrator.toml) under ~/.codex/agents. Kingdom Simulator and Perf share the [startup reminder](session_start.py). Compare installed files with these copies, parse the TOML and check the reminder JSON in isolation. These checks establish configuration only. They cannot establish runtime hook activation or successful delivery. The earlier Codex CLI 0.179.0 discovery check predates this narrower trigger.
+Preserve unrelated instructions when installing the [routing excerpt](routing.md) in the personal Codex AGENTS.md and the [agent](unity_integrator.toml) under ~/.codex/agents. Compare installed files with these copies and parse the TOML. Routing lives in the instructions.

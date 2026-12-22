@@ -62,12 +62,11 @@ Use the private game folder. Check what is present before selecting a project. U
 - `tools/map-hook.mjs` Claude Code hook (Write|Edit): flags a written code file that has no map line.
 - `tools/techs-grants.js` writes grants and unlock text into `data/tables/techs.json`. `--check` writes nothing.
 - `tools/slot-rules.js` land-slot rule; `--write` rewrites slots in `data/aurelith/states.json`.
-- `tools/guard.py` manages private sessions, STATUS, integration, documentation-only classification, checkpoints and recovery. `tools/guard-results.mjs` records test outcomes, `tools/guard-ref` protects Git refs and `tools/guard-acl.ps1` controls live writes. `guard.test.js` runs `guard_cases.py` against a disposable repository.
 - `tools/make-test-maps.js` checks shared economy tables with `--check` or writes `maps/testmodel`. `tests/economy-fixture.js` supplies temporary chain and network fixtures.
 - `tools/make-tutorials.js` builds `data/tutorial/ch<N>.json` from `tutorial/ch<N>.scenario.json`. Args: chapter numbers.
 
 ### Building the 1836 start (change `data/aurelith/start*.json`)
-Read `ledger-start-balance` first. At guarded revision e7a589fb the following three commands are absent. Only on a checkout containing them, use `start-balance.mjs` in tools/ to audit, plan, apply or verify. It uses `start-audit.mjs` for orders by buyer and `start-verify.mjs` for laws, jobs, plots, finance and the optional first year.
+Read `ledger-start-balance` first. At isolated revision e7a589fb the following three commands are absent. Only on a checkout containing them, use `start-balance.mjs` in tools/ to audit, plan, apply or verify. It uses `start-audit.mjs` for orders by buyer and `start-verify.mjs` for laws, jobs, plots, finance and the optional first year.
 
 The underlying seed generation steps follow in dependency order.
 1. `tools/warmup.js` warm-up run; writes all `start*.json` and `WARMUP-REPORT.md`. Flags `--years`, `--force`, `--no-write`, `--no-verify`.
