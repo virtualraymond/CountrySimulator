@@ -70,6 +70,7 @@ class StageTests(unittest.TestCase):
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(item.read_bytes())
         (candidate / "Assets/Candidate.cs").write_text("class Candidate {}")
+        (candidate / "Assets/Guarded.cs").write_text("#if LEDGER_PROFILE\n#endif\n")
         original = stage.source_fingerprint(candidate)
         with self.assertRaises(ValueError):
             stage.destination(candidate / "child", candidate)
@@ -95,6 +96,8 @@ class StageTests(unittest.TestCase):
                 runtime = output / "Assets/Simulation/LedgerProfiling.cs"
                 self.assertEqual(runtime.exists(), mode == "standard")
                 self.assertEqual(runtime.with_suffix(".cs.meta").exists(), mode == "standard")
+                guarded = (output / "Assets/Guarded.cs").read_text()
+                self.assertEqual(guarded.startswith("#define LEDGER_PROFILE\n"), mode == "standard")
                 record = json.loads((output / "Assets/StreamingAssets/MethodProfiler/run.json").read_text())
                 self.assertEqual(record["source_sha256"], original)
                 self.assertEqual(record["revision"], "candidate")

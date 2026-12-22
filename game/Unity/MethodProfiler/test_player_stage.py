@@ -58,6 +58,8 @@ class PlayerStageTests(unittest.TestCase):
         probe = project / "Assets/Simulation/Sample.cs"
         probe.parent.mkdir()
         probe.write_text("// LedgerProfiling\n", encoding="utf8")
+        guarded = probe.with_name("Guarded.cs")
+        guarded.write_text("#if LEDGER_PROFILE\n#endif\n", encoding="utf8")
         updates = {"TEMP": temp.name, "CODEX_THREAD_ID": "test"}
         previous = {key: os.environ.get(key) for key in updates}
         try:
@@ -74,7 +76,8 @@ class PlayerStageTests(unittest.TestCase):
                     os.environ.pop(key, None)
                 else:
                     os.environ[key] = value
-        self.assertTrue(probe.read_text(encoding="utf8").startswith("#define LEDGER_PROFILE\n"))
+        for item in (probe, guarded):
+            self.assertTrue(item.read_text(encoding="utf8").startswith("#define LEDGER_PROFILE\n"))
         meta = json.loads((project / "player.json").read_text(encoding="utf8"))
         self.assertEqual((meta["mode"], meta["configuration"]), (mode, configuration))
         commands = [[str(a) for a in call.args[0]] for call in run.call_args_list]

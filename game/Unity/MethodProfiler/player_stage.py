@@ -191,7 +191,7 @@ def prepare(project, mode="standard", configuration="Release", exclude=None):
                        check=True, env=dict(os.environ, TEMP=temp, TMP=temp, LEDGER_WEAVER_DOTNET="0"))
     for path in assets.rglob("*.cs"):
         source = path.read_text(encoding="utf-8-sig")
-        if "LedgerProfiling" in source and not source.startswith("#define LEDGER_PROFILE\n"):
+        if ("LedgerProfiling" in source or "LEDGER_PROFILE" in source) and not source.startswith("#define LEDGER_PROFILE\n"):
             path.write_text("#define LEDGER_PROFILE\n" + source, encoding="utf8")
     import player_capture
     player_capture.apply(project)

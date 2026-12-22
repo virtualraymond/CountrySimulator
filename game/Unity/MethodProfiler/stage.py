@@ -153,7 +153,7 @@ def stage(path, mode, configuration, preflight=False, weaver=None, source_unity=
         # Conditional calls are compiled at their call sites, including in the simulation asmdef.
         for item in assets.rglob("*.cs"):
             source = item.read_text(encoding="utf-8-sig")
-            if "LedgerProfiling" in source and not source.startswith("#define LEDGER_PROFILE\n"):
+            if ("LedgerProfiling" in source or "LEDGER_PROFILE" in source) and not source.startswith("#define LEDGER_PROFILE\n"):
                 item.write_text("#define LEDGER_PROFILE\n" + source, encoding="utf8")
     if not preflight:
         subprocess.run(["node", source_unity / "Tools/content.mjs", assets / "StreamingAssets/Ledger",
