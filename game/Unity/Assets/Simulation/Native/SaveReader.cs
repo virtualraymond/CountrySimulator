@@ -103,6 +103,9 @@ namespace Ledger.Simulation
                 }
             }
             initial["startYear"]=state["startYear"];
+            // Read before missing fields are filled from a new campaign.
+            bool oldFreight=FreightMigration.Needed(state);
+            if (oldFreight) FreightMigration.Commands(root);
             var pending = new JArray();
             void Note(string kind, JObject fields)
             {
@@ -194,6 +197,7 @@ namespace Ledger.Simulation
                 int centres=NativeTrade.EnsureCentres(loaded);
                 if (centres>0) Note("save-trade-centres",new JObject {["count"]=centres});
                 Sites(loaded.State,tables,loaded);
+                if (oldFreight) FreightMigration.Run(loaded);
                 if (saveShape == null)
                 {
                     saveShape = new JObject();
