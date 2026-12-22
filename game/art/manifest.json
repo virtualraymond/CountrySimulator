@@ -62,6 +62,14 @@
   "flag": [
    64,
    128
+  ],
+  "populationGilt": [
+   64,
+   128
+  ],
+  "populationStrip": [
+   600,
+   1200
   ]
  },
  "sizeOverrides": {
@@ -79,9 +87,9 @@
   ]
  },
  "totals": {
-  "images": 935,
-  "files": 2558,
-  "bytes": 40591350,
+  "images": 947,
+  "files": 2582,
+  "bytes": 41337340,
   "firstScreenBytes": 6290818
  },
  "images": [
@@ -14555,38 +14563,6 @@
    ]
   },
   {
-   "id": "hud-army",
-   "category": "hud",
-   "alpha": true,
-   "source": "campaign-hud/icons/army.png",
-   "sourceSize": [
-    436,
-    423
-   ],
-   "sourceHash": "00c2c5205aaa8a119aab0df0f0e760753ae6afbe18c248f217d804d3b1c286b2",
-   "settings": "bf120257ed351002-trim1",
-   "files": [
-    {
-     "use": "nativeHud",
-     "scale": 1,
-     "width": 96,
-     "height": 114,
-     "file": "hud/hud-army-96.webp",
-     "bytes": 14608,
-     "hash": "627d626a1dd0a88bde75d88eba61c5d936e59d6b9faf436afc4be01917aa2c13"
-    },
-    {
-     "use": "nativeHud",
-     "scale": 2,
-     "width": 176,
-     "height": 209,
-     "file": "hud/hud-army-176.webp",
-     "bytes": 40696,
-     "hash": "0c185d0cefa93706f07940959b7c1708ffb12aebce6bd12ff8c9858080a66e0c"
-    }
-   ]
-  },
-  {
    "id": "hud-authority",
    "category": "hud",
    "alpha": true,
@@ -14715,38 +14691,6 @@
    ]
   },
   {
-   "id": "hud-construction-bricks",
-   "category": "hud",
-   "alpha": true,
-   "source": "campaign-hud/icons/construction-bricks.png",
-   "sourceSize": [
-    408,
-    439
-   ],
-   "sourceHash": "9777c766df93cc250b4b5e4611d717a3aa7e6efc158b00e0a98590b5c8b382fa",
-   "settings": "bf120257ed351002-trim1",
-   "files": [
-    {
-     "use": "nativeHud",
-     "scale": 1,
-     "width": 96,
-     "height": 73,
-     "file": "hud/hud-construction-bricks-96.webp",
-     "bytes": 12348,
-     "hash": "7f3a25fa23c71a7a204d5e3f76e4b2ea7cc6176839210d7f8cc4bcf6a2b3214e"
-    },
-    {
-     "use": "nativeHud",
-     "scale": 2,
-     "width": 176,
-     "height": 134,
-     "file": "hud/hud-construction-bricks-176.webp",
-     "bytes": 37634,
-     "hash": "c6b5a59cd9745f90f5fc83b755197271a004c3f847a610413dbeec0d74976a8c"
-    }
-   ]
-  },
-  {
    "id": "hud-construction-crane",
    "category": "hud",
    "alpha": true,
@@ -14775,70 +14719,6 @@
      "file": "hud/hud-construction-crane-176.webp",
      "bytes": 34150,
      "hash": "44f1c0be4588d6700a60bf4fae9616d348c27db4394a56b793c6d188af50517c"
-    }
-   ]
-  },
-  {
-   "id": "hud-culture",
-   "category": "hud",
-   "alpha": true,
-   "source": "campaign-hud/icons/culture.png",
-   "sourceSize": [
-    404,
-    451
-   ],
-   "sourceHash": "8287d0792c0ca90110fa11aa83359932c3ca0296a3d59ded07dd7784a5ec9d70",
-   "settings": "bf120257ed351002-trim1",
-   "files": [
-    {
-     "use": "nativeHud",
-     "scale": 1,
-     "width": 96,
-     "height": 84,
-     "file": "hud/hud-culture-96.webp",
-     "bytes": 13690,
-     "hash": "2afc5cd913fd52ececd395443e24a280b590dfdb13f0de86b535448a0f74cfed"
-    },
-    {
-     "use": "nativeHud",
-     "scale": 2,
-     "width": 176,
-     "height": 153,
-     "file": "hud/hud-culture-176.webp",
-     "bytes": 39930,
-     "hash": "7d37bfcd58752336ddcfba7efa0519248c01a49042652f9273e6e669a0aef00f"
-    }
-   ]
-  },
-  {
-   "id": "hud-diplomacy",
-   "category": "hud",
-   "alpha": true,
-   "source": "campaign-hud/icons/diplomacy.png",
-   "sourceSize": [
-    442,
-    406
-   ],
-   "sourceHash": "a75d2159270d1d91b9fd54f99c7a39fe3e55d6f12008b79b12ee2346dc8a132e",
-   "settings": "bf120257ed351002-trim1",
-   "files": [
-    {
-     "use": "nativeHud",
-     "scale": 1,
-     "width": 96,
-     "height": 100,
-     "file": "hud/hud-diplomacy-96.webp",
-     "bytes": 11672,
-     "hash": "f84f4cdb278c80813866c9c0df5a60802ce357abdddaffb460d42ea99e6b5973"
-    },
-    {
-     "use": "nativeHud",
-     "scale": 2,
-     "width": 176,
-     "height": 184,
-     "file": "hud/hud-diplomacy-176.webp",
-     "bytes": 35018,
-     "hash": "f44a3a14890e896b2d258139b4bfd8556880421c312f3129342983b8675996f9"
     }
    ]
   },
@@ -14903,38 +14783,6 @@
      "file": "hud/hud-disabled-176.webp",
      "bytes": 34300,
      "hash": "e68ee540dcf41225fe5b5689ab87a2ddbd59f3cc4a42112d1dff60081e428026"
-    }
-   ]
-  },
-  {
-   "id": "hud-favourite",
-   "category": "hud",
-   "alpha": true,
-   "source": "campaign-hud/icons/favourite.png",
-   "sourceSize": [
-    444,
-    439
-   ],
-   "sourceHash": "5cb09de312e15061a01bb5fd552047e2c08968f43c5c2867158678c4f7f59cdc",
-   "settings": "bf120257ed351002-trim1",
-   "files": [
-    {
-     "use": "nativeHud",
-     "scale": 1,
-     "width": 96,
-     "height": 95,
-     "file": "hud/hud-favourite-96.webp",
-     "bytes": 12084,
-     "hash": "6f53b0d75927e75dafd2a0a2fab640fadc8eb4fbd94203f93188880d95d71e04"
-    },
-    {
-     "use": "nativeHud",
-     "scale": 2,
-     "width": 176,
-     "height": 174,
-     "file": "hud/hud-favourite-176.webp",
-     "bytes": 35036,
-     "hash": "e95ddaceb7bba7269b8b963ebde611bdb0d6dc36c2b23d32e31d929cec12e0b7"
     }
    ]
   },
@@ -15031,38 +14879,6 @@
      "file": "hud/hud-government-176.webp",
      "bytes": 22476,
      "hash": "7f1e21cb8babbc22acfb8af00211d26d1303ae8358f757cb04577a1983b49b56"
-    }
-   ]
-  },
-  {
-   "id": "hud-grain",
-   "category": "hud",
-   "alpha": true,
-   "source": "campaign-hud/icons/grain.png",
-   "sourceSize": [
-    402,
-    433
-   ],
-   "sourceHash": "8d0b8fb20efce9b62642172db988552a21f612d942eec5cc56d8a750335dc82d",
-   "settings": "bf120257ed351002-trim1",
-   "files": [
-    {
-     "use": "nativeHud",
-     "scale": 1,
-     "width": 96,
-     "height": 85,
-     "file": "hud/hud-grain-96.webp",
-     "bytes": 16364,
-     "hash": "439fc813bab7e820535ee1ffbed779ab0713a05212a48d80762f29978479f15f"
-    },
-    {
-     "use": "nativeHud",
-     "scale": 2,
-     "width": 176,
-     "height": 156,
-     "file": "hud/hud-grain-176.webp",
-     "bytes": 47770,
-     "hash": "a5c70feece40b45bf03dba0a707f622795b474a205a1ffc84f2c6db07d991ab2"
     }
    ]
   },
@@ -15291,38 +15107,6 @@
    ]
   },
   {
-   "id": "hud-legitimacy",
-   "category": "hud",
-   "alpha": true,
-   "source": "campaign-hud/icons/legitimacy.png",
-   "sourceSize": [
-    416,
-    423
-   ],
-   "sourceHash": "f6f1a255d8002e30dc991c578fb221557b75a6be5eb25b8fd5a5dcdadc4a8dd1",
-   "settings": "bf120257ed351002-trim1",
-   "files": [
-    {
-     "use": "nativeHud",
-     "scale": 1,
-     "width": 96,
-     "height": 125,
-     "file": "hud/hud-legitimacy-96.webp",
-     "bytes": 21184,
-     "hash": "0d15828ba7048461115d18d8050cab6f208cd50c8c26073604eb85e1db23f2ad"
-    },
-    {
-     "use": "nativeHud",
-     "scale": 2,
-     "width": 176,
-     "height": 228,
-     "file": "hud/hud-legitimacy-176.webp",
-     "bytes": 62434,
-     "hash": "e7ac4b9f18a6b66ef8fa408ff522e55b1956843fb2aa07feea1dde4feba6f21e"
-    }
-   ]
-  },
-  {
    "id": "hud-lens",
    "category": "hud",
    "alpha": true,
@@ -15415,38 +15199,6 @@
      "file": "hud/hud-loyalists-176.webp",
      "bytes": 34708,
      "hash": "e5c749ce13f62acb895a18cb55dc4c7b45ddabf222efb80db28e33ef7bebfc37"
-    }
-   ]
-  },
-  {
-   "id": "hud-mail-settings",
-   "category": "hud",
-   "alpha": true,
-   "source": "campaign-hud/icons/mail-settings.png",
-   "sourceSize": [
-    408,
-    432
-   ],
-   "sourceHash": "2f6554b71f47ca38a9225ed37c259057e0138f50f48ca30987247d5c978fdd70",
-   "settings": "bf120257ed351002-trim1",
-   "files": [
-    {
-     "use": "nativeHud",
-     "scale": 1,
-     "width": 96,
-     "height": 90,
-     "file": "hud/hud-mail-settings-96.webp",
-     "bytes": 15428,
-     "hash": "87f944e88180eecd3d9b8d1096433da9331152a5e6a65906a838c8a1cc98b546"
-    },
-    {
-     "use": "nativeHud",
-     "scale": 2,
-     "width": 176,
-     "height": 164,
-     "file": "hud/hud-mail-settings-176.webp",
-     "bytes": 45726,
-     "hash": "01d6453cc658b124f0a6dad4ca4aaaca20153b8c5a66d9b376175be57e146e0b"
     }
    ]
   },
@@ -15579,166 +15331,6 @@
    ]
   },
   {
-   "id": "hud-military",
-   "category": "hud",
-   "alpha": true,
-   "source": "campaign-hud/icons/military.png",
-   "sourceSize": [
-    408,
-    406
-   ],
-   "sourceHash": "955bb34d88c8bcf8b8a849a03a029f62b79567ba12a8f33830bf96ff4770dfdf",
-   "settings": "bf120257ed351002-trim1",
-   "files": [
-    {
-     "use": "nativeHud",
-     "scale": 1,
-     "width": 96,
-     "height": 97,
-     "file": "hud/hud-military-96.webp",
-     "bytes": 12088,
-     "hash": "fff50fb04df2d3b1c984dec4030ade9ea47b6099461b746c28225be5abef3c22"
-    },
-    {
-     "use": "nativeHud",
-     "scale": 2,
-     "width": 176,
-     "height": 178,
-     "file": "hud/hud-military-176.webp",
-     "bytes": 31306,
-     "hash": "ecaaa041f69c2c43524adabb4f345f149fc6edf44333beead4499849b4c8b761"
-    }
-   ]
-  },
-  {
-   "id": "hud-military-lens",
-   "category": "hud",
-   "alpha": true,
-   "source": "campaign-hud/icons/military-lens.png",
-   "sourceSize": [
-    426,
-    436
-   ],
-   "sourceHash": "c4323f77dd48c1df609985a4f143d94d6bde676cf15932d85233718a68c2658f",
-   "settings": "bf120257ed351002-trim1",
-   "files": [
-    {
-     "use": "nativeHud",
-     "scale": 1,
-     "width": 96,
-     "height": 102,
-     "file": "hud/hud-military-lens-96.webp",
-     "bytes": 15890,
-     "hash": "76a863e98d46901c4b898a090d0fe019c037896310683805bec619c6b83c48ca"
-    },
-    {
-     "use": "nativeHud",
-     "scale": 2,
-     "width": 176,
-     "height": 187,
-     "file": "hud/hud-military-lens-176.webp",
-     "bytes": 43364,
-     "hash": "89029c62fab8c0f9d67e2eca5a5b5c462a8cf829baf6dcaeb895f8086e045fac"
-    }
-   ]
-  },
-  {
-   "id": "hud-music",
-   "category": "hud",
-   "alpha": true,
-   "source": "campaign-hud/icons/music.png",
-   "sourceSize": [
-    444,
-    432
-   ],
-   "sourceHash": "cd445e2bc507ba90e032ff15b6e43b7b688acabba67cf84c04abd9a725a941ef",
-   "settings": "bf120257ed351002-trim1",
-   "files": [
-    {
-     "use": "nativeHud",
-     "scale": 1,
-     "width": 96,
-     "height": 103,
-     "file": "hud/hud-music-96.webp",
-     "bytes": 13332,
-     "hash": "b44621670c02cbfe17327359da845401db0adbc61887585e36452cfac9dd983f"
-    },
-    {
-     "use": "nativeHud",
-     "scale": 2,
-     "width": 176,
-     "height": 189,
-     "file": "hud/hud-music-176.webp",
-     "bytes": 38486,
-     "hash": "43d31ce4e1603f053f0e92ca221676a950e4c173221f09ff4261d21dcdaae48d"
-    }
-   ]
-  },
-  {
-   "id": "hud-navy",
-   "category": "hud",
-   "alpha": true,
-   "source": "campaign-hud/icons/navy.png",
-   "sourceSize": [
-    416,
-    433
-   ],
-   "sourceHash": "63cb1ba17bc928aca8d7706a2dad375cb4a1bd48298b2d5408070234f9922b3f",
-   "settings": "bf120257ed351002-trim1",
-   "files": [
-    {
-     "use": "nativeHud",
-     "scale": 1,
-     "width": 96,
-     "height": 95,
-     "file": "hud/hud-navy-96.webp",
-     "bytes": 17248,
-     "hash": "854b476922e8b4413f688080d1ec909492902b4fef7a3b6b10bbcb041693b0ec"
-    },
-    {
-     "use": "nativeHud",
-     "scale": 2,
-     "width": 176,
-     "height": 175,
-     "file": "hud/hud-navy-176.webp",
-     "bytes": 50692,
-     "hash": "94bace59ba4c9d96b01009fde317550301827d94f4b12e98b8a34e6abe357e89"
-    }
-   ]
-  },
-  {
-   "id": "hud-open-book",
-   "category": "hud",
-   "alpha": true,
-   "source": "campaign-hud/icons/open-book.png",
-   "sourceSize": [
-    402,
-    432
-   ],
-   "sourceHash": "4ddc3c93e9babdd64a14b7158e919adf93ee342174508e73dc653f15d14d703b",
-   "settings": "bf120257ed351002-trim1",
-   "files": [
-    {
-     "use": "nativeHud",
-     "scale": 1,
-     "width": 96,
-     "height": 53,
-     "file": "hud/hud-open-book-96.webp",
-     "bytes": 10648,
-     "hash": "a593a0f56a81f8790e72a97e128686d2246dcdb48e5e0b8aabf4a7caf9150132"
-    },
-    {
-     "use": "nativeHud",
-     "scale": 2,
-     "width": 176,
-     "height": 97,
-     "file": "hud/hud-open-book-176.webp",
-     "bytes": 30998,
-     "hash": "d349957ec7c4544e440a3fe8da92120e2da7987335fa52eb293aa5e8dd231f39"
-    }
-   ]
-  },
-  {
    "id": "hud-outliner-row",
    "category": "hud",
    "alpha": true,
@@ -15831,38 +15423,6 @@
      "file": "hud/hud-play-176.webp",
      "bytes": 45254,
      "hash": "d7607ef883959ec805b2d4ece2503b2ef3de9652c7d17788abf612a23dff9418"
-    }
-   ]
-  },
-  {
-   "id": "hud-politics",
-   "category": "hud",
-   "alpha": true,
-   "source": "campaign-hud/icons/politics.png",
-   "sourceSize": [
-    404,
-    406
-   ],
-   "sourceHash": "b6b23285958920d4bff56a45b2391ce6a66e40f27dce36b076aba1ac69033f21",
-   "settings": "bf120257ed351002-trim1",
-   "files": [
-    {
-     "use": "nativeHud",
-     "scale": 1,
-     "width": 96,
-     "height": 105,
-     "file": "hud/hud-politics-96.webp",
-     "bytes": 16384,
-     "hash": "727951a680078beb01a1c92476c71a101904d74600f7b66d0abdee6e602cdb29"
-    },
-    {
-     "use": "nativeHud",
-     "scale": 2,
-     "width": 176,
-     "height": 193,
-     "file": "hud/hud-politics-176.webp",
-     "bytes": 47032,
-     "hash": "f06a03d13d5380f4c08247ac42b9ff2e544cb9dbfae6dc7877a5adf0eb6bce73"
     }
    ]
   },
@@ -29871,6 +29431,838 @@
      "file": "politics/ui-politics-brass-bezel-640.webp",
      "bytes": 60086,
      "hash": "a1788e068b9e79186aacca4feb5963bafad311577300937fcb4d8d97e8b3c09d"
+    }
+   ]
+  },
+  {
+   "id": "bn-pop-chart-rim",
+   "category": "population",
+   "alpha": true,
+   "source": "_original/population-approval/chart-rim-01/original.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "550876fc9ff3545f6cde1ce46d88df466ccbcbe574bb201746ed26ecc844dbbf",
+   "settings": "dd60b534eb738be1-trim1-lossless",
+   "files": [
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "population/bn-pop-chart-rim-320.webp",
+     "bytes": 24894,
+     "hash": "8e9d91ee8d31c03d6d3847aaa9d0e37f4761bf6011d19f87ba8e3c5dd67cde91"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "population/bn-pop-chart-rim-640.webp",
+     "bytes": 83444,
+     "hash": "d2b22fe7a058ac27b2c12aa3000da7dd6bcad10c44b8e0025853d4b40d7e1125"
+    }
+   ]
+  },
+  {
+   "id": "bn-pop-cloche",
+   "category": "population",
+   "alpha": true,
+   "source": "_original/population-approval/profession-symbols-02/cloche.png",
+   "sourceSize": [
+    418,
+    418
+   ],
+   "sourceHash": "65e59aa22a48e440a8bce9784e2a6b035724ff6516fb36633059ff88bd0a962c",
+   "settings": "30d15e1de494c073-trim1-lossless",
+   "files": [
+    {
+     "use": "nativeProfession",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "population/bn-pop-cloche-48.webp",
+     "bytes": 2690,
+     "hash": "b2328b7b322a179a666a0e64e6aefd5268041e004b0d26882c45165ab9f5b900"
+    },
+    {
+     "use": "nativeProfession",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "population/bn-pop-cloche-96.webp",
+     "bytes": 8396,
+     "hash": "eea8f1870e7ec0038970fab483ec03bc20e27fefafc94128661eda4fb1df170f"
+    }
+   ]
+  },
+  {
+   "id": "bn-pop-compass",
+   "category": "population",
+   "alpha": true,
+   "source": "_original/population-approval/profession-symbols-01/compass.png",
+   "sourceSize": [
+    418,
+    418
+   ],
+   "sourceHash": "1042342df16859bc8fde7dc26092cd2d06da4b86ea059a72f2140870196a74eb",
+   "settings": "30d15e1de494c073-trim1-lossless",
+   "files": [
+    {
+     "use": "nativeProfession",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "population/bn-pop-compass-48.webp",
+     "bytes": 2184,
+     "hash": "509b3964f630d616c1c899d99bdcec493ea384a88e56c80afd5277f256648303"
+    },
+    {
+     "use": "nativeProfession",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "population/bn-pop-compass-96.webp",
+     "bytes": 6428,
+     "hash": "e256211980ad6ef3fb73940528dc4457220604443f9bf9fe1913d2d3f1b77b47"
+    }
+   ]
+  },
+  {
+   "id": "bn-pop-corner-left",
+   "category": "population",
+   "alpha": true,
+   "source": "_original/population-approval/gilt-details-01/corner-left.png",
+   "sourceSize": [
+    418,
+    418
+   ],
+   "sourceHash": "10f7cf5b0a504aa2f26445fcff2c05a2a037fa42253776837ada9863bf30e309",
+   "settings": "c3418e7ce6c87283-trim1-lossless",
+   "files": [
+    {
+     "use": "populationGilt",
+     "scale": 1,
+     "width": 64,
+     "height": 64,
+     "file": "population/bn-pop-corner-left-64.webp",
+     "bytes": 3366,
+     "hash": "0b7bda30995954e77f9f684611f8fa619325a7d066c3be98f12ddd61ce216eb5"
+    },
+    {
+     "use": "populationGilt",
+     "scale": 2,
+     "width": 128,
+     "height": 128,
+     "file": "population/bn-pop-corner-left-128.webp",
+     "bytes": 10194,
+     "hash": "3c0013f502f93bbbfb7f0ae6a65b923800b535b92edbfdf6ee3049fbe23ec397"
+    }
+   ]
+  },
+  {
+   "id": "bn-pop-corner-right",
+   "category": "population",
+   "alpha": true,
+   "source": "_original/population-approval/gilt-details-01/corner-right.png",
+   "sourceSize": [
+    418,
+    418
+   ],
+   "sourceHash": "9fd291e0c870871a4b98fcd1f1e4d44d351ce77f305aacb853620072f86eafb2",
+   "settings": "c3418e7ce6c87283-trim1-lossless",
+   "files": [
+    {
+     "use": "populationGilt",
+     "scale": 1,
+     "width": 64,
+     "height": 64,
+     "file": "population/bn-pop-corner-right-64.webp",
+     "bytes": 3552,
+     "hash": "cdab6704c04017daa2d9036233a06783bee6d72f627e89cd3b80fbbd240e9ea9"
+    },
+    {
+     "use": "populationGilt",
+     "scale": 2,
+     "width": 128,
+     "height": 128,
+     "file": "population/bn-pop-corner-right-128.webp",
+     "bytes": 10436,
+     "hash": "6357737fd616a45f77890774f432c2733dbdb3ef199287f4b1fafb90f870e13c"
+    }
+   ]
+  },
+  {
+   "id": "bn-pop-filters-heading",
+   "category": "population",
+   "alpha": true,
+   "source": "_original/population-approval/panel-surfaces-01/filters-heading.png",
+   "sourceSize": [
+    1254,
+    135
+   ],
+   "sourceHash": "8211f6ff36a3b4a559d424b6982b331adb725f2a7d17b8026a782e3a8b3584e2",
+   "settings": "252702ce5513b810-trim1-lossless",
+   "files": [
+    {
+     "use": "populationStrip",
+     "scale": 1,
+     "width": 600,
+     "height": 56,
+     "file": "population/bn-pop-filters-heading-600.webp",
+     "bytes": 34252,
+     "hash": "08836f2c78a4ffe5ca82cca7d46aca9a2a66a9d17878d7aab2a3444e58cc9fcc"
+    },
+    {
+     "use": "populationStrip",
+     "scale": 2,
+     "width": 1200,
+     "height": 112,
+     "file": "population/bn-pop-filters-heading-1200.webp",
+     "bytes": 164074,
+     "hash": "e042b01d03c2ec61e99d0a93d1da598410a0d81dfbaf57fbf39f41cb88912aa7"
+    }
+   ]
+  },
+  {
+   "id": "bn-pop-fold",
+   "category": "population",
+   "alpha": true,
+   "source": "_original/population-approval/gilt-details-01/fold.png",
+   "sourceSize": [
+    397,
+    321
+   ],
+   "sourceHash": "dd0fc97f434b8911ba3d9fb3fd8eccb715701f30d721df13e4167144c6ca149d",
+   "settings": "c3418e7ce6c87283-trim1-lossless",
+   "files": [
+    {
+     "use": "populationGilt",
+     "scale": 1,
+     "width": 64,
+     "height": 64,
+     "file": "population/bn-pop-fold-64.webp",
+     "bytes": 2486,
+     "hash": "84d35ff6be8789cba17f3647c09bf4a8967ac09e3072211becef497aafe09019"
+    },
+    {
+     "use": "populationGilt",
+     "scale": 2,
+     "width": 128,
+     "height": 128,
+     "file": "population/bn-pop-fold-128.webp",
+     "bytes": 7856,
+     "hash": "cca33d5a4f78a7c0c32aed56cfee85127d0b8539c1b60a4aef15d890533168b8"
+    }
+   ]
+  },
+  {
+   "id": "bn-pop-inkwell",
+   "category": "population",
+   "alpha": true,
+   "source": "_original/population-approval/profession-symbols-01/inkwell.png",
+   "sourceSize": [
+    418,
+    418
+   ],
+   "sourceHash": "7817e0bd5972ce7d230bdbacc45c5bcc53521420c5e83c1f8a36a5db556770f7",
+   "settings": "30d15e1de494c073-trim1-lossless",
+   "files": [
+    {
+     "use": "nativeProfession",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "population/bn-pop-inkwell-48.webp",
+     "bytes": 2648,
+     "hash": "a90c069490e31ec112cdf8a668b3094beb9d00794470f8715dfb0ba518a21062"
+    },
+    {
+     "use": "nativeProfession",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "population/bn-pop-inkwell-96.webp",
+     "bytes": 7418,
+     "hash": "e33d2b42eecd6242129c682aec2686a3740b4e5e39bb18bfdf00b9acef728cb3"
+    }
+   ]
+  },
+  {
+   "id": "bn-pop-medal",
+   "category": "population",
+   "alpha": true,
+   "source": "_original/population-approval/profession-symbols-02/medal.png",
+   "sourceSize": [
+    418,
+    418
+   ],
+   "sourceHash": "ecf1dd60ec417314949042690e93dd91c95ff76fcc10504413ca41025af3ee03",
+   "settings": "30d15e1de494c073-trim1-lossless",
+   "files": [
+    {
+     "use": "nativeProfession",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "population/bn-pop-medal-48.webp",
+     "bytes": 3370,
+     "hash": "f2090d0fa9fac006b8978f8ba45a73424512bd332e8acbb767fbd20ead5079f0"
+    },
+    {
+     "use": "nativeProfession",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "population/bn-pop-medal-96.webp",
+     "bytes": 9814,
+     "hash": "f79e1860c7f6664f0c15e5643e1bce14f21d6be21cccd5b5a0fb454e35608306"
+    }
+   ]
+  },
+  {
+   "id": "bn-pop-mortarboard",
+   "category": "population",
+   "alpha": true,
+   "source": "_original/population-approval/profession-symbols-02/mortarboard.png",
+   "sourceSize": [
+    418,
+    418
+   ],
+   "sourceHash": "3d98ca56a3b35922a1c4a335ca1c8333f45dc809bee5e69465e4db96d3aa6d7d",
+   "settings": "30d15e1de494c073-trim1-lossless",
+   "files": [
+    {
+     "use": "nativeProfession",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "population/bn-pop-mortarboard-48.webp",
+     "bytes": 3258,
+     "hash": "59838ffb022d687be1ef9f2b1661bc5b477838eabeb29954526db56e50a02cdb"
+    },
+    {
+     "use": "nativeProfession",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "population/bn-pop-mortarboard-96.webp",
+     "bytes": 9508,
+     "hash": "e24b44f7f0f9695372f10ecabf156e06e7af92c99366d9793002833576036027"
+    }
+   ]
+  },
+  {
+   "id": "bn-pop-next",
+   "category": "population",
+   "alpha": true,
+   "source": "_original/population-approval/gilt-details-01/next.png",
+   "sourceSize": [
+    418,
+    418
+   ],
+   "sourceHash": "1fd23b0f8d352d855d7c0d12c561b4ab3f2bb68cd57bd2f004deaa3a2f82d605",
+   "settings": "c3418e7ce6c87283-trim1-lossless",
+   "files": [
+    {
+     "use": "populationGilt",
+     "scale": 1,
+     "width": 64,
+     "height": 64,
+     "file": "population/bn-pop-next-64.webp",
+     "bytes": 3938,
+     "hash": "641ceb295967576421a88e491dff3859b18779c4c8db6c6afd9daea5f7213df3"
+    },
+    {
+     "use": "populationGilt",
+     "scale": 2,
+     "width": 128,
+     "height": 128,
+     "file": "population/bn-pop-next-128.webp",
+     "bytes": 12782,
+     "hash": "a1116da91ecd874a79a1bd7a4990b337903eb60636cd4cac46bf3eddfe9aa0e8"
+    }
+   ]
+  },
+  {
+   "id": "bn-pop-pitchfork",
+   "category": "population",
+   "alpha": true,
+   "source": "_original/population-approval/profession-symbols-01/pitchfork.png",
+   "sourceSize": [
+    418,
+    418
+   ],
+   "sourceHash": "2d1ee59cdfdc978f2aac49dfc674fd18b313f1228d1db6d463a8eb74b17918c7",
+   "settings": "30d15e1de494c073-trim1-lossless",
+   "files": [
+    {
+     "use": "nativeProfession",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "population/bn-pop-pitchfork-48.webp",
+     "bytes": 2092,
+     "hash": "033a48d0c6001db6ea0610e3cbd64be8bff0023d573ff94bb1947ad114682005"
+    },
+    {
+     "use": "nativeProfession",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "population/bn-pop-pitchfork-96.webp",
+     "bytes": 6192,
+     "hash": "82f1c55fcf284578ab019a2ba8342d3bd1abb164dc1eb99a3fae3e8e66177c97"
+    }
+   ]
+  },
+  {
+   "id": "bn-pop-prayer",
+   "category": "population",
+   "alpha": true,
+   "source": "_original/population-approval/profession-symbols-01/prayer.png",
+   "sourceSize": [
+    418,
+    418
+   ],
+   "sourceHash": "609e2cf6bfbbb8ed79d66eae3b72fa6da00babcda393d33291b619c50ab370c8",
+   "settings": "30d15e1de494c073-trim1-lossless",
+   "files": [
+    {
+     "use": "nativeProfession",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "population/bn-pop-prayer-48.webp",
+     "bytes": 3008,
+     "hash": "9bfe2503fe60f2915b9b6673d065e66566fac9ffaefa1b6869e7ef0fc5228037"
+    },
+    {
+     "use": "nativeProfession",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "population/bn-pop-prayer-96.webp",
+     "bytes": 9922,
+     "hash": "d39046ac237607988ad13bc43a95f9e26b6fc7ce80c2917261ed7358b090c38e"
+    }
+   ]
+  },
+  {
+   "id": "bn-pop-previous",
+   "category": "population",
+   "alpha": true,
+   "source": "_original/population-approval/gilt-details-01/previous.png",
+   "sourceSize": [
+    418,
+    418
+   ],
+   "sourceHash": "c3c428df8579cf756dd250cc00acc05c05c808c2852ad2b1ca4e51ff183dc9d4",
+   "settings": "c3418e7ce6c87283-trim1-lossless",
+   "files": [
+    {
+     "use": "populationGilt",
+     "scale": 1,
+     "width": 64,
+     "height": 64,
+     "file": "population/bn-pop-previous-64.webp",
+     "bytes": 3830,
+     "hash": "4bc1bbe510b34367953621a5acd5d61970c1c5113735d4e30118b487e82f47d2"
+    },
+    {
+     "use": "populationGilt",
+     "scale": 2,
+     "width": 128,
+     "height": 128,
+     "file": "population/bn-pop-previous-128.webp",
+     "bytes": 12436,
+     "hash": "e84037bd79d78e05e10a3e7e5b3b843d1e8b19ce707ae866e60b8b1dc851ebc9"
+    }
+   ]
+  },
+  {
+   "id": "bn-pop-profession-heading",
+   "category": "population",
+   "alpha": true,
+   "source": "_original/population-approval/panel-surfaces-01/profession-heading.png",
+   "sourceSize": [
+    1254,
+    134
+   ],
+   "sourceHash": "44d41048bb274b53dfff9dd9301f011704240b1159e0b5cbefe3f013727ee1fc",
+   "settings": "252702ce5513b810-trim1-lossless",
+   "files": [
+    {
+     "use": "populationStrip",
+     "scale": 1,
+     "width": 600,
+     "height": 53,
+     "file": "population/bn-pop-profession-heading-600.webp",
+     "bytes": 32392,
+     "hash": "a7c77ed24e59ae97040a1c1a416ef5eede7ed3de8dcfda13ed25b5ea9bc5917d"
+    },
+    {
+     "use": "populationStrip",
+     "scale": 2,
+     "width": 1200,
+     "height": 106,
+     "file": "population/bn-pop-profession-heading-1200.webp",
+     "bytes": 136130,
+     "hash": "50bd5417d5b3a951ec5e5d27e7686a3b1d328a4a420e6579e6aea1460a721537"
+    }
+   ]
+  },
+  {
+   "id": "bn-pop-register",
+   "category": "population",
+   "alpha": true,
+   "source": "_original/population-approval/profession-symbols-01/register.png",
+   "sourceSize": [
+    418,
+    418
+   ],
+   "sourceHash": "4e78670ee2258f942cac6bbe40ada1eb4515e86b62220e20dc233b863420cdf8",
+   "settings": "30d15e1de494c073-trim1-lossless",
+   "files": [
+    {
+     "use": "nativeProfession",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "population/bn-pop-register-48.webp",
+     "bytes": 4144,
+     "hash": "35fbd29a429d1a8f8c2af04429601ca44168bce12d527ee28c9b5a31506605c3"
+    },
+    {
+     "use": "nativeProfession",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "population/bn-pop-register-96.webp",
+     "bytes": 12968,
+     "hash": "7b355516913511b83fc0d04643fcb60464901920f0e765185885f5d7c0960d84"
+    }
+   ]
+  },
+  {
+   "id": "bn-pop-reset-disabled",
+   "category": "population",
+   "alpha": true,
+   "source": "_original/population-approval/panel-surfaces-01/reset-disabled.png",
+   "sourceSize": [
+    1254,
+    127
+   ],
+   "sourceHash": "a7fcf21e3572608cb9b0151b419ada1e539d458ecb374dd19052f5566c927039",
+   "settings": "252702ce5513b810-trim1-lossless",
+   "files": [
+    {
+     "use": "populationStrip",
+     "scale": 1,
+     "width": 600,
+     "height": 52,
+     "file": "population/bn-pop-reset-disabled-600.webp",
+     "bytes": 31110,
+     "hash": "8740c9a659a0d7349e6c30f1a19e7b907e0eaec1e2a46e095da616b7a0f2afbe"
+    },
+    {
+     "use": "populationStrip",
+     "scale": 2,
+     "width": 1200,
+     "height": 104,
+     "file": "population/bn-pop-reset-disabled-1200.webp",
+     "bytes": 132606,
+     "hash": "4e022ea2031db04ea1004276a0af26c3da7b76429bc9d6b5a13faa4e4b2c582e"
+    }
+   ]
+  },
+  {
+   "id": "bn-pop-signet",
+   "category": "population",
+   "alpha": true,
+   "source": "_original/population-approval/profession-symbols-02/signet.png",
+   "sourceSize": [
+    418,
+    418
+   ],
+   "sourceHash": "380eec57121758b811abe35c75daeadf93f26e67d0b6b4d64b58fd4ebe6095f6",
+   "settings": "30d15e1de494c073-trim1-lossless",
+   "files": [
+    {
+     "use": "nativeProfession",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "population/bn-pop-signet-48.webp",
+     "bytes": 3864,
+     "hash": "78b945a33be0b37a69a0baa3fa4e0ac3d45e5a1d8bcc0bc970f91bdbb5199014"
+    },
+    {
+     "use": "nativeProfession",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "population/bn-pop-signet-96.webp",
+     "bytes": 11970,
+     "hash": "9d790788f00c7739724dbcdd9e91180d563cd4990d74956716118e45c022dcaf"
+    }
+   ]
+  },
+  {
+   "id": "bn-pop-spade",
+   "category": "population",
+   "alpha": true,
+   "source": "_original/population-approval/profession-symbols-01/spade.png",
+   "sourceSize": [
+    418,
+    418
+   ],
+   "sourceHash": "dadb7f585502c7ce2103b908ced0cd7eb57b90e4406db79289f73f50f3640914",
+   "settings": "30d15e1de494c073-trim1-lossless",
+   "files": [
+    {
+     "use": "nativeProfession",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "population/bn-pop-spade-48.webp",
+     "bytes": 2204,
+     "hash": "3981eddce6e33fb9c9ccba97909d7ee23e827b9d695cf89b693b750a8b57df5e"
+    },
+    {
+     "use": "nativeProfession",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "population/bn-pop-spade-96.webp",
+     "bytes": 6642,
+     "hash": "e90cdf61e0930fcf57d90a27d008140908039a23d949a16aae1240da34f28588"
+    }
+   ]
+  },
+  {
+   "id": "bn-pop-spectacles",
+   "category": "population",
+   "alpha": true,
+   "source": "_original/population-approval/profession-symbols-01/spectacles.png",
+   "sourceSize": [
+    418,
+    418
+   ],
+   "sourceHash": "89aa301c502dd0520158975409e2449c8ccf86d9dafcad667e1c5940d1b26832",
+   "settings": "30d15e1de494c073-trim1-lossless",
+   "files": [
+    {
+     "use": "nativeProfession",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "population/bn-pop-spectacles-48.webp",
+     "bytes": 2260,
+     "hash": "2b11a83302b03e63088c3baf3ae8db1e21096ed296724a3d37db244b532184a9"
+    },
+    {
+     "use": "nativeProfession",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "population/bn-pop-spectacles-96.webp",
+     "bytes": 7210,
+     "hash": "41f95295ecca58df0226972e3bad1baa71723d41f06bb1504ebffdc12f961e0c"
+    }
+   ]
+  },
+  {
+   "id": "bn-pop-straw-hat",
+   "category": "population",
+   "alpha": true,
+   "source": "_original/population-approval/profession-symbols-01/straw-hat.png",
+   "sourceSize": [
+    418,
+    418
+   ],
+   "sourceHash": "693371413c7d643eabc31c1e01be4d36d4b1d00351c18a8724a2eb18a3859f0f",
+   "settings": "30d15e1de494c073-trim1-lossless",
+   "files": [
+    {
+     "use": "nativeProfession",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "population/bn-pop-straw-hat-48.webp",
+     "bytes": 3256,
+     "hash": "c8eae357949c717314d789fc2ca39f3dbca42765b9d41c96c711b8a75fd7a6fc"
+    },
+    {
+     "use": "nativeProfession",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "population/bn-pop-straw-hat-96.webp",
+     "bytes": 10328,
+     "hash": "72ae60e9b11863897ea8a20c5eebe155dca76608947c010ea5d93b1a9dbdbdfa"
+    }
+   ]
+  },
+  {
+   "id": "bn-pop-top-hat",
+   "category": "population",
+   "alpha": true,
+   "source": "_original/population-approval/profession-symbols-02/top-hat.png",
+   "sourceSize": [
+    418,
+    418
+   ],
+   "sourceHash": "8e2c7487e23c00d80071ef6d781cc0f35d89a3ffaecaf5289d47355c360c6ba4",
+   "settings": "30d15e1de494c073-trim1-lossless",
+   "files": [
+    {
+     "use": "nativeProfession",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "population/bn-pop-top-hat-48.webp",
+     "bytes": 3236,
+     "hash": "ec836b214f6e239061815427d87c6bd0ec18724bd2386a5954e47977f8eae139"
+    },
+    {
+     "use": "nativeProfession",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "population/bn-pop-top-hat-96.webp",
+     "bytes": 9536,
+     "hash": "9c17987a59258b44eaf44422a3a063a6743e0324a6f17653a0b9be77db2fb8f5"
+    }
+   ]
+  },
+  {
+   "id": "bn-pop-wood-hover",
+   "category": "population",
+   "alpha": true,
+   "source": "_original/population-approval/panel-surfaces-01/wood-hover.png",
+   "sourceSize": [
+    1254,
+    137
+   ],
+   "sourceHash": "56adfb4badff096631508f2df788ba4f58730e0aa016eadb6c588a2f683905a8",
+   "settings": "252702ce5513b810-trim1-lossless",
+   "files": [
+    {
+     "use": "populationStrip",
+     "scale": 1,
+     "width": 600,
+     "height": 55,
+     "file": "population/bn-pop-wood-hover-600.webp",
+     "bytes": 36328,
+     "hash": "eab9e27f936ead1ae5d1db053d362112fc2ab2a469a0e7d94434d771057f352c"
+    },
+    {
+     "use": "populationStrip",
+     "scale": 2,
+     "width": 1200,
+     "height": 109,
+     "file": "population/bn-pop-wood-hover-1200.webp",
+     "bytes": 143576,
+     "hash": "a8366707255475cec0750267413b02a440d2abf5d8d4e733e6277054005389bd"
+    }
+   ]
+  },
+  {
+   "id": "bn-pop-wood-normal",
+   "category": "population",
+   "alpha": true,
+   "source": "_original/population-approval/panel-surfaces-01/wood-normal.png",
+   "sourceSize": [
+    1254,
+    146
+   ],
+   "sourceHash": "7459d93792cee2f42a1ac9e3aa511a0abbc8b4bb62658eef82e80fe7fe4fd767",
+   "settings": "252702ce5513b810-trim1-lossless",
+   "files": [
+    {
+     "use": "populationStrip",
+     "scale": 1,
+     "width": 600,
+     "height": 57,
+     "file": "population/bn-pop-wood-normal-600.webp",
+     "bytes": 34690,
+     "hash": "61536e9d12f855818ab9574af3e696bf14925d6430cfde2620ee25bbc4d5171a"
+    },
+    {
+     "use": "populationStrip",
+     "scale": 2,
+     "width": 1200,
+     "height": 113,
+     "file": "population/bn-pop-wood-normal-1200.webp",
+     "bytes": 139990,
+     "hash": "685fb39701020af0df5a0342fbafdb45c4514aeba3be76f2db2128bc20ef7d5e"
+    }
+   ]
+  },
+  {
+   "id": "bn-pop-wood-pressed",
+   "category": "population",
+   "alpha": true,
+   "source": "_original/population-approval/panel-surfaces-01/wood-pressed.png",
+   "sourceSize": [
+    1254,
+    136
+   ],
+   "sourceHash": "ee550ae20415415eb88799d8525034729da446434f2cfbeb2c7636a949bea272",
+   "settings": "252702ce5513b810-trim1-lossless",
+   "files": [
+    {
+     "use": "populationStrip",
+     "scale": 1,
+     "width": 600,
+     "height": 55,
+     "file": "population/bn-pop-wood-pressed-600.webp",
+     "bytes": 30526,
+     "hash": "10c951db3da29ed4000ab5d15d002fc03b886da92ccbecc1985110470844db83"
+    },
+    {
+     "use": "populationStrip",
+     "scale": 2,
+     "width": 1200,
+     "height": 110,
+     "file": "population/bn-pop-wood-pressed-1200.webp",
+     "bytes": 120978,
+     "hash": "f516c5790dc9221527f20b2fc9f757ee246b719f2dfdd8ed450d354a96a5f78e"
+    }
+   ]
+  },
+  {
+   "id": "bn-pop-wood-selected",
+   "category": "population",
+   "alpha": true,
+   "source": "_original/population-approval/panel-surfaces-01/wood-selected.png",
+   "sourceSize": [
+    1254,
+    131
+   ],
+   "sourceHash": "84f2b68972c21674c4a289bd82df838654d7401aa03e39fcf2f18643063b8c6e",
+   "settings": "252702ce5513b810-trim1-lossless",
+   "files": [
+    {
+     "use": "populationStrip",
+     "scale": 1,
+     "width": 600,
+     "height": 54,
+     "file": "population/bn-pop-wood-selected-600.webp",
+     "bytes": 32448,
+     "hash": "2179322a9f149897e8cf4a71d03664dba1cbbfed35a2471a493ef6a3e6fcf30b"
+    },
+    {
+     "use": "populationStrip",
+     "scale": 2,
+     "width": 1200,
+     "height": 109,
+     "file": "population/bn-pop-wood-selected-1200.webp",
+     "bytes": 132220,
+     "hash": "4b63b93d086237767f1fba2c900b468395b48d9d92b5c7ebf243f3aecba2fe8d"
     }
    ]
   },
