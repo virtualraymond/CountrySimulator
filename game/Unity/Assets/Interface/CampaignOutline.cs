@@ -26,8 +26,12 @@ namespace Ledger.Player
             b.style.borderBottomWidth=1;b.style.borderBottomColor=Color.black;
             b.style.marginTop=1;
             b.style.paddingLeft=7;
+            b.style.paddingTop=b.style.paddingBottom=0;
             Art(b,art,18,18);
             var label=Inscription(b,title,13,true);
+            // Ellipsis clips both axes. Give bold capitals and descenders the full row height.
+            label.style.alignSelf=Align.Stretch;
+            label.style.paddingTop=label.style.paddingBottom=0;
             label.style.flexGrow=1;
             label.style.minWidth=0;
             label.style.whiteSpace=WhiteSpace.NoWrap;
