@@ -606,7 +606,9 @@ namespace Ledger.Player
 
         internal static Image Art(VisualElement parent,string key,int width,int height,bool gilded=false,bool directoryTile=false)
         {
-            var img=new Image{image=Painting(key,width>42,gilded,directoryTile?176:0),scaleMode=ScaleMode.ScaleToFit,pickingMode=PickingMode.Ignore};
+            var texture=key!=null && key.StartsWith("ig-",StringComparison.Ordinal)?InterestGroupTexture(key):null;
+            if(texture==null)texture=Painting(key,width>42,gilded,directoryTile?176:0);
+            var img=new Image{image=texture,scaleMode=ScaleMode.ScaleToFit,pickingMode=PickingMode.Ignore};
             img.style.width=width;
             img.style.height=height;
             img.style.flexShrink=0;

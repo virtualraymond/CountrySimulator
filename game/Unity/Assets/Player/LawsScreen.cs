@@ -127,7 +127,9 @@ namespace Ledger.Player
             label.style.paddingLeft=size+3;
         }
 
-        static Image PoliticalArt(VisualElement parent,string key,int size){
+        static Image PoliticalArt(VisualElement parent,string key,int size)=>Art(parent,key,size,size);
+
+        static Texture2D InterestGroupTexture(string key){
             string name=key switch{
                 "ig-millmasters"=>"groups-industrialists",
                 "ig-squires"=>"groups-planters",
@@ -139,7 +141,7 @@ namespace Ledger.Player
                 "ig-armed_forces"=>"groups-armed-forces",
                 _=>null
             };
-            return name==null?Art(parent,key,size,size):LawArt(parent,name,size,key);
+            return name==null?null:LawTexture(name);
         }
 
         sealed class PoliticsMemory
