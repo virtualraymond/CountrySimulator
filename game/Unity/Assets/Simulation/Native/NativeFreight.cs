@@ -21,7 +21,7 @@ namespace Ledger.Simulation
             global::LedgerProfiling.Stage.End(global::LedgerProfiling.Timer.Land);
             scratch["inventory"] = NativeTraders.Inventory(w,true);
             if (!end) yield return "routes";
-            global::LedgerProfiling.Stage.Mark("routes");
+            global::LedgerProfiling.Stage.Mark("pool");
             global::LedgerProfiling.Stage.Begin(global::LedgerProfiling.Timer.PoolPlanner_Run);
             PoolPlanner.Run(w,reasons,scratch);
             global::LedgerProfiling.Stage.End(global::LedgerProfiling.Timer.PoolPlanner_Run);

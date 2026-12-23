@@ -382,7 +382,9 @@ def clean_pair(folder, meta, play, table, playback_s, weeks, visits, baselines):
         for key, mine, theirs in pairs:
             require(mine is not None and mine==theirs,
                     f"Baseline {base} differs in {key}: capture {mine}, baseline {theirs}")
-        runs.append(other["weekly"])
+        # A baseline summary written before a rename keeps the old column names.
+        renamed = {f"stage_{old}_ms": f"stage_{new}_ms" for old, new in report.RENAMED_STAGES.items()}
+        runs.append([{renamed.get(k, k): v for k, v in r.items()} for r in other["weekly"]])
         launches.append(dict(folder=str(base), playback_s=other["weekly_summary"]["playback_seconds"]))
     columns = [("week", "elapsed_ms")]
     columns += [(k[6:-3], k) for k in table[0] if k.startswith("stage_") and k.endswith("_ms")]

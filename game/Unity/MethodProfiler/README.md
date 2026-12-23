@@ -125,7 +125,7 @@ Frequent probes around short helpers can increase the caller’s measured self t
 
 The **Weeks** column “outside sample” counts calls outside each thread’s 16 slow examples. Path loss is independent. The report lists unavailable allocation and collection counters by week count. A zero collection count is a measurement.
 
-If `stages.txt` is present, **Stages** and the JSON `stages` array show elapsed milliseconds, signed net managed heap change in decimal MB and generation-zero collections. Reclamation can make the change negative. These values cannot establish allocated bytes. The reader skips `pair` records and uses `heap` lines as week boundaries. It withholds all stage intervals unless the full trace maps one closed block to each requested week. Daily traces still retain their method data. JSON `stages_complete` is null for an absent file and false for incomplete coverage. Stage coverage does not change the recorded method totals.
+If `stages.txt` is present, **Stages** and the JSON `stages` array show elapsed milliseconds, signed net managed heap change in decimal MB and generation-zero collections. Reclamation can make the change negative. These values cannot establish allocated bytes. The reader skips `pair` records and uses `heap` lines as week boundaries. It withholds all stage intervals unless the full trace maps one closed block to each requested week. Daily traces still retain their method data. JSON `stages_complete` is null for an absent file and false for incomplete coverage. Stage coverage does not change the recorded method totals. The freight stage is pool (pool planner; called routes before 22 Dec 2026). The readers report old captures as pool.
 
 ## Coverage and checks
 

@@ -210,6 +210,11 @@ class ReportTests(unittest.TestCase):
             self.assertEqual(partial["stages"], [])
             self.assertFalse(partial["warnings"])
 
+    def test_renamed_stage(self):
+        (self.main / "stages.txt").write_text("opening 1 0 0\nroutes 2 0 0\nheap 4\n")
+        stages = report.summarize(self.main)["stages"]
+        self.assertEqual([s["stage"] for s in stages], ["opening", "pool"])
+
     def test_reject_daily_or_ambiguous_stage_blocks(self):
         block = "opening 0.007 0.000 0\nclone 2.4 1.2 0\nheap 1180684288\n"
         path = self.main / "stages.txt"

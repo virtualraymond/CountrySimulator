@@ -89,6 +89,10 @@ def counter_split(counts, groups):
     return result
 
 
+# Old stage names, so earlier captures compare with new ones.
+RENAMED_STAGES = {"routes": "pool"}
+
+
 def stage_intervals(folder, expected, recorded):
     """Only expose intervals when every recorded week maps to exactly one block."""
     path = folder / "stages.txt"
@@ -120,7 +124,7 @@ def stage_intervals(folder, expected, recorded):
                 if (not isfinite(elapsed) or elapsed < 0 or not isfinite(net)
                         or (label == "opening") != (not pending)):
                     return [], False
-                pending.append(dict(stage=label, week=week, kind=week_kind(week), elapsed_ms=elapsed,
+                pending.append(dict(stage=RENAMED_STAGES.get(label, label), week=week, kind=week_kind(week), elapsed_ms=elapsed,
                                     net_heap_mb=net, gc0=gc0 if gc0 >= 0 else None))
             except ValueError:
                 return [], False
