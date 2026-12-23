@@ -7,6 +7,7 @@ xperf output, so passing tests do not show the recorder works.
 import pathlib
 import tempfile
 import unittest
+from unittest import mock
 
 import sample_report
 
@@ -79,6 +80,17 @@ class SampleReportTest(unittest.TestCase):
     def test_dump_missing_column(self):
         with self.assertRaisesRegex(ValueError, "Count"):
             sample_report.parse_dump(DUMP.replace("Count, ", "").splitlines())
+
+    def test_no_header_reports_xperf_stderr(self):
+        def fake(command, stderr, **options):
+            stderr.write("xperf: error: EventSink returned HRESULT 0x80070032\n")
+            process = mock.MagicMock(stdout=iter(()), returncode=112)
+            process.__enter__.return_value = process
+            return process
+
+        with mock.patch.object(sample_report.subprocess, "Popen", fake):
+            with self.assertRaisesRegex(ValueError, "(?s)No SampledProfile header.*112.*0x80070032"):
+                sample_report.export(self.folder, "xperf.exe")
 
 
 if __name__ == "__main__":

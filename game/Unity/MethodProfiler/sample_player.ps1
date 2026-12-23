@@ -2,7 +2,12 @@
 #
 # UNVERIFIED RECORDER: this has never been run on this machine. Its overhead and
 # symbol resolution are unmeasured. Run from an elevated shell during a
-# scheduled profiling hold. If the shell is closed mid-run, run: wpr -cancel
+# scheduled profiling hold. If the shell is closed mid-run, run: xperf -stop
+#
+# Records the NT Kernel Logger with xperf itself (no wpr profile): the wpr CPU
+# profile enables the .NET runtime provider, which xperf 10.0.22621 cannot dump.
+# The live trace is written under $env:TEMP, never the capture folder, because a
+# synced folder lost events. -KeepTrace merges it to cpu.etl in the capture folder.
 #
 # Recording starts before player_launch.ps1 waits for a quiet machine, so the
 # trace (and its size) includes that wait; the report keeps only the player.
@@ -19,16 +24,16 @@ param(
  [ValidateRange(1,520)][int]$Weeks=12,
  [ValidateRange(0,64)][int]$Visits=4,
  [ValidateRange(0,100000)][int]$TimeoutMinutes=0,
- [string]$Label
+ [string]$Label,
+ [switch]$KeepTrace
 )
 $ErrorActionPreference='Stop'
 $identity=[Security.Principal.WindowsIdentity]::GetCurrent()
 if(!([Security.Principal.WindowsPrincipal]$identity).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)){
  throw 'sample_player.ps1 needs an elevated (Run as administrator) shell: Windows CPU sampling is admin only.'
 }
-$wpr="$env:SystemRoot\System32\wpr.exe"
 $xperf="${env:ProgramFiles(x86)}\Windows Kits\10\Windows Performance Toolkit\xperf.exe"
-foreach($tool in $wpr,$xperf){if(!(Test-Path -LiteralPath $tool)){throw "Missing tool $tool"}}
+if(!(Test-Path -LiteralPath $xperf)){throw "Missing tool $xperf"}
 $python=(Get-Command python -CommandType Application | Select-Object -First 1).Source
 $root=if($PlayerRoot){$PlayerRoot}else{"$Project/Builds/Stages"}
 $symbols=Join-Path (Resolve-Path -LiteralPath $root).Path 'Ledger_BackUpThisFolder_ButDontShipItWithYourGame'
@@ -39,22 +44,55 @@ if(Test-Path -LiteralPath $dir){throw "Capture folder already exists: $dir"}
 $forward=@{}
 foreach($key in $PSBoundParameters.Keys){$forward[$key]=$PSBoundParameters[$key]}
 $forward['OutDir']=$dir
+$forward.Remove('KeepTrace')
+$session=if($env:CODEX_THREAD_ID){$env:CODEX_THREAD_ID}else{'sample'}
+$local=Join-Path $env:TEMP $session
+$id=[guid]::NewGuid().ToString('N')
+$live=Join-Path $local "$id.etl"
+$etl=if($KeepTrace){Join-Path $dir 'cpu.etl'}else{Join-Path $local "$id.merged.etl"}
 $symbolPath="$symbols;cache*$dir\symcache"
 $info=[ordered]@{
  verified=$false
  note='Unverified recorder: never run on this machine; overhead and symbol resolution unmeasured.'
- wpr=(Get-Item -LiteralPath $wpr).VersionInfo.FileVersion
  xperf=(Get-Item -LiteralPath $xperf).VersionInfo.FileVersion
  python=(Get-Item -LiteralPath $python).VersionInfo.FileVersion
  symbolPath=$symbolPath
+ keepTrace=[bool]$KeepTrace
+ etlPath=$etl
  etlBytes=$null
+ etlDeleted=$false
+ lostEvents=$null
  exported=$false
 }
 function Write-Info {$info | ConvertTo-Json | Set-Content -LiteralPath "$dir\sample.json" -Encoding utf8}
+function Invoke-Xperf([string[]]$arguments){
+ # Windows PowerShell turns redirected native stderr into errors under 'Stop'.
+ $ErrorActionPreference='Continue'
+ $text=(& $xperf @arguments 2>&1 | ForEach-Object {"$_"}) -join "`n"
+ $code=$LASTEXITCODE
+ if($text){Write-Host $text}
+ return @{code=$code;text=$text}
+}
+function Add-LostEvents([string]$text){
+ foreach($match in [regex]::Matches($text,'(\d+) Events were lost')){
+  $count=[long]$match.Groups[1].Value
+  if($null -eq $info.lostEvents -or $count -gt $info.lostEvents){$info.lostEvents=$count}
+ }
+}
+function Remove-Trace([string]$path){
+ try{if(Test-Path -LiteralPath $path){Remove-Item -LiteralPath $path -Force}}
+ catch{Write-Warning "Could not delete $path : $_"}
+}
 
-& $wpr -start CPU -filemode
+$null=New-Item -ItemType Directory -Force -Path $local
+$begin=Invoke-Xperf @('-on','PROC_THREAD+LOADER+PROFILE','-stackwalk','Profile','-BufferSize','1024','-MinBuffers','512','-MaxBuffers','1024','-f',$live)
 # A failed start is not cancelled: the running session may be someone else's.
-if($LASTEXITCODE -ne 0){throw "wpr -start failed ($LASTEXITCODE). Check wpr -status."}
+if($begin.code -ne 0){
+ if($begin.text -match '0xb7|already exists'){
+  throw 'The NT Kernel Logger is already in use by another trace. Nothing was stopped; wait for its owner (xperf -loggers lists it).'
+ }
+ throw "xperf -on failed ($($begin.code)): $($begin.text)"
+}
 $stopped=$false
 try {
  & "$PSScriptRoot\player_launch.ps1" @forward
@@ -64,19 +102,28 @@ try {
   ((Test-Path -LiteralPath "$dir\load.jsonl") -and [bool](Select-String -LiteralPath "$dir\load.jsonl" -SimpleMatch '"phase":"unity"' -Quiet))
  try {
   if($ran){
-   & $wpr -stop "$dir\cpu.etl"
-   $stopped=$LASTEXITCODE -eq 0
+   $merge=Invoke-Xperf @('-d',$etl)
+   $stopped=$merge.code -eq 0
+   Add-LostEvents $merge.text
   }
+ } catch {
+  Write-Warning "xperf -d failed: $_"
  } finally {
   if(!$stopped){
-   & $wpr -cancel
-   if($LASTEXITCODE -ne 0){Write-Warning "wpr -cancel failed ($LASTEXITCODE). Check wpr -status."}
+   try {
+    $cancel=Invoke-Xperf @('-stop')
+    if($cancel.code -ne 0){Write-Warning "xperf -stop failed ($($cancel.code)). Check xperf -loggers."}
+   } catch {Write-Warning "xperf -stop failed: $_"}
+   if(!$KeepTrace){Remove-Trace $etl}
   }
+  Remove-Trace $live
  }
- if($ran -and !$stopped){Write-Warning 'wpr -stop failed; the recording was cancelled.'}
+ if($ran -and !$stopped){Write-Warning 'xperf -d failed; the recording was cancelled.'}
  if($stopped){
-  $info.etlBytes=(Get-Item -LiteralPath "$dir\cpu.etl").Length
-  Write-Info
+  try {
+   $info.etlBytes=(Get-Item -LiteralPath $etl).Length
+   Write-Info
+  } catch {Write-Warning "Could not record the trace size: $_"}
  }
 }
 if(!$stopped){throw 'No CPU trace was saved.'}
@@ -89,8 +136,16 @@ try {
   $prior[$key]=[Environment]::GetEnvironmentVariable($key)
   [Environment]::SetEnvironmentVariable($key,$settings[$key])
  }
- & $python "$PSScriptRoot\sample_report.py" export $dir --xperf $xperf
- if($LASTEXITCODE -ne 0){throw "Sample export failed; cpu.etl is kept in $dir"}
+ & $python "$PSScriptRoot\sample_report.py" export $dir --xperf $xperf --etl $etl
+ $code=$LASTEXITCODE
+ if(Test-Path -LiteralPath "$dir\xperf.log"){Add-LostEvents ([string](Get-Content -LiteralPath "$dir\xperf.log" -Raw))}
+ Write-Info
+ if($code -ne 0){throw "Sample export failed; the trace is kept at $etl"}
+ if(!$KeepTrace){
+  Remove-Trace $etl
+  $info.etlDeleted=!(Test-Path -LiteralPath $etl)
+  Write-Info
+ }
  & $python "$PSScriptRoot\sample_report.py" $dir
  if($LASTEXITCODE -ne 0){throw "Sample report failed; cpu_samples.csv is kept in $dir"}
 } finally {

@@ -5,7 +5,8 @@ symbol resolution are unmeasured. The xperf dumper layout it parses has not been
 checked against output from the installed toolkit.
 
   python sample_report.py export <captureDir> --xperf <xperf.exe>
-      reads <captureDir>/cpu.etl, writes <captureDir>/cpu_samples.csv
+      reads <captureDir>/cpu.etl (or --etl <path>), writes
+      <captureDir>/cpu_samples.csv
   python sample_report.py <captureDir>
       reads cpu_samples.csv, writes sample_summary.json and sample.html
 
@@ -16,6 +17,7 @@ import argparse
 import collections
 import csv
 import html
+import itertools
 import json
 import pathlib
 import re
@@ -32,6 +34,10 @@ TOP = 40
 
 _SUFFIX = re.compile(r"_m[0-9A-Fa-f]+(?:_(?:gshared|inline|gshared_inline))?$")
 _PROCESS = re.compile(r"^(.*?)\s*\(\s*(-?\d+)\s*\)$")
+
+
+class NoHeader(ValueError):
+    """The dumper output ended without a SampledProfile header."""
 
 
 def demangle(name):
@@ -100,20 +106,31 @@ def parse_dump(lines):
         module, function = _split_symbol(",".join(middle[start:]))
         totals[(process.group(1), int(process.group(2)), module, function)] += int(fields[count_from_end])
     if columns is None:
-        raise ValueError("No SampledProfile header found in xperf output")
+        raise NoHeader("No SampledProfile header found in xperf output")
     return totals
 
 
-def export(capture, xperf):
+def _head(path, count=10):
+    with path.open(encoding="utf-8", errors="replace") as source:
+        return "".join(itertools.islice(source, count)).rstrip() or "(empty)"
+
+
+def export(capture, xperf, etl=None):
     """Stream the dumper through parse_dump so no text dump is kept on disk."""
     capture = pathlib.Path(capture)
-    command = [str(xperf), "-i", str(capture / "cpu.etl"), "-symbols", "-a", "dumper"]
+    command = [str(xperf), "-i", str(etl or capture / "cpu.etl"), "-tle", "-symbols", "-a", "dumper"]
     log = capture / "xperf.log"
     with log.open("w", encoding="utf-8") as errors:
         with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=errors,
                               encoding="utf-8", errors="replace") as process:
             try:
                 totals = parse_dump(process.stdout)
+            except NoHeader as error:
+                # The stream is exhausted: let xperf finish writing its errors.
+                process.wait()
+                errors.flush()
+                raise ValueError(f"{error} (exit code {process.returncode}). "
+                                 f"xperf stderr ({log}):\n{_head(log)}") from error
             except BaseException:
                 process.kill()
                 raise
@@ -225,13 +242,14 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("args", nargs="+", metavar="[export] captureDir")
     parser.add_argument("--xperf")
+    parser.add_argument("--etl")
     options = parser.parse_args(argv)
     if len(options.args) == 2 and options.args[0] == "export" and options.xperf:
-        export(options.args[1], options.xperf)
+        export(options.args[1], options.xperf, options.etl)
     elif len(options.args) == 1:
         report(options.args[0])
     else:
-        parser.error("use <captureDir>, or export <captureDir> --xperf <path>")
+        parser.error("use <captureDir>, or export <captureDir> --xperf <path> [--etl <path>]")
 
 
 if __name__ == "__main__":
