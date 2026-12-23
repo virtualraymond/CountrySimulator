@@ -5,8 +5,10 @@ import {homedir} from 'node:os';
 import assert from 'node:assert/strict';
 
 export function seedHome(){
-  return resolve(process.env.LEDGER_EARTH_SEED_DIR||
-    join(process.env.LOCALAPPDATA||homedir(),'LedgerOfNations','Seeds','earth1836'));
+  if(process.env.LEDGER_EARTH_SEED_DIR)return resolve(process.env.LEDGER_EARTH_SEED_DIR);
+  const repo=resolve(import.meta.dirname,'../../seeds/earth1836');
+  if(existsSync(join(repo,'verified.json')))return repo;
+  return resolve(process.env.LOCALAPPDATA||homedir(),'LedgerOfNations','Seeds','earth1836');
 }
 
 // The catalog hash covers the loaded data. Check executable simulation inputs separately.
@@ -22,7 +24,7 @@ export function simulationFingerprint(){
 }
 export function verifiedEarth(directory=seedHome()){
   const manifest=join(directory,'verified.json');
-  const hint='Run tools/seed-balance/cli.mjs prepare, balance and verify. Set LEDGER_EARTH_SEED_DIR to the verified directory.';
+  const hint='Run tools/seed-balance/cli.mjs prepare, balance and verify. Set LEDGER_EARTH_SEED_DIR to the verified directory. The repo copy at game/seeds/earth1836 is used when present and must match the current simulation sources.';
   if(!existsSync(manifest))throw Error('Missing required historical Earth seed. '+hint);
   const v=JSON.parse(readFileSync(manifest,'utf8')),s=v.score;
   assert(v.map==='earth1836'&&v.format===1&&v.tableHash&&s?.pass&&s.checks>0&&s.failures===0&&s.blocked===0,
