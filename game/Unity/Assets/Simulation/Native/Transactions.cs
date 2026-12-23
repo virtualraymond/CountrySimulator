@@ -166,6 +166,7 @@ namespace Ledger.Simulation
 
         string Pause()
         {
+            global::LedgerProfiling.Stage.Resume();
             if (!stages.MoveNext() || stages.Current == null)
                 throw new InvalidDataException("Missing settlement day");
             return stages.Current;

@@ -79,6 +79,7 @@ namespace LedgerProfiling
         static long prev;
         static int gc;
         static string stage;
+        static string paused;
         static readonly StringBuilder output = new StringBuilder();
         static readonly Dictionary<int, string> keys = new Dictionary<int, string>
         {
@@ -144,6 +145,15 @@ namespace LedgerProfiling
 #endif
         }
 
+        // A paused step resumes under its own label rather than the day's.
+        [Conditional("LEDGER_PROFILE")]
+        public static void Resume()
+        {
+#if LEDGER_PROFILE
+            if (paused != null && stage != null && stage.StartsWith("day", StringComparison.Ordinal)) Mark(paused);
+#endif
+        }
+
         [Conditional("LEDGER_PROFILE")]
         public static void Begin(Timer t)
         {
@@ -168,6 +178,7 @@ namespace LedgerProfiling
         public static void Finish()
         {
 #if LEDGER_PROFILE
+            if (stage != null && !stage.StartsWith("day", StringComparison.Ordinal)) paused = stage;
             Mark(null);
             for (int j = 0; j < Slots; j++)
                 if (calls[j] > 0)
