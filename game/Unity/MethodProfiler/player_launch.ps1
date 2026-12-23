@@ -7,7 +7,9 @@ param(
  [ValidateRange(1,520)][int]$Weeks=12,
  [ValidateRange(0,64)][int]$Visits=4,
  [ValidateRange(0,100000)][int]$TimeoutMinutes=0,
- [string]$Label
+ [string]$Label,
+ # Load is still sampled and recorded, but never rejects the run.
+ [switch]$NoLoadRejection
 )
 $ErrorActionPreference='Stop'
 $original="$Project/Builds/Stages"
@@ -26,6 +28,7 @@ $meta | Add-Member -NotePropertyName scenario -NotePropertyValue $Mode
 $meta | Add-Member -NotePropertyName weeks -NotePropertyValue $Weeks
 $meta | Add-Member -NotePropertyName visits -NotePropertyValue $Visits
 if($Label){$meta | Add-Member -NotePropertyName label -NotePropertyValue $Label}
+if($NoLoadRejection){$meta | Add-Member -NotePropertyName loadRejection -NotePropertyValue $false}
 $meta | ConvertTo-Json | Set-Content -LiteralPath "$dir/player.json" -Encoding utf8
 foreach($name in 'manifest.json','metrics.json'){Copy-Item -LiteralPath "$Project/$name" -Destination $dir}
 (Get-FileHash "$root/GameAssembly.dll").Hash | Set-Content "$dir/assembly.txt"
@@ -144,9 +147,10 @@ try {
  while(!$p.WaitForExit(1000)){
   if((Get-Date) -gt $until -and $Mode -ne "manual"){ $busy=$true; $p.Kill(); $p.WaitForExit(); break }
   $s=Read-Load $phase $p.Id
-  if(!(Test-Window) -or $s.otherPlayer -or $s.compiler -or $s.externalNodeCores -ge 0.8){$busy=$true}
+  if(!(Test-Window)){$busy=$true}
+  if(!$NoLoadRejection -and ($s.otherPlayer -or $s.compiler -or $s.externalNodeCores -ge 0.8)){$busy=$true}
   if($s.externalCores-$baselineCores -ge 2 -or $s.diskBusy -gt 85 -or $s.commit -gt 90 -or $s.freeMB -lt 2500){$bad++}else{$bad=0}
-  if($bad -ge 2){$busy=$true}
+  if($bad -ge 2 -and !$NoLoadRejection){$busy=$true}
  }
  if($busy){Set-Content "$dir/rejected" $phase;throw "Heavy load during $phase. Pair excluded."}
  if($p.ExitCode -ne 0){throw "$phase failed"}

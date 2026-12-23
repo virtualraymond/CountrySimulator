@@ -45,6 +45,8 @@ $forward=@{}
 foreach($key in $PSBoundParameters.Keys){$forward[$key]=$PSBoundParameters[$key]}
 $forward['OutDir']=$dir
 $forward.Remove('KeepTrace')
+# The recorder's own load would reject the run: sampling attributes CPU, it does not time it.
+$forward['NoLoadRejection']=$true
 $session=if($env:CODEX_THREAD_ID){$env:CODEX_THREAD_ID}else{'sample'}
 $local=Join-Path $env:TEMP $session
 $id=[guid]::NewGuid().ToString('N')
@@ -94,8 +96,12 @@ if($begin.code -ne 0){
  throw "xperf -on failed ($($begin.code)): $($begin.text)"
 }
 $stopped=$false
+$launchError=$null
 try {
  & "$PSScriptRoot\player_launch.ps1" @forward
+} catch {
+ # Rethrown after a saved trace has been exported and reported.
+ $launchError=$_
 } finally {
  # A throw here would hide the launch error, so failures are warnings.
  $ran=(Test-Path -LiteralPath "$dir\player.log") -or
@@ -126,10 +132,14 @@ try {
   } catch {Write-Warning "Could not record the trace size: $_"}
  }
 }
-if(!$stopped){throw 'No CPU trace was saved.'}
+if(!$stopped -or ($launchError -and !(Test-Path -LiteralPath "$dir\player.log"))){
+ if($launchError){throw $launchError}
+ throw 'No CPU trace was saved.'
+}
 
 # Local symbols only: both variables replace any configured symbol server.
 $prior=@{}
+try {
 $settings=@{_NT_SYMBOL_PATH=$symbolPath; _NT_SYMCACHE_PATH="$dir\symcache"}
 try {
  foreach($key in $settings.Keys){
@@ -153,3 +163,8 @@ try {
 }
 $info.exported=$true
 Write-Info
+} catch {
+ if(!$launchError){throw}
+ Write-Warning "Export or report failed after the launch error: $_"
+}
+if($launchError){throw $launchError}
